@@ -3,11 +3,13 @@
 @import 'tailwindcss';
 
 @theme {
-  --color-navy: #03045E;
-  /* --color-navy: #03045E; */
-  --color-navy-800: #040570;
+  --color-navy: #2b6fab;
+  /* --color-navy: #03045E;CAF0F8 */
+  --color-navy-800: #03045E;
   --color-navy-700: #050880;
   --color-blue-primary: #0077B6;
+   /* --color-blue-primary: #0077B6; active side bare  */
+   --color-blue-hov: #14c4e3  ; 
   --color-blue-hover: #005f94;
   --color-cyan-accent: #00B4D8;
   --color-cyan-hover: #0090ae;

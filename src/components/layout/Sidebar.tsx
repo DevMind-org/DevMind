@@ -84,7 +84,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const navItemClass = (active: boolean) =>
     `flex items-center gap-3 px-3 py-2 rounded-md text-sm transition-colors duration-150 cursor-pointer select-none ${
       active
-        ? 'bg-blue-primary text-white font-medium'
+        ? 'bg-blue-hov text-white font-medium'
         : 'text-sidebar-text hover:bg-white/10 hover:text-white'
     }`;
 
@@ -94,7 +94,6 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         {label}
       </div>
     );
-//hereeeeeeeeeeeeeeeeeee is color where defined 
   return (
     <aside
       className={`flex flex-col h-full bg-navy transition-sidebar flex-shrink-0 ${

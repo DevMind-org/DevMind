@@ -180,12 +180,12 @@ export default function Topbar({ onSearchOpen }: TopbarProps) {
             className="flex items-center gap-2 px-2 py-1.5 rounded-md hover:bg-slate-100 transition-colors"
           >
             <div className="w-6 h-6 rounded-full bg-navy flex items-center justify-center text-white text-xs font-bold">M</div>
-            <span className="text-sm text-slate-700 font-medium hidden sm:inline">Mohamed Dev</span>
+            <span className="text-sm text-slate-700 font-medium hidden sm:inline">Iliass Dev</span>
           </button>
           {userMenuOpen && (
             <div className="absolute right-0 top-10 w-44 bg-white border border-slate-200 rounded-lg shadow-lg z-50 overflow-hidden">
               <div className="px-4 py-2 border-b border-slate-100">
-                <div className="text-sm font-medium text-slate-800">Mohamed Developer</div>
+                <div className="text-sm font-medium text-slate-800">Iliass Developer</div>
                 <div className="text-xs text-slate-500">m@acme.dev</div>
               </div>
               <button

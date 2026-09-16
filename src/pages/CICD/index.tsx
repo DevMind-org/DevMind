@@ -4,11 +4,37 @@ import { mockPipelines } from '../../data/mock/pipelines';
 import { PageHeader, PipelineIcon, StatusBadge } from '../../components/common';
 
 export default function CICD() {
-  const { projectId } = useParams();
-  const pipelines = mockPipelines.filter(p => p.projectId === projectId);
+    const { projectId } = useParams();
+
+  const pipelines = mockPipelines.filter(
+    p => p.projectId === projectId
+  );
+
   const latest = pipelines[0];
-  const [selected, setSelected] = useState(latest.id);
-  const selectedPipeline = pipelines.find(p => p.id === selected) || latest;
+
+  const [selected, setSelected] = useState<string | undefined>(
+    latest?.id
+  );
+
+  if (!latest) {
+    return (
+      <div className="p-6 max-w-[1200px] mx-auto">
+        <PageHeader
+          title="CI/CD"
+          subtitle="Pipeline execution history and deployment status"
+        />
+
+        <div className="mt-6 bg-white border border-slate-200 rounded-lg p-6 text-center">
+          <p className="text-sm text-slate-500">
+            No pipelines found for this project.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const selectedPipeline =
+    pipelines.find(p => p.id === selected) ?? latest;
 
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
