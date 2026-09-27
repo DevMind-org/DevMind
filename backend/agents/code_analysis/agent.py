@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from models.ollama_client import generate
+from models.serving.ollama_client import generate
 
 
 def analyze_file(file_path: str):

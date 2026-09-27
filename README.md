@@ -83,18 +83,30 @@ The final platform must provide an end-to-end workflow:
 
 ```
 efficient-slm-se-assistant/
-├── README.md                 # Full report and setup instructions
-├── docker-compose.yml        # To spin up FastAPI, React, Redis, LangFuse, Ollama
-├── backend/                  # FastAPI, LangGraph agents, MCP servers
-│   ├── app/
-│   ├── agents/               # LangGraph definitions (Code, Test, Debug)
-│   ├── mcp_servers/          # Local MCP tool implementations
-│   └── security/             # Guardrails and sandboxing logic
-├── frontend/                 # React/TypeScript Vite app
-├── research/                 # Unsloth fine-tuning scripts, quantization tests
-├── evaluation/               # Promptfoo configs, DeepEval scripts, ablation results
-├── devops/                   # GitHub Actions workflows, CI/CD integration scripts
-└── docs/                     # Architecture diagrams, security threat models
+├── docker-compose.yml
+├── models/
+│   ├── serving/              # Ollama client and model configuration
+│   └── adapters/             # LoRA/QLoRA artifacts and metadata
+├── backend/
+│   ├── app/                  # FastAPI routes, schemas, and auth
+│   ├── agents/               # Specialized LangGraph agents
+│   ├── mcp_servers/          # Domain-specific MCP tools
+│   └── security/             # Guardrails, sandbox, and audit middleware
+├── frontend/
+├── research/
+│   ├── finetuning/
+│   └── quantization/
+├── evaluation/
+│   ├── benchmarks/           # Includes sample-project fixtures
+│   ├── metrics/
+│   └── llmops/
+├── devops/
+└── docs/
 ```
+
+The code-analysis demo lives in `backend/agents/code_analysis`. Start the local
+Ollama service with `docker compose up -d ollama`, then run the demo from the
+repository root with `python -m backend.agents.code_analysis.main` after pulling
+the configured model (`docker compose exec ollama ollama pull qwen3:4b`).
 
 Med Iliass Kaddar

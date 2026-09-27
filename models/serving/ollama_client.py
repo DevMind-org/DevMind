@@ -1,7 +1,7 @@
 import time
 import requests
 
-from models.model_config import OLLAMA_BASE_URL, DEFAULT_MODEL
+from models.serving.model_config import OLLAMA_BASE_URL, DEFAULT_MODEL
 
 
 def generate(prompt: str, model: str = DEFAULT_MODEL) -> str:
