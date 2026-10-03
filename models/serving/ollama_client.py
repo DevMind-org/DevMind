@@ -20,7 +20,7 @@ def generate(prompt: str, model: str = DEFAULT_MODEL) -> str:
             "stream": False,
             "think": False,
             "options": {
-                "num_predict": 500,
+                "num_predict": 250,
                 "temperature": 0
             }
         }

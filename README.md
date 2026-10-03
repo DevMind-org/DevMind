@@ -1,5 +1,3 @@
-# Project overview
-
 # Efficient SLMs for Intelligent Software Engineering, Testing, and DevOps
 
 ## 1. Objective
@@ -108,5 +106,3 @@ The code-analysis demo lives in `backend/agents/code_analysis`. Start the local
 Ollama service with `docker compose up -d ollama`, then run the demo from the
 repository root with `python -m backend.agents.code_analysis.main` after pulling
 the configured model (`docker compose exec ollama ollama pull qwen3:4b`).
-
-Med Iliass Kaddar
