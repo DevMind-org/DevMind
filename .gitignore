@@ -1,7 +1,8 @@
 /.venv
 /TODO.md
-/docs/stuuf.md
+/docs/*
 /test.py
 /needs.py
 
-/mcp/sonarqube/.env
+/backend/mcp/sonarqube/.env
+/sonar-scanner-cli-5.0.1.3006-linux.zip
