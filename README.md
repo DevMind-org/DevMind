@@ -102,7 +102,16 @@ efficient-slm-se-assistant/
 └── docs/
 ```
 
-The code-analysis demo lives in `backend/agents/code_analysis`. Start the local
-Ollama service with `docker compose up -d ollama`, then run the demo from the
-repository root with `python -m backend.agents.code_analysis.main` after pulling
-the configured model (`docker compose exec ollama ollama pull qwen3:4b`).
+## Running the code-analysis demo on Ubuntu
+
+Ollama runs on the Ubuntu host, not in Docker. Start or verify the host Ollama
+service and make sure the configured models are available. Model names and the
+Ollama endpoint are defined in `models/serving/model_config.py`; the backend
+uses `OLLAMA_BASE_URL` to reach the service. The current configured models are
+`qwen2.5-coder:7b` and `phi4-mini:latest`.
+
+From the repository root, run the demo with:
+
+```bash
+python -m backend.agents.code_analysis.main
+```

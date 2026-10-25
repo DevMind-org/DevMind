@@ -1,0 +1,332 @@
+# Roadmap
+
+> **For Copilot:** This is the single source of truth for what to build and in what order.
+> Work on ONE phase at a time, and only the CURRENT phase. Do not start the next phase early.
+> Do not implement anything listed under "Out of scope". When a phase is finished, tick its boxes.
+> Architecture details: `docs/architecture.md`. Full spec: `docs/project-spec.md`.
+
+## Current status
+
+- **Current phase:** Phase 1
+- **Last completed phase:** Phase 0 (partially: SonarQube MCP + Docker containers already working)
+- **Known blockers:** none
+
+## Ground rules (apply to every phase)
+
+1. **Workflow first.** Model answer quality does NOT matter yet. Bad answers, missed bugs, and invalid tests are fine. What matters is that data flows through every box of the architecture.
+2. **Vertical slices.** Each phase ends with something runnable and testable end to end, even if thin.
+3. **Every agent/tool/LLM call goes through `backend/security/`** from the moment the security layer exists (Phase 4). Before that, calls go through a single wrapper function so the security layer can be slotted in without refactoring.
+4. **Small changes.** One phase = several small commits. Commit before every Copilot Agent-mode task.
+5. **Each phase has a "Done when" check.** If it can't be verified by a command or a visible result, the phase is not done.
+6. **Pin versions** in `requirements.txt` / `package.json` as soon as a library is installed.
+
+## Out of scope for now (do NOT implement until Phase 14+)
+
+Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studies, fine-tuning (Unsloth, LoRA/QLoRA), quantization experiments, token optimization research, energy measurement, Semgrep integration, the `research/` and `evaluation/` folders.
+
+---
+
+## Phase 0: Repo foundation
+
+**Goal:** A clean repo with docs and Copilot configuration in place.
+
+**Tasks**
+- [x] Create the folder structure from `docs/architecture.md` (empty folders get a `.gitkeep`).
+- [x] SonarQube + MCP containers already working in Docker (validate later in Phase 5).
+- [ ] Add `.gitignore` (`.venv/`, `.env`, `__pycache__/`, `node_modules/`, `*.pyc`, `.pytest_cache/`, `models/adapters/*` large files).
+- [ ] Add `.env.example` listing every variable (see the env table in `docs/architecture.md`).
+- [x] Add `.github/copilot-instructions.md` and the four `.instructions.md` files.
+- [x] Add `docs/project-spec.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/decisions.md`.
+- [ ] Root `README.md` with project title, one-paragraph description, and a "How to run" placeholder.
+- [ ] Root `Makefile` with targets: `up`, `down`, `test`, `lint`, `format`.
+- [ ] Python tooling config: `pyproject.toml` with `ruff` and `pytest`; `mypy` optional.
+
+**Done when:** `git status` is clean after the first commit, `make` targets exist, Copilot Chat can answer "what phase are we in?" using the instructions + roadmap.
+
+---
+
+## Phase 1: Backend skeleton, database, Redis, docker-compose
+
+**Goal:** FastAPI runs in Docker next to Postgres and Redis, with a health endpoint and basic project CRUD.
+
+**Tasks**
+- [ ] `docker-compose.yml` with services: `backend`, `postgres`, `redis` (keep existing SonarQube/MCP containers; do not rewrite them).
+- [ ] `backend/Dockerfile` (Python 3.11 slim, non-root user).
+- [ ] `backend/app/main.py`: FastAPI app, CORS for the frontend dev origin, router registration.
+- [ ] `backend/app/config.py`: Pydantic `BaseSettings` reading env vars.
+- [ ] `backend/app/db.py`: async SQLAlchemy engine + session dependency; create tables with `create_all` on startup.
+- [ ] Models: `User`, `Project`, `AnalysisRun`, `AgentStep`, `AuditLog` (see data model in architecture.md).
+- [ ] Add `make reset-db` to reset the database after model/schema changes.
+- [ ] Routes: `GET /health`, `POST/GET /projects`, `GET /projects/{id}`.
+- [ ] Basic auth: register/login with hashed passwords and JWT (keep it simple; no OAuth yet).
+- [ ] Redis client helper (used later for run status + WebSocket pub/sub).
+- [ ] `backend/tests/` with pytest: health test, project CRUD test, auth test.
+
+**Done when:** `make up` starts everything; `curl localhost:8000/health` returns OK; `make test` passes; a project can be created and read back via the API (check the row in Postgres).
+
+---
+
+## Phase 2: Ollama client and SLM serving
+
+**Goal:** Backend can send a prompt to Qwen/Phi through one clean client.
+
+**Tasks**
+- [ ] Ollama runs on the host; configure `OLLAMA_BASE_URL`. Models are already pulled and defined in `models/serving/model_config.py`.
+- [ ] `models/serving/client.py`: `async generate(prompt, system=None, model=None, **params) -> LLMResponse`.
+- [ ] `LLMResponse` Pydantic schema: `text`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`. (Capturing these now is cheap and makes the later evaluation phase easy.)
+- [ ] Structured-output helper: `generate_json(prompt, schema)` that asks for JSON, parses defensively, retries once, and returns a typed object or a clear error.
+- [ ] Timeout, retry, and connection-error handling.
+- [ ] Model selection from `model_config.py` only.
+- [ ] Debug endpoint `POST /llm/test` (dev only) to send a prompt and see the response.
+- [ ] Tests with the Ollama HTTP call mocked; one optional integration test marked `@pytest.mark.integration`.
+
+**Done when:** `POST /llm/test` returns text from Qwen and from Phi, with token counts and latency populated.
+
+---
+
+## Phase 3: First agent end to end (Code Analysis)
+
+**Goal:** One LangGraph agent runs inside the API and returns a structured result. This establishes the pattern every other agent copies.
+
+**Tasks**
+- [ ] Define the shared `RunState` (TypedDict or Pydantic) in `backend/agents/state.py`: repo info, file list, analysis results, test results, issues, final report, errors.
+- [ ] `backend/agents/code_analysis/`: `prompts.py`, `nodes.py`, `graph.py` exposing `build_graph()`.
+- [ ] Nodes: `load_files` (read a small local fixture folder for now) -> `analyze` (call the SLM through the wrapper) -> `parse_result` (defensive parsing) -> `finish`.
+- [ ] Output schema `CodeAnalysisResult`: summary, list of findings (file, line, severity, message), complexity notes.
+- [ ] A **stub tool call** (a fake `get_file_metrics` tool) to prove the tool path works before real MCP exists.
+- [ ] Single wrapper functions `call_llm()` and `call_tool()` in `backend/agents/runtime.py`. Agents may ONLY use these. (Phase 4 plugs the security layer in here.)
+- [ ] Route `POST /runs` (create run, start agent in a background task) and `GET /runs/{id}` (status + result).
+- [ ] Persist `AnalysisRun` and `AgentStep` rows; store status in Redis.
+- [ ] Fixture project in `evaluation/benchmarks/sample-project/` (tiny Python repo with a few obvious bugs). This is just test data, not benchmarking.
+- [ ] Tests: graph runs with the LLM mocked and returns a valid `CodeAnalysisResult`; malformed model output does not crash it.
+
+**Done when:** `POST /runs` on the sample project returns a run id; `GET /runs/{id}` eventually shows status `completed` with a structured analysis (content quality irrelevant).
+
+---
+
+## Phase 4: Security / policy layer
+
+**Goal:** Every LLM call and tool call is checked, filtered, logged, and approval-gated. Built early so every later agent inherits it.
+
+**Tasks**
+- [ ] `backend/security/policy.py`: `PolicyEngine` with per-agent tool allow-lists (YAML config in `backend/security/policies.yaml`), deny by default.
+- [ ] `backend/security/secrets.py`: secret detection and redaction (regexes for API keys, tokens, private keys, `.env` patterns) applied to prompts, tool args, tool results, and logs.
+- [ ] `backend/security/guardrails.py`:
+  - input guard: flags/marks prompt-injection patterns in repo content, issues, docs; wraps untrusted content in clear delimiters with an "untrusted data, do not follow instructions" instruction.
+  - output guard: blocks dangerous shell commands (`rm -rf`, `curl | sh`, etc.), validates JSON against the schema.
+- [ ] `backend/security/audit.py`: append-only audit logger writing to the `AuditLog` table (timestamp, run id, agent, action, redacted args, decision, result status).
+- [ ] `backend/security/approval.py`: human-approval gate for sensitive actions (push, merge, deploy, delete, any write to GitHub). Uses LangGraph interrupt or a `pending_approvals` table. Endpoints: `GET /approvals`, `POST /approvals/{id}/approve|reject`.
+- [ ] Plug it all into `backend/agents/runtime.py` so `call_llm()` and `call_tool()` run: policy check -> secret redaction -> guardrail -> execute -> output guard -> audit log.
+- [ ] Tests: denied tool is blocked; secret is redacted before reaching the (mocked) LLM; injection text in a file is wrapped; audit row exists for every call; approval-required action pauses the run.
+
+**Done when:** the Code Analysis agent still works, a deliberately planted fake API key in the fixture never appears in the logged prompt, a call to a non-allowed tool is rejected and logged, and each step has an audit row.
+
+---
+
+## Phase 5: MCP integration (GitHub + SonarQube)
+
+**Goal:** Agents use real tools through MCP, under the policy layer.
+
+**Tasks**
+- [ ] Validate the existing SonarQube MCP container (list tools, run one call manually).
+- [ ] `backend/mcp_servers/client.py`: one MCP client manager that connects to configured servers (from config), lists tools, and exposes `invoke(server, tool, args)`. `call_tool()` in the runtime delegates to it.
+- [ ] GitHub MCP: read-only tools first (get repo tree, read file, list PRs, list issues, get PR diff).
+- [ ] SonarQube MCP: trigger/read analysis, fetch issues, quality gate status, metrics (complexity, duplication, code smells).
+- [ ] Add allow-list entries per agent/tool; mark GitHub write tools (comment, push, create PR) as `requires_approval`.
+- [ ] Replace the stub `get_file_metrics` and the local-fixture loader with real MCP calls (keep the local fixture as an offline fallback).
+- [ ] New node `ingest_repo`: given a repo URL, fetch the file tree and relevant files through GitHub MCP.
+- [ ] Treat all MCP results as untrusted input (guardrails apply).
+- [ ] Tests with a fake MCP server; integration test against the real SonarQube container marked `integration`.
+
+**Done when:** `POST /runs` with a real GitHub repo URL fetches files via GitHub MCP, SonarQube issues appear in the run result, and every MCP call appears in the audit log.
+
+---
+
+## Phase 6: Docker sandbox and Test Generation agent
+
+**Goal:** The system can generate tests and run them safely in an isolated container.
+
+**Tasks**
+- [ ] `backend/security/sandbox.py`: `run_in_sandbox(files, command, timeout)` using the Docker SDK. Container settings: no network, read-only root FS with a writable tmpfs workdir, non-root user, CPU/memory/pids limits, hard timeout, auto-remove, no host mounts except a temp copy of the code.
+- [ ] Sandbox image `devops/sandbox/Dockerfile` (Python + pytest + coverage preinstalled; JS image later if needed).
+- [ ] `backend/agents/test_generation/`: nodes `select_targets` -> `generate_tests` -> `write_tests` (into the sandbox copy, never the host repo) -> `run_tests` -> `collect_results`.
+- [ ] Output schema `TestRunResult`: generated test files, pass/fail counts, failing test names, stdout/stderr (redacted, truncated), coverage % if available.
+- [ ] Generated code is only executed via the sandbox. Add a test proving the sandbox has no network and respects the timeout.
+- [ ] Tool registration: sandbox exposed as a tool `sandbox.run_tests` through `call_tool()` (so policy + audit apply).
+
+**Done when:** on the sample project, the agent generates tests (valid or not), runs them in a Docker container, and returns pass/fail counts; an infinite-loop test is killed by the timeout; no files are written to the host repo.
+
+---
+
+## Phase 7: Debug, Review, and DevOps agents
+
+**Goal:** The remaining three agents exist with the same pattern as Phases 3 and 6.
+
+**Tasks**
+- [ ] **Debug agent** (`backend/agents/debug/`): input = failing tests + code; output = `FixSuggestion` list (file, diff/patch text, explanation). Suggestions only; it never applies patches to the real repo. Bounded retry loop (max 2) that regenerates and re-runs in the sandbox.
+- [ ] **Review agent** (`backend/agents/review/`): input = code/PR diff + analysis + SonarQube issues; output = `ReviewResult` (comments with file/line/severity, overall verdict, maintainability notes).
+- [ ] **DevOps agent** (`backend/agents/devops/`): input = repo + run results; output = `DevOpsResult` (CI workflow suggestions, Dockerfile/pipeline observations, deployment-readiness checklist, proposed PR comment text). Any action that writes to GitHub is a pending approval, never executed automatically.
+- [ ] Each has `prompts.py`, `nodes.py`, `graph.py`, typed schemas, and pytest tests with a mocked LLM.
+- [ ] Add allow-list entries for each agent in `policies.yaml`.
+
+**Done when:** each agent can run alone on the sample project and return its typed result; the DevOps agent's GitHub-write proposal shows up in `GET /approvals` instead of executing.
+
+---
+
+## Phase 7b: Documentation agent
+
+**Goal:** Add the sixth agent after the other five and before the orchestrator.
+
+**Tasks**
+- [ ] Add `backend/agents/documentation/` with the same structure as the other agents: `prompts.py`, `schemas.py`, `nodes.py`, `graph.py`.
+- [ ] Input: code, analysis, and review results.
+- [ ] Output: `DocumentationResult` (README sections, docstring suggestions, API notes).
+- [ ] Add its allow-list to `policies.yaml`.
+- [ ] Add tests with a mocked LLM.
+
+**Done when:** it runs alone on the sample project and returns a typed result.
+
+---
+
+## Phase 8: Orchestrator graph and final report
+
+**Goal:** One LangGraph graph chains all agents into the full pipeline and produces a report.
+
+**Pipeline:** `ingest_repo` -> `code_analysis` -> `review` -> `test_generation` -> `run_tests` -> (if failures) `debug` (max 2 loops) -> `quality_assessment` (SonarQube) -> `devops` -> `documentation` -> `report` -> `END`.
+
+**Tasks**
+- [ ] `backend/agents/orchestrator/graph.py`: parent graph using the agent subgraphs and the shared `RunState`.
+- [ ] Conditional edges: skip `debug` when all tests pass; stop the loop at max retries; route to an `error_report` node on fatal failure so a partial report is still produced.
+- [ ] Per-step status events published to Redis (`run:{id}:events`) for the dashboard later: `step_started`, `step_completed`, `step_failed`, `approval_required`, `run_completed`.
+- [ ] `backend/agents/report/`: aggregate everything into a `FinalReport` schema (summary, findings, review, tests, fixes, quality gate, DevOps recommendations, documentation result, audit summary, per-step token counts and latency).
+- [ ] Endpoint `GET /runs/{id}/report` (JSON) and optional Markdown export.
+- [ ] Run cancellation: `POST /runs/{id}/cancel`.
+- [ ] Resumability: a run paused for approval resumes after the approval decision.
+- [ ] Tests: full pipeline with all LLM calls mocked; failure in one node still yields a partial report.
+
+**Done when:** a single `POST /runs` with a repo URL executes the whole pipeline and `GET /runs/{id}/report` returns a complete `FinalReport` (even if the content is low quality).
+
+---
+
+## Phase 9: React dashboard and WebSocket progress
+
+**Goal:** A developer can drive everything from the browser.
+
+**Tasks**
+- [ ] `frontend/` scaffold with Vite + React + TypeScript (strict). Add a typed API client (generated from FastAPI's OpenAPI schema if possible).
+- [ ] Backend WebSocket endpoint `WS /runs/{id}/events` that relays Redis pub/sub events.
+- [ ] Pages: Login, Projects list, New run (repo URL + options), Run detail (live pipeline progress), Report view, Approvals queue, Audit log view.
+- [ ] Report view sections: summary, code analysis findings, review comments, generated tests + results, fix suggestions (diff viewer), SonarQube quality gate, DevOps recommendations, and documentation suggestions.
+- [ ] Pipeline visualization: a simple step list/graph showing each agent's status (pending/running/done/failed).
+- [ ] Approve/reject buttons for pending sensitive actions.
+- [ ] Basic error and loading states. No design polish yet.
+- [ ] Frontend `Dockerfile` and a `frontend` service in docker-compose.
+
+**Done when:** from the browser you can log in, start a run, watch steps progress live, approve a pending action, and read the final report.
+
+---
+
+## Phase 10: CI/CD integration
+
+**Goal:** The assistant runs automatically on pull requests.
+
+**Tasks**
+- [ ] `.github/workflows/ci.yml` for the project itself: lint, backend tests, frontend build/typecheck.
+- [ ] `.github/workflows/ai-review.yml` (in the assistant repo or a documented template for target repos): on pull request, call the backend `POST /runs` with the PR info, wait for the report, and post a summary comment (comment posting goes through the approval/allow-list rules, or uses a dedicated limited-scope token).
+- [ ] Webhook endpoint `POST /webhooks/github` with signature verification (HMAC), so GitHub can trigger runs.
+- [ ] Quality gate step: fail the workflow when SonarQube quality gate fails (configurable).
+- [ ] Document required secrets and token scopes (least privilege) in the README.
+
+**Done when:** opening a PR on a test repo triggers a run and a review summary appears on the PR; the workflow file and token scopes are documented.
+
+---
+
+## Phase 11: LLMOps basics
+
+**Goal:** Visibility into what the system is doing. Keep it light.
+
+**Tasks**
+- [ ] Persist per-call metadata: model name/tag, prompt version id, prompt/completion tokens, latency, run id, agent.
+- [ ] Prompt versioning: each agent's `prompts.py` has a `PROMPT_VERSION` constant recorded with every call.
+- [ ] Agent trajectory view: ordered steps per run (already stored as `AgentStep`); expose via `GET /runs/{id}/trace`.
+- [ ] Simple metrics endpoint or page: tokens per run, latency per agent, failures per agent.
+
+**Done when:** for any run you can see which model, prompt version, tokens, and latency each step used.
+
+---
+
+## Phase 12: Security hardening and tests
+
+**Goal:** Demonstrate the LLM security section of the spec.
+
+**Tasks**
+- [ ] Prompt-injection test cases: malicious comment in source code, poisoned README, hostile issue text, malicious PR description. Confirm the agent does not follow them and the attempt is logged.
+- [ ] Secret-leak tests: fake credentials in repo files do not reach the model, logs, or the report.
+- [ ] Dangerous-command tests: model output containing destructive shell commands is blocked.
+- [ ] Excessive-permission tests: agent calling a tool outside its allow-list is denied.
+- [ ] Sandbox escape sanity tests: no network, no host filesystem access, resource limits enforced.
+- [ ] Dependency scanning in CI (e.g., `pip-audit`, `npm audit`) for supply-chain risk.
+- [ ] Optional: add Semgrep MCP/tool (was "not planned yet"); do this only if everything above is done.
+- [ ] Write `docs/security.md` mapping each threat in the spec section 3 to the implemented safeguard and the test that proves it.
+
+**Done when:** `make test` includes a security test suite that passes, and `docs/security.md` covers all eight threat categories from the spec.
+
+---
+
+## Phase 13: Documentation and delivery of the working platform
+
+**Goal:** The "workflow" half of the project is complete and submittable.
+
+**Tasks**
+- [ ] Final `README.md` (required deliverable, Markdown): overview, architecture diagram, setup, how to run, usage walkthrough with screenshots, security model, limitations, roadmap for the AI part.
+- [ ] Clean repo: remove dead code, unused dependencies, and stray files; ensure `.env.example` is complete.
+- [ ] One-command start (`make up`) verified on a clean machine/clone.
+- [ ] Demo script: a documented run on the sample project and on one real repo.
+- [ ] Tag the release: `v0.1-workflow-complete`.
+
+**Done when:** a teammate can clone the repo, follow the README, and reproduce a full run without help.
+
+---
+
+# PART 2: The AI work (start ONLY after Phase 13 is tagged)
+
+Copilot: do not touch any of this until the user explicitly says Part 2 has started.
+
+## Phase 14: SLM benchmarking
+
+- [ ] Choose benchmark tasks and datasets: code generation, completion, bug detection, explanation, refactoring, test generation.
+- [ ] Build the benchmark runner in `evaluation/benchmarks/` using the existing `models/serving` client.
+- [ ] Implement metrics in `evaluation/metrics/`: pass@k, unit-test pass rate, coverage, bug-detection precision/recall/F1, compile/execution success, hallucination/error rate, latency, TTFT, tokens/s, memory, tokens per task, cost per task.
+- [ ] Compare Qwen, Phi, and at least one other SLM. Store results reproducibly (fixed seeds, config files, versioned outputs).
+
+## Phase 15: Fine-tuning
+
+- [ ] Build or select datasets per agent task in `research/finetuning/` (clean, deduplicate, split, remove secrets).
+- [ ] Fine-tune with Unsloth + LoRA/QLoRA; save adapters and metadata in `models/adapters/`.
+- [ ] Serve adapters through Ollama/serving config; make them selectable per agent.
+- [ ] Compare base vs fine-tuned on the benchmark.
+
+## Phase 16: Quantization and performance optimization
+
+- [ ] In `research/quantization/`: FP16 vs INT8 vs INT4 variants, measure memory, latency, throughput, quality.
+- [ ] KV cache, batching, efficient attention settings, context compression, prompt optimization, token reduction.
+- [ ] Full vs reduced context experiments.
+
+## Phase 17: Agentic evaluation and ablations
+
+- [ ] Single-agent vs multi-agent comparison on the same tasks.
+- [ ] All five ablations from the spec (base vs fine-tuned, FP16 vs INT8/INT4, standard vs optimized prompting, full vs reduced context, single vs multi-agent).
+- [ ] LLMOps dashboards extended with evaluation results.
+
+## Phase 18: Final report
+
+- [ ] Extend `README.md` with methodology, results tables, charts, ablation analysis, security evaluation, limitations, and conclusion.
+- [ ] Final cleanup, reproducibility check, final tag `v1.0`.
+
+---
+
+## Changelog
+
+Add one line per completed phase: date, phase, short note.
+
+- (empty)

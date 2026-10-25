@@ -1,0 +1,1 @@
+<!-- i creat this projet foler just to tet sonarqueb mcp if it can analuse static code etc  -->
