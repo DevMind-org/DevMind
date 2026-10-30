@@ -8,7 +8,7 @@
 ## Current status
 
 - **Current phase:** Phase 1
-- **Last completed phase:** Phase 0 (partially: SonarQube MCP + Docker containers already working)
+- **Last completed phase:** Phase 0 implementation complete; first commit pending
 - **Known blockers:** none
 
 ## Ground rules (apply to every phase)
@@ -33,13 +33,13 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Tasks**
 - [x] Create the folder structure from `docs/architecture.md` (empty folders get a `.gitkeep`).
 - [x] SonarQube + MCP containers already working in Docker (validate later in Phase 5).
-- [ ] Add `.gitignore` (`.venv/`, `.env`, `__pycache__/`, `node_modules/`, `*.pyc`, `.pytest_cache/`, `models/adapters/*` large files).
-- [ ] Add `.env.example` listing every variable (see the env table in `docs/architecture.md`).
+- [x] Add `.gitignore` (`.venv/`, `.env`, `__pycache__/`, `node_modules/`, `*.pyc`, `.pytest_cache/`, `models/adapters/*` large files).
+- [x] Add `.env.example` listing every variable (see the env table in `docs/architecture.md`).
 - [x] Add `.github/copilot-instructions.md` and the four `.instructions.md` files.
 - [x] Add `docs/project-spec.md`, `docs/architecture.md`, `docs/roadmap.md`, `docs/decisions.md`.
-- [ ] Root `README.md` with project title, one-paragraph description, and a "How to run" placeholder.
-- [ ] Root `Makefile` with targets: `up`, `down`, `test`, `lint`, `format`.
-- [ ] Python tooling config: `pyproject.toml` with `ruff` and `pytest`; `mypy` optional.
+- [x] Root `README.md` with project title, one-paragraph description, and a "How to run" placeholder.
+- [x] Root `Makefile` with targets: `up`, `down`, `test`, `lint`, `format`.
+- [x] Python tooling config: `pyproject.toml` with `ruff` and `pytest`; `mypy` optional.
 
 **Done when:** `git status` is clean after the first commit, `make` targets exist, Copilot Chat can answer "what phase are we in?" using the instructions + roadmap.
 

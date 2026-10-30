@@ -1,14 +1,16 @@
-/.venv
-
+.venv/
 
 /backend/mcp/sonarqube/.env
 /z-private-archive/*
 
 # Python
 __pycache__/
-*.py[cod]
+*.pyc
 .pytest_cache/
 .ipynb_checkpoints/
+
+# Node
+node_modules/
 
 # Secrets
 .env
@@ -19,6 +21,8 @@ __pycache__/
 .scannerwork/
 
 # Models, adapters, large artifacts (store on HF Hub / Drive, not git)
+models/adapters/*
+!models/adapters/README.md
 *.safetensors
 *.gguf
 *.bin

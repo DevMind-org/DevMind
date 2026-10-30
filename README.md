@@ -102,7 +102,7 @@ efficient-slm-se-assistant/
 └── docs/
 ```
 
-## Running the code-analysis demo on Ubuntu
+## How to run
 
 Ollama runs on the Ubuntu host, not in Docker. Start or verify the host Ollama
 service and make sure the configured models are available. Model names and the
