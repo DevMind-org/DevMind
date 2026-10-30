@@ -3,3 +3,31 @@
 
 /backend/mcp/sonarqube/.env
 /z-private-archive/*
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Sonar scanner
+.scannerwork/
+
+# Models, adapters, large artifacts (store on HF Hub / Drive, not git)
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
+*.ckpt
+
+# Experiment outputs
+wandb/
+mlruns/
+outputs/
+evaluation/results/raw/
