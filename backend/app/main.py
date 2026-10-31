@@ -7,9 +7,9 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.config import get_settings
-from backend.app.db import create_tables, engine
+from backend.app.db import SessionLocal, create_tables, engine
 from backend.app.redis_client import create_redis_client
-from backend.app.routers import auth, health, llm, projects
+from backend.app.routers import auth, health, llm, projects, runs
 
 
 @asynccontextmanager
@@ -24,6 +24,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     try:
         await redis_client.ping()
         app.state.redis = redis_client
+        app.state.session_factory = SessionLocal
         yield
     finally:
         await redis_client.aclose()
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
     application.include_router(auth.router)
     application.include_router(projects.router)
     application.include_router(llm.router)
+    application.include_router(runs.router)
     return application
 
 

@@ -1,20 +1,15 @@
 import asyncio
-from pathlib import Path
+import json
 
-from backend.agents.code_analysis.agent import analyze_file
-
-project_root = Path(__file__).resolve().parents[3]
-fixture_path = (
-    project_root / "evaluation" / "benchmarks" / "fixtures" / "test_project" / "calculator.py"
-)
+from backend.agents.code_analysis.graph import build_graph
 
 
 async def main() -> None:
-    result = await analyze_file(str(fixture_path))
+    result = await build_graph().ainvoke({"errors": []})
     print("=" * 60)
     print("CODE ANALYSIS")
     print("=" * 60)
-    print(result)
+    print(json.dumps(result["final_report"], indent=2))
 
 
 if __name__ == "__main__":

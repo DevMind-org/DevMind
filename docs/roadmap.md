@@ -9,7 +9,7 @@
 
 - **Current phase:** Phase 2
 - **Last completed phase:** Phase 1
-- **Known blockers:** The initial Phase 0 commit is still pending.
+- **Known blockers:** The initial Phase 0 commit is still pending. Phase 2's live Ollama check remains unverified because the backend returned 502.
 
 ## Ground rules (apply to every phase)
 
@@ -89,18 +89,18 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** One LangGraph agent runs inside the API and returns a structured result. This establishes the pattern every other agent copies.
 
 **Tasks**
-- [ ] Define the shared `RunState` (TypedDict or Pydantic) in `backend/agents/state.py`: repo info, file list, analysis results, test results, issues, final report, errors.
-- [ ] `backend/agents/code_analysis/`: `prompts.py`, `nodes.py`, `graph.py` exposing `build_graph()`.
-- [ ] Nodes: `load_files` (read a small local fixture folder for now) -> `analyze` (call the SLM through the wrapper) -> `parse_result` (defensive parsing) -> `finish`.
-- [ ] Output schema `CodeAnalysisResult`: summary, list of findings (file, line, severity, message), complexity notes.
-- [ ] A **stub tool call** (a fake `get_file_metrics` tool) to prove the tool path works before real MCP exists.
-- [ ] Single wrapper functions `call_llm()` and `call_tool()` in `backend/agents/runtime.py`. Agents may ONLY use these. (Phase 4 plugs the security layer in here.)
-- [ ] Route `POST /runs` (create run, start agent in a background task) and `GET /runs/{id}` (status + result).
-- [ ] Persist `AnalysisRun` and `AgentStep` rows; store status in Redis.
-- [ ] Fixture project in `evaluation/benchmarks/sample-project/` (tiny Python repo with a few obvious bugs). This is just test data, not benchmarking.
-- [ ] Tests: graph runs with the LLM mocked and returns a valid `CodeAnalysisResult`; malformed model output does not crash it.
+- [x] Define the shared `RunState` (TypedDict or Pydantic) in `backend/agents/state.py`: repo info, file list, analysis results, test results, issues, final report, errors.
+- [x] `backend/agents/code_analysis/`: `prompts.py`, `nodes.py`, `graph.py` exposing `build_graph()`.
+- [x] Nodes: `load_files` (read a small local fixture folder for now) -> `analyze` (call the SLM through the wrapper) -> `parse_result` (defensive parsing) -> `finish`.
+- [x] Output schema `CodeAnalysisResult`: summary, list of findings (file, line, severity, message), complexity notes.
+- [x] A **stub tool call** (a fake `get_file_metrics` tool) to prove the tool path works before real MCP exists.
+- [x] Single wrapper functions `call_llm()` and `call_tool()` in `backend/agents/runtime.py`. Agents may ONLY use these. (Phase 4 plugs the security layer in here.)
+- [x] Route `POST /runs` (create run, start agent in a background task) and `GET /runs/{id}` (status + result).
+- [x] Persist `AnalysisRun` and `AgentStep` rows; store status in Redis.
+- [x] Fixture project in `backend/tests/fixtures/sample-project/` (keeps the `evaluation/` folder untouched for now).
+- [x] Tests: graph runs with the LLM mocked and returns a valid `CodeAnalysisResult`; malformed model output does not crash it.
 
-**Done when:** `POST /runs` on the sample project returns a run id; `GET /runs/{id}` eventually shows status `completed` with a structured analysis (content quality irrelevant).
+**Done when:** `POST /runs` on the sample project returns a run id; `GET /runs/{id}` eventually shows status `completed` with a structured analysis (content quality irrelevant). The automated API test verifies this flow with a mocked model; run it against Ollama after resolving the Phase 2 connectivity blocker.
 
 ---
 
