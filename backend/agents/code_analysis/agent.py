@@ -1,9 +1,9 @@
 from pathlib import Path
 
-from models.serving.ollama_client import generate
+from models.serving.client import generate
 
 
-def analyze_file(file_path: str):
+async def analyze_file(file_path: str) -> str:
     path = Path(file_path)
 
     code = path.read_text()
@@ -30,4 +30,5 @@ def analyze_file(file_path: str):
             ```python
             {code}
         """
-    return generate(prompt)
+    response = await generate(prompt)
+    return response.text

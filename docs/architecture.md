@@ -71,9 +71,9 @@ A sixth Documentation agent is added in Phase 7b.
 | Component | Responsibility | Talks to | Location | Status |
 |---|---|---|---|---|
 | React + TypeScript | Dashboard: start runs, live progress, reports, approvals, audit view | FastAPI (REST + WebSocket) | `frontend/` | not started |
-| FastAPI | API, auth, projects, runs, approvals, WebSocket relay | Postgres, Redis, LangGraph | `backend/app/` | not started |
-| PostgreSQL | Users, projects, runs, agent steps, audit log, approvals | FastAPI, security layer | docker-compose | not started |
-| Redis | Run status cache, pub/sub for live events | FastAPI, orchestrator | docker-compose | not started |
+| FastAPI | API, auth, projects, runs, approvals, WebSocket relay | Postgres, Redis, LangGraph | `backend/app/` | Phase 1: health, auth, projects |
+| PostgreSQL | Users, projects, runs, agent steps, audit log, approvals | FastAPI, security layer | docker-compose | Phase 1: running |
+| Redis | Run status cache, pub/sub for live events | FastAPI, orchestrator | docker-compose | Phase 1: running |
 | LangGraph | Orchestrates the agent pipeline and shared run state | Agents, security layer | `backend/agents/` | not started |
 | Security / Policy | Allow-lists, secret filtering, guardrails, approval gate, audit log, sandbox control | Everything the agents touch | `backend/security/` | not started |
 | MCP layer | Controlled access to external tools | GitHub, SonarQube | `backend/mcp_servers/` | SonarQube + GitHub containers working, client integration not started |
@@ -217,11 +217,14 @@ Payload: `{ run_id, step, status, timestamp, detail }`.
 | `REDIS_URL` | Redis connection |
 | `JWT_SECRET`, `JWT_EXPIRE_MINUTES` | auth |
 | `OLLAMA_BASE_URL` | Ollama endpoint |
+| `OLLAMA_TIMEOUT_SECONDS` | Ollama request timeout |
 | `GITHUB_TOKEN` | least-privilege token for GitHub MCP |
 | `GITHUB_WEBHOOK_SECRET` | webhook HMAC |
 | `SONARQUBE_URL`, `SONARQUBE_TOKEN` | SonarQube MCP |
 | `SANDBOX_IMAGE`, `SANDBOX_TIMEOUT_S`, `SANDBOX_MEM_MB` | sandbox limits |
 | `FRONTEND_ORIGIN` | CORS |
+| `APP_ENV` | application environment; `/llm/test` is available only in development |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB` | local PostgreSQL container credentials and database |
 
 Never commit real values.
 

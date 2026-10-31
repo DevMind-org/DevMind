@@ -7,9 +7,9 @@
 
 ## Current status
 
-- **Current phase:** Phase 1
-- **Last completed phase:** Phase 0 implementation complete; first commit pending
-- **Known blockers:** none
+- **Current phase:** Phase 2
+- **Last completed phase:** Phase 1
+- **Known blockers:** The initial Phase 0 commit is still pending.
 
 ## Ground rules (apply to every phase)
 
@@ -50,17 +50,17 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** FastAPI runs in Docker next to Postgres and Redis, with a health endpoint and basic project CRUD.
 
 **Tasks**
-- [ ] `docker-compose.yml` with services: `backend`, `postgres`, `redis` (keep existing SonarQube/MCP containers; do not rewrite them).
-- [ ] `backend/Dockerfile` (Python 3.11 slim, non-root user).
-- [ ] `backend/app/main.py`: FastAPI app, CORS for the frontend dev origin, router registration.
-- [ ] `backend/app/config.py`: Pydantic `BaseSettings` reading env vars.
-- [ ] `backend/app/db.py`: async SQLAlchemy engine + session dependency; create tables with `create_all` on startup.
-- [ ] Models: `User`, `Project`, `AnalysisRun`, `AgentStep`, `AuditLog` (see data model in architecture.md).
-- [ ] Add `make reset-db` to reset the database after model/schema changes.
-- [ ] Routes: `GET /health`, `POST/GET /projects`, `GET /projects/{id}`.
-- [ ] Basic auth: register/login with hashed passwords and JWT (keep it simple; no OAuth yet).
-- [ ] Redis client helper (used later for run status + WebSocket pub/sub).
-- [ ] `backend/tests/` with pytest: health test, project CRUD test, auth test.
+- [x] `docker-compose.yml` with services: `backend`, `postgres`, `redis` (keep existing SonarQube/MCP containers; do not rewrite them).
+- [x] `backend/Dockerfile` (Python 3.11 slim, non-root user).
+- [x] `backend/app/main.py`: FastAPI app, CORS for the frontend dev origin, router registration.
+- [x] `backend/app/config.py`: Pydantic `BaseSettings` reading env vars.
+- [x] `backend/app/db.py`: async SQLAlchemy engine + session dependency; create tables with `create_all` on startup.
+- [x] Models: `User`, `Project`, `AnalysisRun`, `AgentStep`, `AuditLog` (see data model in architecture.md).
+- [x] Add `make reset-db` to reset the database after model/schema changes.
+- [x] Routes: `GET /health`, `POST/GET /projects`, `GET /projects/{id}`.
+- [x] Basic auth: register/login with hashed passwords and JWT (keep it simple; no OAuth yet).
+- [x] Redis client helper (used later for run status + WebSocket pub/sub).
+- [x] `backend/tests/` with pytest: health test, project CRUD test, auth test.
 
 **Done when:** `make up` starts everything; `curl localhost:8000/health` returns OK; `make test` passes; a project can be created and read back via the API (check the row in Postgres).
 
@@ -71,14 +71,14 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** Backend can send a prompt to Qwen/Phi through one clean client.
 
 **Tasks**
-- [ ] Ollama runs on the host; configure `OLLAMA_BASE_URL`. Models are already pulled and defined in `models/serving/model_config.py`.
-- [ ] `models/serving/client.py`: `async generate(prompt, system=None, model=None, **params) -> LLMResponse`.
-- [ ] `LLMResponse` Pydantic schema: `text`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`. (Capturing these now is cheap and makes the later evaluation phase easy.)
-- [ ] Structured-output helper: `generate_json(prompt, schema)` that asks for JSON, parses defensively, retries once, and returns a typed object or a clear error.
-- [ ] Timeout, retry, and connection-error handling.
-- [ ] Model selection from `model_config.py` only.
-- [ ] Debug endpoint `POST /llm/test` (dev only) to send a prompt and see the response.
-- [ ] Tests with the Ollama HTTP call mocked; one optional integration test marked `@pytest.mark.integration`.
+- [x] Ollama runs on the host; configure `OLLAMA_BASE_URL`. Models are already pulled and defined in `models/serving/model_config.py`.
+- [x] `models/serving/client.py`: `async generate(prompt, system=None, model=None, **params) -> LLMResponse`.
+- [x] `LLMResponse` Pydantic schema: `text`, `model`, `prompt_tokens`, `completion_tokens`, `latency_ms`. (Capturing these now is cheap and makes the later evaluation phase easy.)
+- [x] Structured-output helper: `generate_json(prompt, schema)` that asks for JSON, parses defensively, retries once, and returns a typed object or a clear error.
+- [x] Timeout, retry, and connection-error handling.
+- [x] Model selection from `model_config.py` only.
+- [x] Debug endpoint `POST /llm/test` (dev only) to send a prompt and see the response.
+- [x] Tests with the Ollama HTTP call mocked; one optional integration test marked `@pytest.mark.integration`.
 
 **Done when:** `POST /llm/test` returns text from Qwen and from Phi, with token counts and latency populated.
 

@@ -104,13 +104,53 @@ efficient-slm-se-assistant/
 
 ## How to run
 
-Ollama runs on the Ubuntu host, not in Docker. Start or verify the host Ollama
-service and make sure the configured models are available. Model names and the
-Ollama endpoint are defined in `models/serving/model_config.py`; the backend
-uses `OLLAMA_BASE_URL` to reach the service. The current configured models are
-`qwen2.5-coder:7b` and `phi4-mini:latest`.
+Create a local environment file and replace the password placeholders. Set
+`POSTGRES_PASSWORD` and the password in `DATABASE_URL` to the same value, and
+generate a private JWT signing key (for example, `openssl rand -hex 32`):
 
-From the repository root, run the demo with:
+```bash
+cp .env.example .env
+```
+
+Install the pinned Python dependencies, then start the API, PostgreSQL, and
+Redis:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+make up
+curl http://localhost:8000/health
+```
+
+The API is available at `http://localhost:8000` and its interactive docs at
+`http://localhost:8000/docs`. Ollama remains on the host; set
+`OLLAMA_BASE_URL` in `.env` if it is not listening at the default host address.
+Use `make down` to stop the services without deleting database data, and
+`make reset-db` to drop and recreate application tables.
+
+Run the backend tests with `make test`; they use an isolated SQLite database and
+do not require running Docker services.
+
+In development, test either configured Ollama model through the API:
+
+```bash
+curl -X POST http://localhost:8000/llm/test \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Reply with a short greeting.","model":"qwen2.5-coder:7b"}'
+```
+
+Set `"model":"phi4-mini:latest"` to test Phi instead. This endpoint is disabled
+when `APP_ENV` is not `development`; set `APP_ENV=production` before deploying.
+After pulling both models locally, run the optional Ollama integration tests
+from the host with `OLLAMA_BASE_URL=http://localhost:11434 pytest -m integration`.
+
+### Running the code-analysis demo
+
+Ollama runs on the Ubuntu host, not in Docker. Start or verify the host Ollama
+service and make sure the configured models are available. Model names are
+defined in `models/serving/model_config.py`; the current models are
+`qwen2.5-coder:7b` and `phi4-mini:latest`.
 
 ```bash
 python -m backend.agents.code_analysis.main
