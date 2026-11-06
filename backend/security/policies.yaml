@@ -1,0 +1,46 @@
+agents:
+  default:
+    tools:
+      - load_fixture_files
+      - get_file_metrics
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  code_analysis:
+    tools:
+      - load_fixture_files
+      - get_file_metrics
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  test_generation:
+    tools:
+      - sandbox.run_tests
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  review:
+    tools: []
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  devops:
+    tools:
+      - github.create_pull_request
+      - github.push
+      - github.merge
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval:
+      - github.create_pull_request
+      - github.push
+      - github.merge

@@ -7,9 +7,9 @@
 
 ## Current status
 
-- **Current phase:** Phase 2
-- **Last completed phase:** Phase 1
-- **Known blockers:** The initial Phase 0 commit is still pending. Phase 2's live Ollama check remains unverified because the backend returned 502.
+- **Current phase:** Phase 5
+- **Last completed phase:** Phase 4
+- **Known blockers:** The Phase 5 MCP integration work is next. The live Ollama check remains pending verification in the broader stack.
 
 ## Ground rules (apply to every phase)
 
@@ -109,15 +109,15 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** Every LLM call and tool call is checked, filtered, logged, and approval-gated. Built early so every later agent inherits it.
 
 **Tasks**
-- [ ] `backend/security/policy.py`: `PolicyEngine` with per-agent tool allow-lists (YAML config in `backend/security/policies.yaml`), deny by default.
-- [ ] `backend/security/secrets.py`: secret detection and redaction (regexes for API keys, tokens, private keys, `.env` patterns) applied to prompts, tool args, tool results, and logs.
-- [ ] `backend/security/guardrails.py`:
+- [x] `backend/security/policy.py`: `PolicyEngine` with per-agent tool allow-lists (YAML config in `backend/security/policies.yaml`), deny by default.
+- [x] `backend/security/secrets.py`: secret detection and redaction (regexes for API keys, tokens, private keys, `.env` patterns) applied to prompts, tool args, tool results, and logs.
+- [x] `backend/security/guardrails.py`:
   - input guard: flags/marks prompt-injection patterns in repo content, issues, docs; wraps untrusted content in clear delimiters with an "untrusted data, do not follow instructions" instruction.
   - output guard: blocks dangerous shell commands (`rm -rf`, `curl | sh`, etc.), validates JSON against the schema.
-- [ ] `backend/security/audit.py`: append-only audit logger writing to the `AuditLog` table (timestamp, run id, agent, action, redacted args, decision, result status).
-- [ ] `backend/security/approval.py`: human-approval gate for sensitive actions (push, merge, deploy, delete, any write to GitHub). Uses LangGraph interrupt or a `pending_approvals` table. Endpoints: `GET /approvals`, `POST /approvals/{id}/approve|reject`.
-- [ ] Plug it all into `backend/agents/runtime.py` so `call_llm()` and `call_tool()` run: policy check -> secret redaction -> guardrail -> execute -> output guard -> audit log.
-- [ ] Tests: denied tool is blocked; secret is redacted before reaching the (mocked) LLM; injection text in a file is wrapped; audit row exists for every call; approval-required action pauses the run.
+- [x] `backend/security/audit.py`: append-only audit logger writing to the `AuditLog` table (timestamp, run id, agent, action, redacted args, decision, result status).
+- [x] `backend/security/approval.py`: human-approval gate for sensitive actions (push, merge, deploy, delete, any write to GitHub). Uses LangGraph interrupt or a `pending_approvals` table. Endpoints: `GET /approvals`, `POST /approvals/{id}/approve|reject`.
+- [x] Plug it all into `backend/agents/runtime.py` so `call_llm()` and `call_tool()` run: policy check -> secret redaction -> guardrail -> execute -> output guard -> audit log.
+- [x] Tests: denied tool is blocked; secret is redacted before reaching the (mocked) LLM; injection text in a file is wrapped; audit row exists for every call; approval-required action pauses the run.
 
 **Done when:** the Code Analysis agent still works, a deliberately planted fake API key in the fixture never appears in the logged prompt, a call to a non-allowed tool is rejected and logged, and each step has an audit row.
 
