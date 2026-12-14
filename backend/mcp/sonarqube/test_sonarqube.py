@@ -1,11 +1,14 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, Mock, patch
 
+import pytest
+
 from backend.mcp.sonarqube import analyzer, client, scanner
-from backend.mcp.sonarqube.config import SonarQubeConfig
+from backend.mcp.sonarqube.config import SONARQUBE_CONFIG, SonarQubeConfig
 from backend.mcp.sonarqube.scanner import ScannerRun
 from backend.mcp.sonarqube.sonar_api import SonarQubeAPI
 
@@ -122,6 +125,32 @@ class MCPClientTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertEqual([issue["key"] for issue in result["issues"]], ["issue-1", "issue-2"])
 
+    async def test_fetch_pages_caps_result_count(self) -> None:
+        class FakeSession:
+            calls = 0
+
+            async def call_tool(self, _name, arguments):
+                self.calls += 1
+                page = arguments["pageIndex"]
+                data = {
+                    "issues": [{"key": f"issue-{page}"}],
+                    "paging": {"total": 5, "pageSize": 1},
+                }
+                return SimpleNamespace(isError=False, structuredContent=data)
+
+        fake_session = FakeSession()
+        with patch.object(client, "_MAX_ISSUE_RESULTS", 2):
+            result = await client._fetch_pages(
+                fake_session,
+                "search_sonar_issues_in_projects",
+                {"projectKeys": ["demo"]},
+                ("issues",),
+            )
+
+        self.assertEqual(len(result["issues"]), 2)
+        self.assertTrue(result["truncated"])
+        self.assertEqual(fake_session.calls, 2)
+
     def test_issue_categories_include_legacy_types_and_impact_model(self) -> None:
         categorized = client._categorize_issues(
             [
@@ -154,15 +183,19 @@ class AnalyzerTests(unittest.IsolatedAsyncioTestCase):
                 "measures": {"component": {"measures": []}},
                 "duplications": [],
             }
-            with patch.object(
-                analyzer,
-                "run_scanner",
-                return_value=ScannerRun("task-123", "Python"),
-            ), patch.object(
-                analyzer,
-                "wait_for_analysis",
-                return_value={"status": "SUCCESS", "analysis_id": "analysis-123"},
-            ), patch.object(analyzer, "get_analysis_data", new=AsyncMock(return_value=mcp_data)):
+            with (
+                patch.object(
+                    analyzer,
+                    "run_scanner",
+                    return_value=ScannerRun("task-123", "Python"),
+                ),
+                patch.object(
+                    analyzer,
+                    "wait_for_analysis",
+                    return_value={"status": "SUCCESS", "analysis_id": "analysis-123"},
+                ),
+                patch.object(analyzer, "get_analysis_data", new=AsyncMock(return_value=mcp_data)),
+            ):
                 result = await analyzer.analyze_project(
                     project,
                     "demo",
@@ -192,6 +225,30 @@ class AnalyzerTests(unittest.IsolatedAsyncioTestCase):
                     )
 
         api.revoke_token.assert_called_once_with("temporary-name")
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_live_sonarqube_mcp_read() -> None:
+    """Verify tool discovery and one read call against an explicitly enabled service."""
+    project_key = SONARQUBE_CONFIG.project_key
+    if os.getenv("RUN_MCP_INTEGRATION") != "1":
+        pytest.skip("Set RUN_MCP_INTEGRATION=1 to enable live MCP checks")
+    if not SONARQUBE_CONFIG.read_token or not project_key:
+        pytest.skip("Set SONARQUBE_TOKEN and SONARQUBE_PROJECT_KEY for live MCP checks")
+
+    mcp_client = client.SonarQubeMCPClient(SONARQUBE_CONFIG)
+    try:
+        await mcp_client.connect()
+        names = {tool["name"] for tool in await mcp_client.list_tools()}
+        assert "get_project_quality_gate_status" in names
+        result = await mcp_client.call_tool(
+            "get_project_quality_gate_status",
+            {"projectKey": project_key},
+        )
+        assert isinstance(result, dict)
+    finally:
+        await mcp_client.close()
 
 
 if __name__ == "__main__":

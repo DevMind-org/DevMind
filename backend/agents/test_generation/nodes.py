@@ -1,0 +1,189 @@
+"""LangGraph nodes for test generation and sandbox execution."""
+
+import json
+import re
+from typing import Any
+
+from backend.agents.runtime import call_llm, call_tool, emit_step_event
+from backend.agents.state import RunState, StepEventCallback, StepError
+from backend.agents.test_generation.prompts import (
+    PROMPT_VERSION,
+    SYSTEM_PROMPT,
+    build_test_generation_prompt,
+)
+from backend.agents.test_generation.schemas import TestRunResult
+from models.serving.schemas import LLMResponse
+
+
+async def _emit(state: RunState, step: str, status: str) -> None:
+    callback: StepEventCallback | None = state.get("event_callback")
+    await emit_step_event(callback, step, status)
+
+
+async def select_targets(state: RunState) -> dict[str, Any]:
+    """Choose small Python source targets, excluding test modules."""
+    await _emit(state, "select_targets", "running")
+    targets = [
+        file["path"]
+        for file in state.get("files", [])
+        if file["path"].endswith(".py")
+        and not file["path"].startswith("test")
+        and "test_" not in file["path"]
+    ][:3]
+    await _emit(state, "select_targets", "completed")
+    return {"test_targets": targets}
+
+
+def _parse_generated_tests(raw_text: str) -> dict[str, str] | None:
+    """Defensively parse generated test-file mappings."""
+    try:
+        payload = json.loads(raw_text)
+    except json.JSONDecodeError:
+        start = raw_text.find("{")
+        if start < 0:
+            return None
+        try:
+            payload = json.JSONDecoder().raw_decode(raw_text[start:])[0]
+        except (json.JSONDecodeError, ValueError):
+            return None
+    if not isinstance(payload, dict) or not isinstance(payload.get("generated_tests"), dict):
+        return None
+    generated: dict[str, str] = {}
+    for path, content in payload["generated_tests"].items():
+        if not isinstance(path, str) or not isinstance(content, str):
+            continue
+        safe_path = path.replace("\\", "/").lstrip("/")
+        if ".." in safe_path.split("/") or not safe_path.endswith(".py"):
+            continue
+        generated[safe_path] = content
+    return generated
+
+
+async def generate_tests(state: RunState) -> dict[str, Any]:
+    """Ask the model for bounded pytest source files."""
+    await _emit(state, "generate_tests", "running")
+    targets = state.get("test_targets", [])
+    prompt = build_test_generation_prompt(state.get("files", []), targets)
+    try:
+        response: LLMResponse = await call_llm(
+            prompt,
+            system=SYSTEM_PROMPT,
+            agent="test_generation",
+            run_id=state.get("run_id"),
+        )
+        generated = _parse_generated_tests(response.text)
+        if generated is None:
+            response = await call_llm(
+                prompt + "\n\nReturn corrected JSON with a generated_tests object.",
+                system=SYSTEM_PROMPT,
+                agent="test_generation",
+                run_id=state.get("run_id"),
+            )
+            generated = _parse_generated_tests(response.text)
+        if generated is None:
+            generated = {}
+    except Exception:
+        await _emit(state, "generate_tests", "failed")
+        raise
+    await _emit(state, "generate_tests", "completed")
+    return {
+        "generated_test_files": generated,
+        "model": response.model,
+        "prompt_tokens": response.prompt_tokens,
+        "completion_tokens": response.completion_tokens,
+        "latency_ms": response.latency_ms,
+    }
+
+
+async def write_tests(state: RunState) -> dict[str, Any]:
+    """Prepare generated tests as files for the sandbox copy."""
+    await _emit(state, "write_tests", "running")
+    sandbox_files: dict[str, str] = {}
+    for file in state.get("files", []):
+        sandbox_files[file["path"]] = file["content"]
+    sandbox_files.update(state.get("generated_test_files", {}))
+    await _emit(state, "write_tests", "completed")
+    return {"sandbox_files": sandbox_files}
+
+
+async def run_tests(state: RunState) -> dict[str, Any]:
+    """Execute tests only through the policy-wrapped sandbox tool."""
+    await _emit(state, "run_tests", "running")
+    try:
+        result = await call_tool(
+            "sandbox.run_tests",
+            {
+                "files": state.get("sandbox_files", {}),
+                "command": ["python", "-m", "pytest", "-q"],
+                "timeout": 30,
+            },
+            agent="test_generation",
+            run_id=state.get("run_id"),
+        )
+    except Exception as exc:
+        await _emit(state, "run_tests", "failed")
+        return {
+            "test_run_output": {
+                "exit_code": None,
+                "passed": False,
+                "stdout": "",
+                "stderr": str(exc),
+                "timed_out": False,
+            },
+            "test_errors": [{"step": "run_tests", "message": str(exc)}],
+        }
+    await _emit(state, "run_tests", "completed")
+    return {"test_run_output": result}
+
+
+def _failed_test_names(stdout: str) -> list[str]:
+    """Extract bounded failing-test names from pytest short output."""
+    names: list[str] = []
+    for match in re.finditer(r"(?:^|\n)FAILED ([^\n]+)", stdout):
+        names.append(match.group(1).strip())
+    return names[:100]
+
+
+async def collect_results(state: RunState) -> dict[str, Any]:
+    """Convert raw sandbox output into a typed TestRunResult."""
+    await _emit(state, "collect_results", "running")
+    output = state.get("test_run_output", {})
+    stdout = str(output.get("stdout", ""))
+    stderr = str(output.get("stderr", ""))
+    failed_names = _failed_test_names(stdout)
+    failed_match = re.search(r"(\d+) failed", stdout)
+    passed_match = re.search(r"(\d+) passed", stdout)
+    generated_files = list(state.get("generated_test_files", {}).keys())
+    failed = (
+        int(failed_match.group(1))
+        if failed_match
+        else (0 if output.get("passed") else (1 if generated_files or stderr else 0))
+    )
+    passed = (
+        int(passed_match.group(1))
+        if passed_match
+        else (1 if output.get("passed") and generated_files else 0)
+    )
+
+    result = TestRunResult(
+        generated_test_files=generated_files,
+        passed=passed,
+        failed=failed,
+        failing_test_names=failed_names,
+        stdout=stdout,
+        stderr=stderr,
+    )
+    report = {
+        "test_generation": result.model_dump(mode="json"),
+        "prompt_version": PROMPT_VERSION,
+        "model": state.get("model"),
+        "prompt_tokens": state.get("prompt_tokens"),
+        "completion_tokens": state.get("completion_tokens"),
+        "latency_ms": state.get("latency_ms"),
+    }
+    await _emit(state, "collect_results", "completed")
+    errors: list[StepError] = list(state.get("test_errors", []))
+    return {
+        "test_results": report,
+        "errors": errors,
+    }

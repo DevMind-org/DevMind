@@ -1,6 +1,7 @@
 """Single entry points for model, tool, and workflow-event calls."""
 
 from collections.abc import Awaitable, Callable
+import json
 from pathlib import Path
 from typing import Any
 
@@ -26,7 +27,7 @@ _MAX_FIXTURE_FILE_BYTES = 32_000
 
 def _default_agent_name(name: str | None) -> str:
     """Use the code-analysis policy as the default when no agent is specified."""
-    if name in {"load_fixture_files", "get_file_metrics"}:
+    if name == "load_fixture_files":
         return "code_analysis"
     return "default"
 
@@ -37,6 +38,7 @@ async def call_llm(
     system: str | None = None,
     model: str | None = None,
     agent: str | None = None,
+    run_id: str | None = None,
     **kwargs: Any,
 ) -> LLMResponse:
     """Call the configured local model through the shared serving client."""
@@ -48,7 +50,7 @@ async def call_llm(
     safe_system, _ = sanitize_prompt(redact_text(system))
     logger = create_audit_logger()
     logger.log_event(
-        run_id=None,
+        run_id=run_id,
         agent=agent_name,
         action="llm_call",
         decision="allowed",
@@ -56,12 +58,30 @@ async def call_llm(
         args={"model": model, "prompt": redact_text(prompt), "system": redact_text(system)},
     )
 
-    response = await generate(safe_prompt or prompt, system=safe_system, model=model, temperature=0, **kwargs)
-    sanitized_response_text = redact_text(response.text)
-    validate_dangerous_output(sanitized_response_text)
-    safe_response = response.model_copy(update={"text": sanitized_response_text})
+    try:
+        response = await generate(
+            safe_prompt or prompt,
+            system=safe_system,
+            model=model,
+            temperature=0,
+            **kwargs,
+        )
+        sanitized_response_text = redact_text(response.text)
+        validate_dangerous_output(sanitized_response_text)
+        safe_response = response.model_copy(update={"text": sanitized_response_text})
+    except Exception as exc:
+        logger.log_event(
+            run_id=run_id,
+            agent=agent_name,
+            action="llm_call",
+            decision="allowed",
+            status="failed",
+            args={"model": model},
+            result={"error": redact_text(str(exc))},
+        )
+        raise
     logger.log_event(
-        run_id=None,
+        run_id=run_id,
         agent=agent_name,
         action="llm_call",
         decision="allowed",
@@ -82,6 +102,7 @@ async def call_tool(
     arguments: dict[str, Any] | None = None,
     *,
     agent: str | None = None,
+    run_id: str | None = None,
 ) -> Any:
     """Call a tool only if it is explicitly allow-listed and not blocked by policy."""
     agent_name = _default_agent_name(name) if agent is None else agent
@@ -89,7 +110,7 @@ async def call_tool(
     if not policy.allow_tool(agent_name, name):
         logger = create_audit_logger()
         logger.log_event(
-            run_id=None,
+            run_id=run_id,
             agent=agent_name,
             action="tool_call",
             decision="denied",
@@ -99,10 +120,12 @@ async def call_tool(
         )
         raise PermissionError(f"Tool is not allow-listed: {name}")
     if policy.require_approval(agent_name, name):
-        request = approval_store.create(action=name, agent=agent_name, arguments=redact_object(arguments or {}))
+        request = approval_store.create(
+            action=name, agent=agent_name, arguments=redact_object(arguments or {})
+        )
         logger = create_audit_logger()
         logger.log_event(
-            run_id=None,
+            run_id=run_id,
             agent=agent_name,
             action="tool_call",
             decision="approval_required",
@@ -115,7 +138,7 @@ async def call_tool(
     tool_arguments = redact_object(arguments or {})
     logger = create_audit_logger()
     logger.log_event(
-        run_id=None,
+        run_id=run_id,
         agent=agent_name,
         action="tool_call",
         decision="allowed",
@@ -123,39 +146,75 @@ async def call_tool(
         args={"tool": name, "arguments": tool_arguments},
     )
 
-    if name == "load_fixture_files":
-        if tool_arguments:
-            raise ValueError("load_fixture_files does not accept arguments")
-        result = _load_fixture_files()
-    elif name == "get_file_metrics":
-        files = tool_arguments.get("files")
-        if not isinstance(files, list) or not all(
-            isinstance(file, dict)
-            and isinstance(file.get("path"), str)
-            and isinstance(file.get("content"), str)
-            for file in files
-        ):
-            raise ValueError("get_file_metrics requires a list of source files")
-        result = {
-            "file_count": len(files),
-            "line_count": sum(len(file["content"].splitlines()) for file in files),
-        }
-    else:
-        raise ValueError(f"Tool is not allow-listed: {name}")
+    try:
+        if name == "load_fixture_files":
+            if tool_arguments:
+                raise ValueError("load_fixture_files does not accept arguments")
+            result = _load_fixture_files()
+        elif "." in name:
+            if name == "sandbox.run_tests":
+                from asyncio import to_thread
+                from backend.security.sandbox import run_in_sandbox
+
+                files = tool_arguments.get("files")
+                command = tool_arguments.get("command")
+                timeout = tool_arguments.get("timeout", 30)
+                if not isinstance(files, dict) or not isinstance(command, list):
+                    raise ValueError("sandbox.run_tests requires files and a command")
+                result = await to_thread(
+                    run_in_sandbox,
+                    files,
+                    command,
+                    timeout if isinstance(timeout, int) else 30,
+                )
+            else:
+                server, tool = name.split(".", 1)
+                from backend.mcp.client import get_mcp_manager
+
+                result = await get_mcp_manager().invoke(
+                    server,
+                    tool,
+                    tool_arguments,
+                    agent=agent_name,
+                    run_id=run_id,
+                )
+        else:
+            raise ValueError(f"Tool is not allow-listed: {name}")
+    except Exception as exc:
+        logger.log_event(
+            run_id=run_id,
+            agent=agent_name,
+            action="tool_call",
+            decision="allowed",
+            status="failed",
+            args={"tool": name},
+            result={"error": redact_text(str(exc))},
+        )
+        raise
 
     safe_result = redact_object(result)
-    if isinstance(safe_result, str):
-        validate_dangerous_output(safe_result)
+    audit_result = _bounded_audit_result(safe_result)
     logger.log_event(
-        run_id=None,
+        run_id=run_id,
         agent=agent_name,
         action="tool_call",
         decision="allowed",
         status="completed",
         args={"tool": name},
-        result=safe_result,
+        result=audit_result,
     )
     return safe_result
+
+
+def _bounded_audit_result(result: Any, max_chars: int = 20_000) -> Any:
+    """Keep MCP payloads out of audit logs while preserving a useful preview."""
+    try:
+        serialized = json.dumps(result, ensure_ascii=True, default=str)
+    except (TypeError, ValueError):
+        return {"truncated": True, "preview": "[unserializable result]"}
+    if len(serialized) <= max_chars:
+        return result
+    return {"truncated": True, "preview": serialized[:max_chars]}
 
 
 def _load_fixture_files() -> list[dict[str, str]]:

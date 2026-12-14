@@ -10,6 +10,7 @@ from backend.app.config import get_settings
 from backend.app.db import SessionLocal, create_tables, engine
 from backend.app.redis_client import create_redis_client
 from backend.app.routers import auth, health, llm, projects, runs
+from backend.mcp.client import close_mcp_manager
 
 
 @asynccontextmanager
@@ -27,6 +28,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         app.state.session_factory = SessionLocal
         yield
     finally:
+        await close_mcp_manager()
         await redis_client.aclose()
         await engine.dispose()
 

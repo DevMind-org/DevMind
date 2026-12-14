@@ -129,6 +129,45 @@ The API is available at `http://localhost:8000` and its interactive docs at
 Use `make down` to stop the services without deleting database data, and
 `make reset-db` to drop and recreate application tables.
 
+### Running MCP-backed analysis
+
+GitHub and SonarQube MCP servers are launched with the host Docker CLI. For
+this workflow, run the backend on the host (do not mount the Docker socket into
+the backend container) and use Compose only for PostgreSQL and Redis:
+
+```bash
+docker compose up -d postgres redis
+```
+
+Set `DATABASE_URL` in `.env` to use `localhost:5432` while the backend runs on
+the host. If `make up` already started the Compose backend, stop that service
+before starting the host backend. Configure `GITHUB_TOKEN` with a read-only GitHub token,
+`SONARQUBE_TOKEN` with a read-only SonarQube token, and
+`SONARQUBE_PROJECT_KEY` with the key of an already-analyzed SonarQube project.
+If the project key is unset, the workflow looks for `<owner>:<repo>`. No
+SonarQube project is created and no scan is triggered by an analysis run.
+
+Start the backend from the host with:
+
+```bash
+.venv/bin/uvicorn backend.app.main:app --reload
+```
+
+If GitHub credentials or a GitHub URL are unavailable, code analysis uses the
+fixed local sample fixture and reports that fallback in its result. SonarQube
+results are optional when no read-only token is configured. To run the live
+MCP checks, start the services and set `RUN_MCP_INTEGRATION=1`,
+`GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO`, `SONARQUBE_TOKEN`, and
+`SONARQUBE_PROJECT_KEY` as appropriate before running:
+
+```bash
+RUN_MCP_INTEGRATION=1 .venv/bin/python -m pytest \
+  backend/mcp/github/test_github.py \
+  backend/mcp/sonarqube/test_sonarqube.py -m integration
+```
+
+The GitHub and SonarQube checks each skip unless their required settings exist.
+
 Run the backend tests with `make test`; they use an isolated SQLite database and
 do not require running Docker services.
 

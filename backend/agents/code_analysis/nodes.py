@@ -1,8 +1,17 @@
-"""LangGraph nodes for the Phase 3 code-analysis workflow."""
+"""LangGraph nodes for the code-analysis workflow."""
 
+import base64
 import json
+import re
+from urllib.parse import urlsplit
 from typing import Any
 
+from backend.mcp.client import RuntimeMCPClient, get_mcp_manager
+from backend.mcp.github.analyzer import analyze_repository
+from backend.mcp.github.config import GITHUB_CONFIG
+from backend.mcp.sonarqube.client import get_analysis_data
+from backend.mcp.sonarqube.config import SONARQUBE_CONFIG
+from backend.security.secrets import redact_text
 from backend.agents.code_analysis.prompts import (
     PROMPT_VERSION,
     SYSTEM_PROMPT,
@@ -10,7 +19,7 @@ from backend.agents.code_analysis.prompts import (
 )
 from backend.agents.code_analysis.schemas import CodeAnalysisResult, empty_analysis_result
 from backend.agents.runtime import call_llm, call_tool, emit_step_event
-from backend.agents.state import RunState, StepEventCallback, StepError
+from backend.agents.state import FileRef, RunState, StepEventCallback, StepError
 
 
 async def _emit(state: RunState, step: str, status: str) -> None:
@@ -18,23 +27,184 @@ async def _emit(state: RunState, step: str, status: str) -> None:
     await emit_step_event(callback, step, status)
 
 
-async def load_files(state: RunState) -> dict[str, Any]:
-    """Load fixture source and call the stub metrics tool."""
-    await _emit(state, "load_files", "running")
+def _github_repository(repo_url: str | None) -> tuple[str, str] | None:
+    """Accept only canonical public GitHub repository URLs."""
+    if not repo_url:
+        return None
+    parsed = urlsplit(repo_url)
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != "github.com"
+        or parsed.username
+        or parsed.password
+        or parsed.query
+        or parsed.fragment
+    ):
+        return None
+    parts = [part for part in parsed.path.strip("/").split("/") if part]
+    if len(parts) != 2:
+        return None
+    owner, repo = parts
+    if repo.lower().endswith(".git"):
+        repo = repo[:-4]
+    if not re.fullmatch(r"[A-Za-z0-9_.-]+", owner) or not re.fullmatch(r"[A-Za-z0-9_.-]+", repo):
+        return None
+    return owner, repo
+
+
+def _file_text(value: Any) -> str | None:
+    """Extract bounded text returned by the GitHub MCP file-content tool."""
+    if isinstance(value, str):
+        return value
+    if not isinstance(value, dict):
+        return None
+    content = value.get("content") or value.get("text")
+    if not isinstance(content, str):
+        return None
+    if str(value.get("encoding", "")).lower() == "base64":
+        try:
+            return base64.b64decode(content, validate=True).decode("utf-8", errors="replace")
+        except (ValueError, UnicodeDecodeError):
+            return None
+    return content
+
+
+def _sonar_metrics(sonar_data: dict[str, Any] | None) -> dict[str, int]:
+    """Extract numeric SonarQube measures into the analysis prompt's metric shape."""
+    if not sonar_data:
+        return {}
+    measures = sonar_data.get("measures")
+    if isinstance(measures, dict):
+        component = measures.get("component")
+        measures = (
+            component.get("measures") if isinstance(component, dict) else measures.get("measures")
+        )
+    if not isinstance(measures, list):
+        return {}
+    result: dict[str, int] = {}
+    for measure in measures:
+        if not isinstance(measure, dict):
+            continue
+        name, value = measure.get("metric"), measure.get("value")
+        if not isinstance(name, str) or not isinstance(value, (str, int, float)):
+            continue
+        try:
+            result[name] = int(float(value))
+        except (ValueError, OverflowError):
+            continue
+    return result
+
+
+def _repository_files(repository_data: dict[str, Any]) -> list[FileRef]:
+    """Convert bounded GitHub file responses into typed prompt inputs."""
+    file_payloads = repository_data.get("important_files", {}).get("files", {})
+    if not isinstance(file_payloads, dict):
+        return []
+    files = [
+        {"path": path, "content": content}
+        for path, payload in file_payloads.items()
+        if isinstance(path, str) and (content := _file_text(payload)) is not None
+    ]
+    return files
+
+
+def _local_file_metrics(files: list[FileRef]) -> dict[str, int]:
+    """Provide basic fallback metrics when no SonarQube analysis is available."""
+    return {
+        "file_count": len(files),
+        "line_count": sum(len(file["content"].splitlines()) for file in files),
+    }
+
+
+async def ingest_repo(state: RunState) -> dict[str, Any]:
+    """Load GitHub repository files or use the fixed fixture in offline mode."""
+    await _emit(state, "ingest_repo", "running")
+    repo = _github_repository(state.get("repo_url"))
+    github_data: dict[str, Any] | None = None
+    sonar_data: dict[str, Any] | None = None
+    source = "fixture"
+    fallback_reason: str | None = None
     try:
-        files = await call_tool("load_fixture_files")
-        if not isinstance(files, list):
-            raise TypeError("Fixture loader returned an invalid file list")
-        metrics = await call_tool("get_file_metrics", {"files": files})
-        if not isinstance(metrics, dict) or not all(
-            isinstance(value, int) and not isinstance(value, bool) for value in metrics.values()
+        if repo is not None and GITHUB_CONFIG.token:
+            manager = get_mcp_manager()
+            github_client = RuntimeMCPClient(
+                manager,
+                "github",
+                agent="code_analysis",
+                run_id=state.get("run_id"),
+            )
+            github_data = await analyze_repository(
+                *repo,
+                config=GITHUB_CONFIG,
+                client=github_client,
+            )
+            files = _repository_files(github_data)
+            if not files:
+                raise ValueError("GitHub MCP returned no readable repository files")
+            source = "github"
+
+            if SONARQUBE_CONFIG.read_token:
+                project_key = SONARQUBE_CONFIG.project_key or f"{repo[0]}:{repo[1]}"
+                sonar_client = RuntimeMCPClient(
+                    manager,
+                    "sonarqube",
+                    agent="code_analysis",
+                    run_id=state.get("run_id"),
+                )
+                try:
+                    sonar_data = await get_analysis_data(
+                        project_key,
+                        config=SONARQUBE_CONFIG,
+                        client=sonar_client,
+                    )
+                except Exception as exc:
+                    sonar_data = {
+                        "available": False,
+                        "error": redact_text(str(exc)),
+                    }
+            else:
+                sonar_data = {
+                    "available": False,
+                    "reason": "SonarQube read token is not configured",
+                }
+        else:
+            if repo is None and state.get("repo_url"):
+                fallback_reason = "The project URL is not a supported GitHub repository URL"
+            elif repo is None:
+                fallback_reason = "No GitHub repository URL was provided"
+            else:
+                fallback_reason = "GitHub MCP is not configured; no GitHub token is available"
+            files = await call_tool(
+                "load_fixture_files",
+                agent="code_analysis",
+                run_id=state.get("run_id"),
+            )
+
+        if not isinstance(files, list) or not all(
+            isinstance(file, dict)
+            and isinstance(file.get("path"), str)
+            and isinstance(file.get("content"), str)
+            for file in files
         ):
-            raise TypeError("Metrics tool returned invalid metrics")
+            raise TypeError("Repository loader returned an invalid file list")
+        if isinstance(sonar_data, dict) and "measures" in sonar_data:
+            metrics = _sonar_metrics(sonar_data)
+            if not metrics:
+                metrics = _local_file_metrics(files)
+        else:
+            metrics = _local_file_metrics(files)
     except Exception:
-        await _emit(state, "load_files", "failed")
+        await _emit(state, "ingest_repo", "failed")
         raise
-    await _emit(state, "load_files", "completed")
-    return {"files": files, "file_metrics": metrics}
+    await _emit(state, "ingest_repo", "completed")
+    return {
+        "files": files,
+        "file_metrics": metrics,
+        "github_data": github_data,
+        "sonarqube_data": sonar_data,
+        "source": source,
+        "source_fallback_reason": fallback_reason,
+    }
 
 
 async def analyze(state: RunState) -> dict[str, Any]:
@@ -45,12 +215,19 @@ async def analyze(state: RunState) -> dict[str, Any]:
             state.get("files", []),
             state.get("file_metrics", {}),
         )
-        response = await call_llm(prompt, system=SYSTEM_PROMPT)
+        response = await call_llm(
+            prompt,
+            system=SYSTEM_PROMPT,
+            agent="code_analysis",
+            run_id=state.get("run_id"),
+        )
         if _parse_analysis(response.text) is None:
             response = await call_llm(
                 f"{prompt}\n\nYour previous response was invalid. "
                 "Return a corrected JSON object matching the requested fields.",
                 system=SYSTEM_PROMPT,
+                agent="code_analysis",
+                run_id=state.get("run_id"),
             )
     except Exception:
         await _emit(state, "analyze", "failed")
@@ -108,6 +285,10 @@ async def finish(state: RunState) -> dict[str, Any]:
     report = {
         "analysis": analysis.model_dump(mode="json"),
         "file_metrics": state.get("file_metrics", {}),
+        "source": state.get("source", "fixture"),
+        "source_fallback_reason": state.get("source_fallback_reason"),
+        "github": state.get("github_data"),
+        "sonarqube": state.get("sonarqube_data"),
         "errors": state.get("errors", []),
         "model": state.get("model"),
         "prompt_tokens": state.get("prompt_tokens"),

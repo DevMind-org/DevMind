@@ -1,4 +1,4 @@
-.PHONY: up down test lint format reset-db
+.PHONY: up down test lint format reset-db sandbox-image
 
 up:
 	docker compose up -d --build
@@ -17,3 +17,6 @@ format:
 
 reset-db:
 	docker compose exec -T backend python -m backend.app.reset_db
+
+sandbox-image:
+	docker build -t efficient-slm-sandbox:local -f devops/sandbox/Dockerfile devops/sandbox

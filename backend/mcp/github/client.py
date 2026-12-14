@@ -66,14 +66,12 @@ class GitHubMCPClient:
 			return self
 
 		token = self.config.require_token()
-		process_environment = os.environ.copy()
-		process_environment.update(
-			{
-				"GITHUB_PERSONAL_ACCESS_TOKEN": token,
-				"GITHUB_TOOLSETS": ",".join(self.config.toolsets),
-				"GITHUB_READ_ONLY": "1",
-			}
-		)
+		process_environment = {
+			"PATH": os.environ.get("PATH", ""),
+			"GITHUB_PERSONAL_ACCESS_TOKEN": token,
+			"GITHUB_TOOLSETS": ",".join(self.config.toolsets),
+			"GITHUB_READ_ONLY": "1",
+		}
 		server_params = StdioServerParameters(
 			command=self.config.docker_command,
 			args=[
@@ -140,7 +138,9 @@ class GitHubMCPClient:
 		except asyncio.TimeoutError as exc:
 			raise GitHubMCPError("Timed out while discovering GitHub MCP tools") from exc
 		except Exception as exc:
-			raise GitHubMCPError(f"Could not discover GitHub MCP tools: {exc}") from exc
+			token = self.config.token or ""
+			message = str(exc).replace(token, "[REDACTED]") if token else str(exc)
+			raise GitHubMCPError(f"Could not discover GitHub MCP tools: {message}") from exc
 
 		self._tools = [
 			{

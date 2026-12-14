@@ -31,6 +31,39 @@ IMPORTANT_ROOT_FILES = {
 	"ansible.cfg": 16,
 }
 MAX_IMPORTANT_FILES = 24
+MAX_PULL_REQUEST_DIFFS = 5
+SOURCE_EXTENSIONS = {
+	".c",
+	".cc",
+	".cpp",
+	".cs",
+	".go",
+	".h",
+	".hpp",
+	".java",
+	".js",
+	".jsx",
+	".kt",
+	".php",
+	".py",
+	".rb",
+	".rs",
+	".scala",
+	".sh",
+	".swift",
+	".ts",
+	".tsx",
+}
+IGNORED_SOURCE_DIRS = {
+	".git",
+	".venv",
+	"build",
+	"coverage",
+	"dist",
+	"node_modules",
+	"vendor",
+	"__pycache__",
+}
 
 
 class GitHubAnalysisError(RuntimeError):
@@ -216,16 +249,29 @@ def _important_paths(paths: Iterable[Tuple[str, str]]) -> List[str]:
 		normalized = path.replace("\\", "/").strip("/")
 		lower_path = normalized.lower()
 		name = lower_path.rsplit("/", 1)[-1]
-		if kind == "file" and (
+		parts = set(lower_path.split("/"))
+		is_important = (
 			name in IMPORTANT_ROOT_FILES
 			or lower_path.startswith(".github/workflows/") and name.endswith((".yml", ".yaml"))
 			or name.endswith((".tf", ".tfvars"))
 			or name in {"playbook.yml", "playbook.yaml", "site.yml", "site.yaml"}
-		):
+		)
+		is_source = (
+			"." in name
+			and f".{name.rsplit('.', 1)[-1]}" in SOURCE_EXTENSIONS
+			and not parts.intersection(IGNORED_SOURCE_DIRS)
+		)
+		if kind == "file" and (is_important or is_source):
 			selected.append(normalized)
-	return sorted(set(selected), key=lambda path: (IMPORTANT_ROOT_FILES.get(path.lower(), 99), path))[
-		:MAX_IMPORTANT_FILES
-	]
+	return sorted(
+		set(selected),
+		key=lambda path: (
+			IMPORTANT_ROOT_FILES.get(path.lower(), 99)
+			if path.lower().rsplit("/", 1)[-1] in IMPORTANT_ROOT_FILES
+			else 100,
+			path,
+		),
+	)[:MAX_IMPORTANT_FILES]
 
 
 def _limit_file_payload(payload: Any, max_chars: int) -> Tuple[Any, bool]:
@@ -322,6 +368,83 @@ async def _retrieve_repository(
 	return metadata
 
 
+async def _pull_request_diffs(
+	client: GitHubMCPClient,
+	tools: Sequence[Dict[str, Any]],
+	pull_requests: Any,
+	owner: str,
+	repo: str,
+	config: GitHubConfig,
+) -> Dict[str, Any]:
+	tool = _find_tool(tools, ("get_pull_request_diff", "pull_request_read"))
+	if tool is None:
+		return {"available": False, "reason": "No pull request diff tool was discovered"}
+
+	schema = tool.get("input_schema") or {}
+	properties = schema.get("properties") or {}
+	required = schema.get("required") or []
+	method_schema = properties.get("method") or {}
+	method = next(
+		(
+			value
+			for value in method_schema.get("enum", [])
+			if "diff" in str(value).lower()
+		),
+		None,
+	)
+	if "method" in required and method is None:
+		return {
+			"available": False,
+			"reason": "The discovered pull request tool has no diff method",
+			"tool": tool["name"],
+		}
+
+	requests = _collection(pull_requests)[:MAX_PULL_REQUEST_DIFFS]
+	results: List[Dict[str, Any]] = []
+	for pull_request in requests:
+		if not isinstance(pull_request, dict):
+			continue
+		number = pull_request.get("number") or pull_request.get("pull_number")
+		if not isinstance(number, (str, int)):
+			continue
+		values: Dict[str, Any] = {
+			"owner": owner,
+			"repo": repo,
+			"repository": repo,
+			"pullNumber": number,
+			"pull_number": number,
+			"number": number,
+			"method": method,
+		}
+		arguments = {
+			name: values[name]
+			for name in properties
+			if name in values and values[name] is not None
+		}
+		missing = [name for name in required if name not in arguments]
+		if missing:
+			return {
+				"available": False,
+				"reason": "The diff tool requires unsupported arguments: " + ", ".join(missing),
+				"tool": tool["name"],
+			}
+		try:
+			diff = await client.call_tool(tool["name"], arguments)
+		except GitHubMCPError as exc:
+			return {
+				"available": False,
+				"reason": str(exc),
+				"tool": tool["name"],
+			}
+		diff, _ = _limit_file_payload(diff, config.max_file_chars)
+		results.append({"number": number, "diff": diff})
+	return {
+		"available": True,
+		"tool": tool["name"],
+		"diffs": results,
+	}
+
+
 async def analyze_repository(
 	owner: str,
 	repo: str,
@@ -387,6 +510,14 @@ async def analyze_repository(
 			client, tools, ("list_pull_requests", "search_pull_requests", "pull_request_read"),
 			owner, repo, config, state="all", action_mode="pull_requests",
 		)
+		pull_request_diffs = await _pull_request_diffs(
+			client,
+			tools,
+			pull_requests.get("data") if pull_requests.get("available") else [],
+			owner,
+			repo,
+			config,
+		)
 		workflows = await _call_section(
 			client, tools, ("list_workflows", "actions_list"),
 			owner, repo, config, action_mode="workflows",
@@ -423,7 +554,7 @@ async def analyze_repository(
 			"branches": branches,
 			"commits": commits,
 			"issues": issues,
-			"pull_requests": pull_requests,
+			"pull_requests": {**pull_requests, "diffs": pull_request_diffs},
 			"actions": {"workflows": workflows, "recent_runs": recent_runs},
 			"security": {
 				"code_scanning": code_scanning,

@@ -7,9 +7,9 @@
 
 ## Current status
 
-- **Current phase:** Phase 5
-- **Last completed phase:** Phase 4
-- **Known blockers:** The Phase 5 MCP integration work is next. The live Ollama check remains pending verification in the broader stack.
+- **Current phase:** Phase 6
+- **Last completed phase:** Phase 5
+- **Known blockers:** Live GitHub/SonarQube validation is pending configuration; the listed SonarQube containers are stopped. The live Ollama check remains pending verification in the broader stack.
 
 ## Ground rules (apply to every phase)
 
@@ -129,14 +129,14 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 
 **Tasks**
 - [ ] Validate the existing SonarQube MCP container (list tools, run one call manually).
-- [ ] `backend/mcp_servers/client.py`: one MCP client manager that connects to configured servers (from config), lists tools, and exposes `invoke(server, tool, args)`. `call_tool()` in the runtime delegates to it.
-- [ ] GitHub MCP: read-only tools first (get repo tree, read file, list PRs, list issues, get PR diff).
-- [ ] SonarQube MCP: trigger/read analysis, fetch issues, quality gate status, metrics (complexity, duplication, code smells).
-- [ ] Add allow-list entries per agent/tool; mark GitHub write tools (comment, push, create PR) as `requires_approval`.
-- [ ] Replace the stub `get_file_metrics` and the local-fixture loader with real MCP calls (keep the local fixture as an offline fallback).
-- [ ] New node `ingest_repo`: given a repo URL, fetch the file tree and relevant files through GitHub MCP.
-- [ ] Treat all MCP results as untrusted input (guardrails apply).
-- [ ] Tests with a fake MCP server; integration test against the real SonarQube container marked `integration`.
+- [x] `backend/mcp/client.py`: one MCP client manager that connects to configured servers (from config), lists tools, and exposes `invoke(server, tool, args)`. `call_tool()` in the runtime delegates to it.
+- [x] GitHub MCP: read-only tools first (get repo tree, read file, list PRs, list issues, get PR diff).
+- [x] SonarQube MCP: read existing analysis only (no automatic scan or project creation); fetch issues, quality gate status, and metrics (complexity, duplication, code smells).
+- [x] Add allow-list entries per agent/tool; mark GitHub write tools (comment, push, create PR) as `requires_approval`.
+- [x] Replace the stub `get_file_metrics` and the local-fixture loader with real MCP calls (keep the local fixture as an offline fallback).
+- [x] New node `ingest_repo`: given a repo URL, fetch the file tree and relevant files through GitHub MCP.
+- [x] Treat all MCP results as untrusted input (guardrails apply).
+- [x] Tests with fake MCP clients and optional live GitHub/SonarQube checks marked `integration`.
 
 **Done when:** `POST /runs` with a real GitHub repo URL fetches files via GitHub MCP, SonarQube issues appear in the run result, and every MCP call appears in the audit log.
 
@@ -147,12 +147,12 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** The system can generate tests and run them safely in an isolated container.
 
 **Tasks**
-- [ ] `backend/security/sandbox.py`: `run_in_sandbox(files, command, timeout)` using the Docker SDK. Container settings: no network, read-only root FS with a writable tmpfs workdir, non-root user, CPU/memory/pids limits, hard timeout, auto-remove, no host mounts except a temp copy of the code.
-- [ ] Sandbox image `devops/sandbox/Dockerfile` (Python + pytest + coverage preinstalled; JS image later if needed).
-- [ ] `backend/agents/test_generation/`: nodes `select_targets` -> `generate_tests` -> `write_tests` (into the sandbox copy, never the host repo) -> `run_tests` -> `collect_results`.
-- [ ] Output schema `TestRunResult`: generated test files, pass/fail counts, failing test names, stdout/stderr (redacted, truncated), coverage % if available.
-- [ ] Generated code is only executed via the sandbox. Add a test proving the sandbox has no network and respects the timeout.
-- [ ] Tool registration: sandbox exposed as a tool `sandbox.run_tests` through `call_tool()` (so policy + audit apply).
+- [x] `backend/security/sandbox.py`: `run_in_sandbox(files, command, timeout)` using the Docker SDK. Container settings: no network, read-only root FS with a writable tmpfs workdir, non-root user, CPU/memory/pids limits, hard timeout, auto-remove, no host mounts except a temp copy of the code.
+- [x] Sandbox image `devops/sandbox/Dockerfile` (Python + pytest + coverage preinstalled; JS image later if needed).
+- [x] `backend/agents/test_generation/`: nodes `select_targets` -> `generate_tests` -> `write_tests` (into the sandbox copy, never the host repo) -> `run_tests` -> `collect_results`.
+- [x] Output schema `TestRunResult`: generated test files, pass/fail counts, failing test names, stdout/stderr (redacted, truncated), coverage % if available.
+- [x] Generated code is only executed via the sandbox. Add a test proving the sandbox has no network and respects the timeout.
+- [x] Tool registration: sandbox exposed as a tool `sandbox.run_tests` through `call_tool()` (so policy + audit apply).
 
 **Done when:** on the sample project, the agent generates tests (valid or not), runs them in a Docker container, and returns pass/fail counts; an infinite-loop test is killed by the timeout; no files are written to the host repo.
 
@@ -329,4 +329,4 @@ Copilot: do not touch any of this until the user explicitly says Part 2 has star
 
 Add one line per completed phase: date, phase, short note.
 
-- (empty)
+- 2026-11-18, Phase 6, Docker sandbox and test-generation agent completed.

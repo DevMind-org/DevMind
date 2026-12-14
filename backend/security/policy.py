@@ -14,12 +14,12 @@ except ModuleNotFoundError:  # pragma: no cover - exercised when PyYAML is absen
 _DEFAULT_POLICIES: dict[str, Any] = {
     "agents": {
         "default": {
-            "tools": ["load_fixture_files", "get_file_metrics"],
+            "tools": ["load_fixture_files"],
             "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
             "requires_approval": [],
         },
         "code_analysis": {
-            "tools": ["load_fixture_files", "get_file_metrics"],
+            "tools": ["load_fixture_files"],
             "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
             "requires_approval": [],
         },
@@ -29,9 +29,23 @@ _DEFAULT_POLICIES: dict[str, Any] = {
             "requires_approval": [],
         },
         "devops": {
-            "tools": ["github.push", "github.merge", "github.create_pull_request"],
+            "tools": [
+                "github.push",
+                "github.push_files",
+                "github.add_issue_comment",
+                "github.add_reply_to_pull_request_comment",
+                "github.merge",
+                "github.create_pull_request",
+            ],
             "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
-            "requires_approval": ["github.push", "github.merge", "github.create_pull_request"],
+            "requires_approval": [
+                "github.push",
+                "github.push_files",
+                "github.add_issue_comment",
+                "github.add_reply_to_pull_request_comment",
+                "github.merge",
+                "github.create_pull_request",
+            ],
         },
     }
 }
@@ -41,7 +55,11 @@ class PolicyEngine:
     """Allow-list policy engine with a deny-by-default stance."""
 
     def __init__(self, policy_path: str | Path | None = None) -> None:
-        self.policy_path = Path(policy_path) if policy_path else Path(__file__).resolve().with_name("policies.yaml")
+        self.policy_path = (
+            Path(policy_path)
+            if policy_path
+            else Path(__file__).resolve().with_name("policies.yaml")
+        )
         self._policies = self._load_policies()
 
     def _load_policies(self) -> dict[str, Any]:
@@ -59,7 +77,15 @@ class PolicyEngine:
     @staticmethod
     def _merge_policies(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
         """Merge nested policy dicts without dropping the default allow-list."""
-        merged = {**base}
+        merged = {
+            agent_name: {
+                key: list(value)
+                if isinstance(value, list)
+                else ({**value} if isinstance(value, dict) else value)
+                for key, value in values.items()
+            }
+            for agent_name, values in base.get("agents", {}).items()
+        }
         for agent_name, values in (override.get("agents", {}) or {}).items():
             current = merged.setdefault(agent_name, {})
             if isinstance(values, dict):
@@ -70,7 +96,7 @@ class PolicyEngine:
                         current[key] = {**current.get(key, {}), **value}
                     else:
                         current[key] = value
-        return merged["agents"]
+        return merged
 
     def allow_tool(self, agent: str | None, tool_name: str) -> bool:
         """Return true when the action is explicitly allow-listed."""
@@ -100,7 +126,9 @@ class PolicyEngine:
     def ensure_allowed_tool(self, agent: str | None, tool_name: str) -> None:
         """Raise a permission error when the tool is denied by policy."""
         if not self.allow_tool(agent, tool_name):
-            raise PermissionError(f"Tool is not allow-listed for agent '{agent or 'default'}': {tool_name}")
+            raise PermissionError(
+                f"Tool is not allow-listed for agent '{agent or 'default'}': {tool_name}"
+            )
 
     def ensure_allowed_model(self, agent: str | None, model: str | None) -> None:
         """Raise a permission error when the model choice is blocked."""

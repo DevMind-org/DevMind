@@ -1,8 +1,11 @@
+import os
 import unittest
 from types import SimpleNamespace
 
+import pytest
+
 from backend.mcp.github import analyzer, client
-from backend.mcp.github.config import GitHubConfig
+from backend.mcp.github.config import GITHUB_CONFIG, GitHubConfig
 
 
 def make_config() -> GitHubConfig:
@@ -10,7 +13,7 @@ def make_config() -> GitHubConfig:
         token="test-token",
         docker_command="docker",
         mcp_image="ghcr.io/github/github-mcp-server",
-        toolsets=("context", "repos", "issues", "pull_requests", "actions", "code_security", "dependabot"),
+        toolsets=("context", "repos", "issues", "pull_requests"),
         timeout_seconds=1,
         max_items=5,
         max_file_chars=20,
@@ -55,6 +58,7 @@ class AnalyzerTests(unittest.IsolatedAsyncioTestCase):
             "list_commits": ["owner", "repo"],
             "list_issues": ["owner", "repo"],
             "list_pull_requests": ["owner", "repo"],
+            "pull_request_read": ["owner", "repo", "pullNumber", "method"],
             "list_workflows": ["owner", "repo"],
             "list_workflow_runs": ["owner", "repo"],
             "list_code_scanning_alerts": ["owner", "repo"],
@@ -66,7 +70,14 @@ class AnalyzerTests(unittest.IsolatedAsyncioTestCase):
                 "description": "",
                 "input_schema": {
                     "type": "object",
-                    "properties": {field: {"type": "string"} for field in properties},
+                    "properties": {
+                        field: (
+                            {"type": "string", "enum": ["get_diff", "list"]}
+                            if field == "method"
+                            else {"type": "string"}
+                        )
+                        for field in properties
+                    },
                     "required": properties,
                 },
             }
@@ -92,8 +103,13 @@ class AnalyzerTests(unittest.IsolatedAsyncioTestCase):
                             {"path": "README.md", "type": "blob"},
                             {"path": "pyproject.toml", "type": "blob"},
                             {"path": ".github/workflows/ci.yml", "type": "blob"},
+                            {"path": "src/app.py", "type": "blob"},
                         ]
                     }
+                if name == "list_pull_requests":
+                    return {"items": [{"number": 7}]}
+                if name == "pull_request_read":
+                    return {"diff": "diff --git a/src/app.py"}
                 if name == "get_file_contents":
                     return "project configuration"
                 return {"items": []}
@@ -108,6 +124,8 @@ class AnalyzerTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["repository"]["default_branch"], "main")
         self.assertIn("README.md", result["structure"]["files"])
         self.assertIn("pyproject.toml", result["important_files"]["files"])
+        self.assertIn("src/app.py", result["important_files"]["files"])
+        self.assertEqual(result["pull_requests"]["diffs"]["diffs"][0]["number"], 7)
         self.assertTrue(result["actions"]["workflows"]["available"])
         self.assertIn("dependabot", result["security"])
 
@@ -149,6 +167,25 @@ class AnalyzerTests(unittest.IsolatedAsyncioTestCase):
 
         self.assertFalse(result["actions"]["workflows"]["available"])
         self.assertIn("reason", result["security"]["dependabot"])
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+async def test_live_github_mcp_repository_read() -> None:
+    """Verify repository ingestion when live credentials and a target are configured."""
+    if os.getenv("RUN_MCP_INTEGRATION") != "1":
+        pytest.skip("Set RUN_MCP_INTEGRATION=1 to enable live MCP checks")
+    if not GITHUB_CONFIG.token or not GITHUB_CONFIG.owner or not GITHUB_CONFIG.repo:
+        pytest.skip("Set GITHUB_TOKEN, GITHUB_OWNER, and GITHUB_REPO for live MCP checks")
+
+    result = await analyzer.analyze_repository(
+        GITHUB_CONFIG.owner,
+        GITHUB_CONFIG.repo,
+        config=GITHUB_CONFIG,
+    )
+
+    assert result["structure"]["available"]
+    assert result["repository"]["full_name"]
 
 
 if __name__ == "__main__":

@@ -2,7 +2,6 @@ agents:
   default:
     tools:
       - load_fixture_files
-      - get_file_metrics
     llm_models:
       - qwen2.5-coder:7b
       - phi4-mini:latest
@@ -11,7 +10,30 @@ agents:
   code_analysis:
     tools:
       - load_fixture_files
-      - get_file_metrics
+      - github.get_repository
+      - github.search_repositories
+      - github.get_repository_tree
+      - github.get_file_contents
+      - github.list_branches
+      - github.list_commits
+      - github.list_issues
+      - github.search_issues
+      - github.issue_read
+      - github.list_pull_requests
+      - github.search_pull_requests
+      - github.pull_request_read
+      - github.list_workflows
+      - github.actions_list
+      - github.list_workflow_runs
+      - github.list_code_scanning_alerts
+      - github.code_scanning_alerts
+      - github.list_dependabot_alerts
+      - github.dependabot_alerts
+      - sonarqube.get_project_quality_gate_status
+      - sonarqube.get_component_measures
+      - sonarqube.search_sonar_issues_in_projects
+      - sonarqube.search_security_hotspots
+      - sonarqube.search_duplicated_files
     llm_models:
       - qwen2.5-coder:7b
       - phi4-mini:latest
@@ -36,6 +58,9 @@ agents:
     tools:
       - github.create_pull_request
       - github.push
+      - github.push_files
+      - github.add_issue_comment
+      - github.add_reply_to_pull_request_comment
       - github.merge
     llm_models:
       - qwen2.5-coder:7b
@@ -43,4 +68,7 @@ agents:
     requires_approval:
       - github.create_pull_request
       - github.push
+      - github.push_files
+      - github.add_issue_comment
+      - github.add_reply_to_pull_request_comment
       - github.merge

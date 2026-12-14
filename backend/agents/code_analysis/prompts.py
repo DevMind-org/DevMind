@@ -20,7 +20,7 @@ def build_analysis_prompt(
     """Build the user prompt with source text clearly delimited as untrusted."""
     sections = [
         "Analyze these repository files. Return a JSON object matching the requested shape.",
-        f"Fixture metrics: {file_metrics}",
+        f"Repository metrics: {file_metrics}",
     ]
     for file in files:
         sections.extend(

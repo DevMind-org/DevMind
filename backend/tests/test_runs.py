@@ -66,6 +66,8 @@ async def test_create_and_read_run_returns_persisted_analysis(
     assert read.json()["report"]["analysis"]["summary"] == "Analysis complete"
     assert read.json()["report"]["analysis"]["findings"] == []
     assert read.json()["report"]["file_metrics"]["file_count"] == 2
+    assert read.json()["report"]["source"] == "fixture"
+    assert read.json()["report"]["source_fallback_reason"]
     assert app.state.redis.values[f"run:{run_id}:status"] == "completed"
     assert app.state.redis.events
     async with app.state.session_factory() as session:
@@ -73,7 +75,7 @@ async def test_create_and_read_run_returns_persisted_analysis(
             (await session.scalars(select(AgentStep).where(AgentStep.run_id == UUID(run_id)))).all()
         )
     assert {step.agent for step in steps} == {
-        "code_analysis.load_files",
+        "code_analysis.ingest_repo",
         "code_analysis.analyze",
         "code_analysis.parse_result",
         "code_analysis.finish",

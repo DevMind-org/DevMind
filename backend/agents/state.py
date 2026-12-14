@@ -30,6 +30,10 @@ class RunState(TypedDict, total=False):
     repo_url: str | None
     files: list[FileRef]
     file_metrics: dict[str, int]
+    github_data: dict[str, Any] | None
+    sonarqube_data: dict[str, Any] | None
+    source: str
+    source_fallback_reason: str | None
     analysis: CodeAnalysisResult
     raw_analysis: str
     model: str
@@ -37,6 +41,11 @@ class RunState(TypedDict, total=False):
     completion_tokens: int
     latency_ms: int
     test_results: dict[str, Any] | None
+    test_targets: list[str]
+    generated_test_files: dict[str, str]
+    sandbox_files: dict[str, str]
+    test_run_output: dict[str, Any]
+    test_errors: list[StepError]
     issues: list[dict[str, Any]]
     final_report: dict[str, Any] | None
     errors: list[StepError]

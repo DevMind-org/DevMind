@@ -16,7 +16,7 @@
 			],
 			"env": {
 				"GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_PERSONAL_ACCESS_TOKEN}",
-				"GITHUB_TOOLSETS": "context,repos,issues,pull_requests,actions,code_security,dependabot",
+				"GITHUB_TOOLSETS": "context,repos,issues,pull_requests",
 				"GITHUB_READ_ONLY": "1"
 			}
 		}

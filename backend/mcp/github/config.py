@@ -1,6 +1,7 @@
-import os
 from dataclasses import dataclass, field
 from typing import Optional, Tuple
+
+from backend.app.config import Settings, get_settings
 
 
 DEFAULT_TOOLSETS = (
@@ -8,18 +9,8 @@ DEFAULT_TOOLSETS = (
 	"repos",
 	"issues",
 	"pull_requests",
-	"actions",
-	"code_security",
-	"dependabot",
 )
 SUPPORTED_TOOLSETS = frozenset(DEFAULT_TOOLSETS)
-
-
-def _positive_int(name: str, default: str) -> int:
-	value = int(os.getenv(name, default))
-	if value <= 0:
-		raise ValueError(f"{name} must be greater than zero")
-	return value
 
 
 @dataclass(frozen=True)
@@ -36,37 +27,41 @@ class GitHubConfig:
 	repo: Optional[str] = None
 
 	@classmethod
-	def from_environment(cls) -> "GitHubConfig":
+	def from_settings(cls, settings: Settings | None = None) -> "GitHubConfig":
+		settings = settings or get_settings()
 		requested_toolsets = tuple(
 			item.strip()
-			for item in os.getenv("GITHUB_TOOLSETS", ",".join(DEFAULT_TOOLSETS)).split(",")
+			for item in settings.github_toolsets.split(",")
 			if item.strip()
 		)
 		unsupported = set(requested_toolsets) - SUPPORTED_TOOLSETS
 		if unsupported:
-			raise ValueError(
-				"Unsupported GITHUB_TOOLSETS: " + ", ".join(sorted(unsupported))
-			)
+			raise ValueError("Unsupported GITHUB_TOOLSETS: " + ", ".join(sorted(unsupported)))
 
-		token = os.getenv("GITHUB_PERSONAL_ACCESS_TOKEN")
+		token = settings.github_personal_access_token
 		return cls(
-			token=token.strip() if token else None,
-			docker_command=os.getenv("DOCKER_COMMAND", "docker"),
-			mcp_image=os.getenv("GITHUB_MCP_IMAGE", "ghcr.io/github/github-mcp-server"),
+			token=token.get_secret_value() if token else None,
+			docker_command=settings.docker_command,
+			mcp_image=settings.github_mcp_image,
 			toolsets=requested_toolsets,
-			timeout_seconds=_positive_int("GITHUB_MCP_TIMEOUT_SECONDS", "60"),
-			max_items=_positive_int("GITHUB_MCP_MAX_ITEMS", "100"),
-			max_file_chars=_positive_int("GITHUB_MCP_MAX_FILE_CHARS", "20000"),
-			owner=os.getenv("GITHUB_OWNER"),
-			repo=os.getenv("GITHUB_REPO"),
+			timeout_seconds=settings.github_mcp_timeout_seconds,
+			max_items=settings.github_mcp_max_items,
+			max_file_chars=settings.github_mcp_max_file_chars,
+			owner=settings.github_owner,
+			repo=settings.github_repo,
 		)
+
+	@classmethod
+	def from_environment(cls) -> "GitHubConfig":
+		"""Compatibility alias for settings-backed MCP configuration."""
+		return cls.from_settings()
 
 	def require_token(self) -> str:
 		if not self.token:
 			raise ValueError(
-				"Set GITHUB_PERSONAL_ACCESS_TOKEN in the environment before connecting"
+				"Set GITHUB_TOKEN (or GITHUB_PERSONAL_ACCESS_TOKEN) before connecting"
 			)
 		return self.token
 
 
-GITHUB_CONFIG = GitHubConfig.from_environment()
+GITHUB_CONFIG = GitHubConfig.from_settings()
