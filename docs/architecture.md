@@ -71,17 +71,17 @@ A sixth Documentation agent is added in Phase 7b.
 | Component | Responsibility | Talks to | Location | Status |
 |---|---|---|---|---|
 | React + TypeScript | Dashboard: start runs, live progress, reports, approvals, audit view | FastAPI (REST + WebSocket) | `frontend/` | not started |
-| FastAPI | API, auth, projects, runs, approvals, WebSocket relay | Postgres, Redis, LangGraph | `backend/app/` | Phase 1: health, auth, projects |
-| PostgreSQL | Users, projects, runs, agent steps, audit log, approvals | FastAPI, security layer | docker-compose | Phase 1: running |
-| Redis | Run status cache, pub/sub for live events | FastAPI, orchestrator | docker-compose | Phase 1: running |
-| LangGraph | Orchestrates the agent pipeline and shared run state | Agents, security layer | `backend/agents/` | not started |
-| Security / Policy | Allow-lists, secret filtering, guardrails, approval gate, audit log, sandbox control | Everything the agents touch | `backend/security/` | not started |
-| MCP layer | Controlled access to external tools | GitHub, SonarQube | `backend/mcp_servers/` | SonarQube + GitHub containers working, client integration not started |
-| SLM server (Ollama) | Serves Qwen/Phi | Called only via `models/serving/` client | `models/serving/` | not started |
+| FastAPI | API, auth, projects, runs, approvals, audit | Postgres, Redis, LangGraph | `backend/app/` | Phases 1-4: health, auth, projects, runs, approvals |
+| PostgreSQL | Users, projects, runs, agent steps, audit log, approvals | FastAPI, security layer | docker-compose | Phases 1-4: running |
+| Redis | Run status cache, pub/sub for live events | FastAPI, orchestrator | docker-compose | Phase 1: running, host port published |
+| LangGraph | Orchestrates the agent pipeline and shared run state | Agents, security layer | `backend/agents/` | Phases 3/6: Code Analysis and Test Generation graphs |
+| Security / Policy | Allow-lists, secret filtering, guardrails, approval gate, audit log, sandbox control | Everything the agents touch | `backend/security/` | Phase 4: implemented, hardening in Phase 12 |
+| MCP layer | Controlled access to external tools | GitHub, SonarQube | `backend/mcp/` | Phase 5: code-complete, live validation pending |
+| SLM server (Ollama) | Serves Qwen/Phi | Called only via `models/serving/` client | `models/serving/` | Phase 2: working |
 | Documentation agent | Produces README sections, docstring suggestions, and API notes | Only through the runtime wrappers | `backend/agents/documentation/` | not started |
-| Sandbox | Runs generated tests/code in isolated Docker containers | Security layer only | `backend/security/sandbox.py`, `devops/sandbox/` | not started |
+| Sandbox | Runs generated tests/code in isolated Docker containers | Security layer only | `backend/security/sandbox/`, `devops/sandbox/` | Phase 6: working, network isolation verified |
 | Semgrep | Static analysis tool | via MCP (future) | n/a | **not planned yet** |
-| Agents (6) | Code Analysis, Test Generation, Debug, Review, DevOps, Documentation | Only through the runtime wrappers | `backend/agents/` | not started |
+| Agents (6) | Code Analysis, Test Generation, Debug, Review, DevOps, Documentation | Only through the runtime wrappers | `backend/agents/` | Code Analysis and Test Generation exist; others not started |
 | Final Report | Aggregates all agent outputs into one typed report | Postgres, dashboard | `backend/agents/report/` | not started |
 
 Update the Status column as phases complete.

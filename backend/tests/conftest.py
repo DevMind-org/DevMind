@@ -11,6 +11,8 @@ from backend.app.db import get_db
 from backend.app.main import app
 from backend.app.models import Base
 from backend.app.redis_client import get_redis
+from backend.security.approval import configure_approval_session_factory
+from backend.security.audit import configure_audit_session_factory
 
 
 class MemoryRedis:
@@ -50,11 +52,15 @@ async def client() -> AsyncIterator[AsyncClient]:
     )
     app.state.redis = redis_client
     app.state.session_factory = session_factory
+    configure_audit_session_factory(session_factory)
+    configure_approval_session_factory(session_factory)
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as test_client:
         yield test_client
 
+    configure_audit_session_factory(None)
+    configure_approval_session_factory(None)
     app.dependency_overrides.clear()
     del app.state.redis
     del app.state.session_factory

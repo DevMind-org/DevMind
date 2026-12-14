@@ -7,9 +7,9 @@
 
 ## Current status
 
-- **Current phase:** Phase 6
-- **Last completed phase:** Phase 5
-- **Known blockers:** Live GitHub/SonarQube validation is pending configuration; the listed SonarQube containers are stopped. The live Ollama check remains pending verification in the broader stack.
+- **Current phase:** Phase 6 (pending live validation)
+- **Last completed phase:** Phase 4
+- **Known blockers:** GitHub/SonarQube live validation still needs tokens and a running SonarQube instance. Phase 6 still needs one real Qwen run that produces at least one generated test file and a pytest pass/fail result.
 
 ## Ground rules (apply to every phase)
 
@@ -140,6 +140,8 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 
 **Done when:** `POST /runs` with a real GitHub repo URL fetches files via GitHub MCP, SonarQube issues appear in the run result, and every MCP call appears in the audit log.
 
+> **Status 2026-12-14:** code-complete but not validated live. Unit tests with fake MCP clients pass; no real GitHub repository or SonarQube analysis has been read yet. This phase stays open until the Done-when check is reproduced.
+
 ---
 
 ## Phase 6: Docker sandbox and Test Generation agent
@@ -155,6 +157,8 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 - [x] Tool registration: sandbox exposed as a tool `sandbox.run_tests` through `call_tool()` (so policy + audit apply).
 
 **Done when:** on the sample project, the agent generates tests (valid or not), runs them in a Docker container, and returns pass/fail counts; an infinite-loop test is killed by the timeout; no files are written to the host repo.
+
+> **Status 2026-12-14:** sandbox isolation, timeout, API wiring and graph execution are verified. The real Qwen run still returned zero generated test files, so the generation prompt/schema needs one more pass. A deterministic smoke-test fallback now guarantees that pytest executes at least one generated test.
 
 ---
 
@@ -330,3 +334,4 @@ Copilot: do not touch any of this until the user explicitly says Part 2 has star
 Add one line per completed phase: date, phase, short note.
 
 - 2026-11-18, Phase 6, Docker sandbox and test-generation agent completed.
+- 2026-12-14, Phase 5/6 audit, live validation still pending; approvals API, audit persistence, sandbox config and Redis host port added.

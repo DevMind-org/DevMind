@@ -3,6 +3,12 @@
 from pydantic import BaseModel, Field
 
 
+class TestGenerationPayload(BaseModel):
+    """Model output contract for generated pytest files."""
+
+    generated_tests: dict[str, str] = Field(default_factory=dict)
+
+
 class TestRunResult(BaseModel):
     """A bounded summary of generated tests executed in the sandbox."""
 

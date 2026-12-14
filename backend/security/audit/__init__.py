@@ -3,11 +3,33 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+import logging
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
+from uuid import UUID
 
 from backend.security.secrets import redact_object
+
+logger = logging.getLogger(__name__)
+
+_session_factory: Any | None = None
+
+
+def configure_audit_session_factory(session_factory: Any | None) -> None:
+    """Configure optional database persistence for audit events."""
+    global _session_factory
+    _session_factory = session_factory
+
+
+def _run_id_uuid(run_id: str | None) -> UUID | None:
+    """Convert a run id to UUID only when it is valid and database-compatible."""
+    if not run_id:
+        return None
+    try:
+        return UUID(str(run_id))
+    except (TypeError, ValueError):
+        return None
 
 
 class AuditLogger:
@@ -17,7 +39,7 @@ class AuditLogger:
         self.log_path = Path(log_path) if log_path else Path(__file__).resolve().with_name("audit.log")
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
 
-    def log_event(
+    async def log_event(
         self,
         *,
         run_id: str | None,
@@ -28,9 +50,9 @@ class AuditLogger:
         args: Any | None = None,
         result: Any | None = None,
     ) -> dict[str, Any]:
-        """Append a redacted event to the audit log and return the stored payload."""
+        """Append a redacted event to the log and optional database, then return it."""
         entry = {
-            "timestamp": datetime.now(timezone.utc).isoformat(),
+            "timestamp": datetime.now(UTC).isoformat(),
             "run_id": run_id,
             "agent": agent,
             "action": action,
@@ -42,7 +64,30 @@ class AuditLogger:
         with self.log_path.open("a", encoding="utf-8") as handle:
             handle.write(json.dumps(entry, separators=(",", ":"), sort_keys=True))
             handle.write("\n")
+        await self._persist(entry)
         return entry
+
+    async def _persist(self, entry: dict[str, Any]) -> None:
+        """Best-effort database persistence; audit failures never break a run."""
+        if _session_factory is None:
+            return
+        try:
+            from backend.app.models import AuditLog
+
+            async with _session_factory() as session:
+                session.add(
+                    AuditLog(
+                        run_id=_run_id_uuid(entry.get("run_id")),
+                        agent=str(entry.get("agent") or "default"),
+                        action=str(entry.get("action") or "unknown"),
+                        args_redacted=entry.get("args") if isinstance(entry.get("args"), dict) else {},
+                        decision=str(entry.get("decision") or "unknown"),
+                        status=str(entry.get("status") or "unknown"),
+                    )
+                )
+                await session.commit()
+        except Exception:  # pragma: no cover - defensive fallback for local runs
+            logger.exception("Could not persist audit event to the database")
 
     def read_events(self) -> list[dict[str, Any]]:
         """Read all JSON lines from the log file."""

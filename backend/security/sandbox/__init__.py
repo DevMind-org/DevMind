@@ -7,9 +7,10 @@ import time
 from pathlib import Path
 from typing import Any
 
+from backend.app.config import get_settings
 from backend.security.secrets import redact_text
 
-SANDBOX_IMAGE = "efficient-slm-sandbox:local"
+DEFAULT_SANDBOX_IMAGE = "efficient-slm-sandbox:local"
 MAX_OUTPUT_CHARS = 20_000
 
 
@@ -23,9 +24,12 @@ def _truncate(value: str) -> str:
 def run_in_sandbox(
     files: dict[str, str],
     command: list[str],
-    timeout: int = 30,
+    timeout: int | None = None,
 ) -> dict[str, Any]:
     """Copy source into a temporary directory and run it in an isolated container."""
+    settings = get_settings()
+    if timeout is None:
+        timeout = settings.sandbox_timeout_s
     if not files:
         raise ValueError("Sandbox requires at least one source file")
     if not command or len(command) > 16 or any(
@@ -34,6 +38,9 @@ def run_in_sandbox(
         raise ValueError("Invalid sandbox command")
     if timeout < 1 or timeout > 300:
         raise ValueError("Sandbox timeout must be between 1 and 300 seconds")
+
+    sandbox_image = settings.sandbox_image or DEFAULT_SANDBOX_IMAGE
+    memory_limit = f"{settings.sandbox_mem_mb}m"
 
     try:
         import docker
@@ -58,7 +65,7 @@ def run_in_sandbox(
         timed_out = False
         try:
             container = client.containers.run(
-                SANDBOX_IMAGE,
+                sandbox_image,
                 command=[
                     "python",
                     "-c",
@@ -79,7 +86,7 @@ def run_in_sandbox(
                 read_only=True,
                 user="10001:10001",
                 working_dir="/work",
-                mem_limit="512m",
+                mem_limit=memory_limit,
                 nano_cpus=1_000_000_000,
                 pids_limit=128,
                 tmpfs={"/work": "rw,nosuid,nodev,mode=1777,size=64m"},

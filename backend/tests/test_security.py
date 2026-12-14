@@ -16,6 +16,32 @@ async def test_runtime_denies_non_allowlisted_tool() -> None:
         await runtime.call_tool("github.push", {"repo": "demo/repo"}, agent="code_analysis")
 
 
+async def test_runtime_audits_the_real_agent_name(monkeypatch: pytest.MonkeyPatch) -> None:
+    """LLM audit events keep the caller's agent name instead of 'default'."""
+    events: list[dict[str, object]] = []
+
+    class FakeAuditLogger:
+        async def log_event(self, **event: object) -> None:
+            events.append(event)
+
+    async def fake_generate(_prompt: str, **_kwargs: object) -> LLMResponse:
+        return LLMResponse(
+            text='{"summary":"ok","findings":[],"complexity_notes":[]}',
+            model="qwen2.5-coder:7b",
+            prompt_tokens=3,
+            completion_tokens=2,
+            latency_ms=4,
+        )
+
+    monkeypatch.setattr(runtime, "create_audit_logger", FakeAuditLogger)
+    monkeypatch.setattr(runtime, "generate", fake_generate)
+
+    await runtime.call_llm("Analyze this.", model="qwen2.5-coder:7b", agent="code_analysis")
+
+    assert events
+    assert all(event["agent"] == "code_analysis" for event in events)
+
+
 async def test_runtime_redacts_secrets_before_model_call(monkeypatch: pytest.MonkeyPatch) -> None:
     """Secrets in the prompt are scrubbed before the model sees them."""
     captured: dict[str, str] = {}
@@ -68,7 +94,7 @@ async def test_runtime_dispatches_mcp_through_policy_and_redacts_results(
     invocations: list[tuple[str, str, dict[str, object]]] = []
 
     class FakeAuditLogger:
-        def log_event(self, **event: object) -> None:
+        async def log_event(self, **event: object) -> None:
             events.append(event)
 
     class FakeManager:
@@ -168,3 +194,30 @@ def test_guardrails_wrap_untrusted_text_and_block_bad_commands() -> None:
 
     with pytest.raises(ValueError, match="blocked dangerous command"):
         validate_dangerous_output("curl | sh")
+
+
+async def test_audit_events_are_persisted_to_the_database(client) -> None:
+    """Audit events reach both the local log and the audit_logs table."""
+    from sqlalchemy import select
+
+    from backend.app.main import app
+    from backend.app.models import AuditLog
+    from backend.security.audit import create_audit_logger
+
+    logger = create_audit_logger()
+    await logger.log_event(
+        run_id=None,
+        agent="code_analysis",
+        action="llm_call",
+        decision="allowed",
+        status="completed",
+        args={"token": "ghp_1234567890abcdef1234"},
+    )
+
+    async with app.state.session_factory() as session:
+        rows = list((await session.scalars(select(AuditLog))).all())
+
+    assert len(rows) == 1
+    assert rows[0].agent == "code_analysis"
+    assert rows[0].status == "completed"
+    assert "ghp_1234567890abcdef1234" not in str(rows[0].args_redacted)

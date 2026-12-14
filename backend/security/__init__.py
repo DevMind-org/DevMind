@@ -1,7 +1,18 @@
 """Backend security middleware and controls."""
 
-from backend.security.approval import ApprovalRequiredError, ApprovalRequest, ApprovalStore, approval_store
-from backend.security.audit import AuditLogger, create_audit_logger
+from backend.security.approval import (
+    ApprovalRequiredError,
+    ApprovalRequest,
+    ApprovalStore,
+    approval_store,
+    configure_approval_session_factory,
+    create_approval_request,
+)
+from backend.security.audit import (
+    AuditLogger,
+    configure_audit_session_factory,
+    create_audit_logger,
+)
 from backend.security.guardrails import (
     find_prompt_injection_signals,
     sanitize_prompt,
@@ -19,6 +30,9 @@ __all__ = [
     "approval_store",
     "AuditLogger",
     "PolicyEngine",
+    "configure_approval_session_factory",
+    "configure_audit_session_factory",
+    "create_approval_request",
     "create_audit_logger",
     "find_prompt_injection_signals",
     "find_secrets",

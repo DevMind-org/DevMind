@@ -12,6 +12,9 @@ services:
       OLLAMA_TIMEOUT_SECONDS: ${OLLAMA_TIMEOUT_SECONDS:-120}
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:5173}
       APP_ENV: ${APP_ENV:-development}
+      SANDBOX_IMAGE: ${SANDBOX_IMAGE:-efficient-slm-sandbox:local}
+      SANDBOX_TIMEOUT_S: ${SANDBOX_TIMEOUT_S:-30}
+      SANDBOX_MEM_MB: ${SANDBOX_MEM_MB:-512}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
@@ -53,6 +56,8 @@ services:
   redis:
     image: redis:7.4.2-alpine
     command: ["redis-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
     restart: unless-stopped

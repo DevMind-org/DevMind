@@ -139,9 +139,10 @@ the backend container) and use Compose only for PostgreSQL and Redis:
 docker compose up -d postgres redis
 ```
 
-Set `DATABASE_URL` in `.env` to use `localhost:5432` while the backend runs on
-the host. If `make up` already started the Compose backend, stop that service
-before starting the host backend. Configure `GITHUB_TOKEN` with a read-only GitHub token,
+Compose publishes PostgreSQL on `127.0.0.1:5432` and Redis on
+`127.0.0.1:6379`, so the host backend can reach both services with `localhost`.
+If `make up` already started the Compose backend, stop that service before
+starting the host backend. Configure `GITHUB_TOKEN` with a read-only GitHub token,
 `SONARQUBE_TOKEN` with a read-only SonarQube token, and
 `SONARQUBE_PROJECT_KEY` with the key of an already-analyzed SonarQube project.
 If the project key is unset, the workflow looks for `<owner>:<repo>`. No
@@ -150,6 +151,8 @@ SonarQube project is created and no scan is triggered by an analysis run.
 Start the backend from the host with:
 
 ```bash
+DATABASE_URL=postgresql+asyncpg://assistant:<password>@localhost:5432/assistant \
+REDIS_URL=redis://localhost:6379/0 \
 .venv/bin/uvicorn backend.app.main:app --reload
 ```
 
@@ -170,6 +173,28 @@ The GitHub and SonarQube checks each skip unless their required settings exist.
 
 Run the backend tests with `make test`; they use an isolated SQLite database and
 do not require running Docker services.
+
+### Sandbox and approvals
+
+Build the sandbox image once before running generated tests:
+
+```bash
+make sandbox-image
+```
+
+`SANDBOX_IMAGE`, `SANDBOX_TIMEOUT_S`, and `SANDBOX_MEM_MB` are read from the
+environment. The recommended mode is to run the backend on the host, because
+the backend container deliberately does not mount the Docker socket.
+
+Sensitive actions (`github.push`, `github.create_pull_request`, `github.merge`,
+and similar) are queued instead of executed. Authenticated users can inspect and
+decide them with:
+
+```bash
+curl http://localhost:8000/approvals -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:8000/approvals/<id>/approve -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:8000/approvals/<id>/reject -H "Authorization: Bearer $TOKEN"
+```
 
 In development, test either configured Ollama model through the API:
 

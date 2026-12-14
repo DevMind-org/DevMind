@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from backend.agents.code_analysis.graph import build_graph
 from backend.agents.state import RunState
 from backend.app.models import AgentStep, AnalysisRun, Project, User
+from backend.security.approval import ApprovalRequiredError
 
 logger = logging.getLogger(__name__)
 SessionFactory = async_sessionmaker[AsyncSession]
@@ -115,6 +116,15 @@ async def execute_run(
         report = result.get("final_report")
         if not isinstance(report, dict):
             raise RuntimeError("Code-analysis graph did not produce a final report")
+    except ApprovalRequiredError as exc:
+        async with session_factory() as session:
+            run = await session.get(AnalysisRun, run_id)
+            if run is not None:
+                run.status = "approval_required"
+                run.report = {"approval_required": str(exc)}
+                await session.commit()
+        await redis.set(f"run:{run_id}:status", "approval_required")
+        return
     except Exception:
         logger.exception("Analysis run %s failed", run_id)
         async with session_factory() as session:

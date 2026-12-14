@@ -16,6 +16,8 @@ node_modules/
 .env
 .env.*
 !.env.example
+backend/mcp/sonarqube/.env
+
 
 # Sonar scanner
 .scannerwork/
@@ -35,3 +37,8 @@ wandb/
 mlruns/
 outputs/
 evaluation/results/raw/
+
+
+
+# Local audit trail
+backend/security/audit/audit.log

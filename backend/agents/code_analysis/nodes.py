@@ -21,6 +21,19 @@ from backend.agents.code_analysis.schemas import CodeAnalysisResult, empty_analy
 from backend.agents.runtime import call_llm, call_tool, emit_step_event
 from backend.agents.state import FileRef, RunState, StepEventCallback, StepError
 
+_SEVERITIES = {"low", "medium", "high", "critical"}
+_SEVERITY_ALIASES = {
+    "info": "low",
+    "informational": "low",
+    "minor": "low",
+    "warning": "medium",
+    "moderate": "medium",
+    "error": "high",
+    "major": "high",
+    "severe": "critical",
+    "blocker": "critical",
+}
+
 
 async def _emit(state: RunState, step: str, status: str) -> None:
     callback: StepEventCallback | None = state.get("event_callback")
@@ -220,6 +233,7 @@ async def analyze(state: RunState) -> dict[str, Any]:
             system=SYSTEM_PROMPT,
             agent="code_analysis",
             run_id=state.get("run_id"),
+            format=CodeAnalysisResult.model_json_schema(),
         )
         if _parse_analysis(response.text) is None:
             response = await call_llm(
@@ -228,6 +242,7 @@ async def analyze(state: RunState) -> dict[str, Any]:
                 system=SYSTEM_PROMPT,
                 agent="code_analysis",
                 run_id=state.get("run_id"),
+                format=CodeAnalysisResult.model_json_schema(),
             )
     except Exception:
         await _emit(state, "analyze", "failed")
@@ -242,19 +257,65 @@ async def analyze(state: RunState) -> dict[str, Any]:
     }
 
 
-def _parse_analysis(raw_text: str) -> CodeAnalysisResult | None:
-    """Parse model JSON, allowing a surrounding prose or Markdown wrapper."""
+def _json_object(raw_text: str) -> dict[str, Any] | None:
+    """Extract a JSON object from raw model text, including fenced Markdown."""
     try:
-        return CodeAnalysisResult.model_validate_json(raw_text)
-    except ValueError:
+        parsed = json.loads(raw_text)
+    except json.JSONDecodeError:
         start = raw_text.find("{")
         if start < 0:
             return None
         try:
             parsed, _ = json.JSONDecoder().raw_decode(raw_text[start:])
-            return CodeAnalysisResult.model_validate(parsed)
         except (json.JSONDecodeError, ValueError):
             return None
+    return parsed if isinstance(parsed, dict) else None
+
+
+def _normalize_analysis_payload(payload: dict[str, Any]) -> dict[str, Any]:
+    """Coerce common small-model deviations into the strict analysis schema."""
+    findings: list[dict[str, Any]] = []
+    raw_findings = payload.get("findings")
+    for item in raw_findings if isinstance(raw_findings, list) else []:
+        if not isinstance(item, dict):
+            continue
+        try:
+            line = int(item.get("line", 1))
+        except (TypeError, ValueError):
+            line = 1
+        severity = str(item.get("severity", "medium")).strip().lower()
+        severity = _SEVERITY_ALIASES.get(severity, severity)
+        findings.append(
+            {
+                "file": str(item.get("file") or item.get("path") or "unknown"),
+                "line": max(1, line),
+                "severity": severity if severity in _SEVERITIES else "medium",
+                "message": str(item.get("message") or item.get("description") or ""),
+            }
+        )
+
+    notes = payload.get("complexity_notes")
+    if isinstance(notes, str):
+        notes = [notes]
+    elif not isinstance(notes, list):
+        notes = []
+
+    return {
+        "summary": str(payload.get("summary") or ""),
+        "findings": findings,
+        "complexity_notes": [str(note) for note in notes],
+    }
+
+
+def _parse_analysis(raw_text: str) -> CodeAnalysisResult | None:
+    """Parse model JSON, allowing prose, Markdown fences, and minor field drift."""
+    payload = _json_object(raw_text)
+    if payload is None:
+        return None
+    try:
+        return CodeAnalysisResult.model_validate(_normalize_analysis_payload(payload))
+    except ValueError:
+        return None
 
 
 async def parse_result(state: RunState) -> dict[str, Any]:

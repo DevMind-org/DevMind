@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
-from backend.security.approval import ApprovalRequiredError, approval_store
+from backend.security.approval import ApprovalRequiredError, create_approval_request
 from backend.security.audit import create_audit_logger
 from backend.security.guardrails import (
     sanitize_prompt,
@@ -26,10 +26,8 @@ _MAX_FIXTURE_FILE_BYTES = 32_000
 
 
 def _default_agent_name(name: str | None) -> str:
-    """Use the code-analysis policy as the default when no agent is specified."""
-    if name == "load_fixture_files":
-        return "code_analysis"
-    return "default"
+    """Return the explicit agent name or the deny-by-default policy name."""
+    return name or "default"
 
 
 async def call_llm(
@@ -49,7 +47,7 @@ async def call_llm(
     safe_prompt, _ = sanitize_prompt(redact_text(prompt))
     safe_system, _ = sanitize_prompt(redact_text(system))
     logger = create_audit_logger()
-    logger.log_event(
+    await logger.log_event(
         run_id=run_id,
         agent=agent_name,
         action="llm_call",
@@ -70,7 +68,7 @@ async def call_llm(
         validate_dangerous_output(sanitized_response_text)
         safe_response = response.model_copy(update={"text": sanitized_response_text})
     except Exception as exc:
-        logger.log_event(
+        await logger.log_event(
             run_id=run_id,
             agent=agent_name,
             action="llm_call",
@@ -80,7 +78,7 @@ async def call_llm(
             result={"error": redact_text(str(exc))},
         )
         raise
-    logger.log_event(
+    await logger.log_event(
         run_id=run_id,
         agent=agent_name,
         action="llm_call",
@@ -105,11 +103,11 @@ async def call_tool(
     run_id: str | None = None,
 ) -> Any:
     """Call a tool only if it is explicitly allow-listed and not blocked by policy."""
-    agent_name = _default_agent_name(name) if agent is None else agent
+    agent_name = agent or ("code_analysis" if name == "load_fixture_files" else "default")
     policy = PolicyEngine()
     if not policy.allow_tool(agent_name, name):
         logger = create_audit_logger()
-        logger.log_event(
+        await logger.log_event(
             run_id=run_id,
             agent=agent_name,
             action="tool_call",
@@ -120,11 +118,14 @@ async def call_tool(
         )
         raise PermissionError(f"Tool is not allow-listed: {name}")
     if policy.require_approval(agent_name, name):
-        request = approval_store.create(
-            action=name, agent=agent_name, arguments=redact_object(arguments or {})
+        request = await create_approval_request(
+            action=name,
+            agent=agent_name,
+            payload=redact_object(arguments or {}),
+            run_id=run_id,
         )
         logger = create_audit_logger()
-        logger.log_event(
+        await logger.log_event(
             run_id=run_id,
             agent=agent_name,
             action="tool_call",
@@ -137,7 +138,7 @@ async def call_tool(
 
     tool_arguments = redact_object(arguments or {})
     logger = create_audit_logger()
-    logger.log_event(
+    await logger.log_event(
         run_id=run_id,
         agent=agent_name,
         action="tool_call",
@@ -158,14 +159,14 @@ async def call_tool(
 
                 files = tool_arguments.get("files")
                 command = tool_arguments.get("command")
-                timeout = tool_arguments.get("timeout", 30)
+                timeout = tool_arguments.get("timeout")
                 if not isinstance(files, dict) or not isinstance(command, list):
                     raise ValueError("sandbox.run_tests requires files and a command")
                 result = await to_thread(
                     run_in_sandbox,
                     files,
                     command,
-                    timeout if isinstance(timeout, int) else 30,
+                    timeout if isinstance(timeout, int) else None,
                 )
             else:
                 server, tool = name.split(".", 1)
@@ -181,7 +182,7 @@ async def call_tool(
         else:
             raise ValueError(f"Tool is not allow-listed: {name}")
     except Exception as exc:
-        logger.log_event(
+        await logger.log_event(
             run_id=run_id,
             agent=agent_name,
             action="tool_call",
@@ -194,7 +195,7 @@ async def call_tool(
 
     safe_result = redact_object(result)
     audit_result = _bounded_audit_result(safe_result)
-    logger.log_event(
+    await logger.log_event(
         run_id=run_id,
         agent=agent_name,
         action="tool_call",

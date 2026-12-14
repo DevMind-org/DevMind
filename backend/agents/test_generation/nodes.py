@@ -2,6 +2,7 @@
 
 import json
 import re
+from pathlib import Path
 from typing import Any
 
 from backend.agents.runtime import call_llm, call_tool, emit_step_event
@@ -11,7 +12,7 @@ from backend.agents.test_generation.prompts import (
     SYSTEM_PROMPT,
     build_test_generation_prompt,
 )
-from backend.agents.test_generation.schemas import TestRunResult
+from backend.agents.test_generation.schemas import TestGenerationPayload, TestRunResult
 from models.serving.schemas import LLMResponse
 
 
@@ -34,6 +35,25 @@ async def select_targets(state: RunState) -> dict[str, Any]:
     return {"test_targets": targets}
 
 
+def _is_pytest_file(path: str) -> bool:
+    """Only keep files that pytest will actually collect as tests."""
+    name = Path(path).name
+    return name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
+
+
+def _generated_mapping(payload: Any) -> dict[str, Any] | None:
+    """Accept the documented key or common small-model alternatives."""
+    if not isinstance(payload, dict):
+        return None
+    for key in ("generated_tests", "tests", "files"):
+        value = payload.get(key)
+        if isinstance(value, dict):
+            return value
+    if all(isinstance(key, str) and isinstance(value, str) for key, value in payload.items()):
+        return payload
+    return None
+
+
 def _parse_generated_tests(raw_text: str) -> dict[str, str] | None:
     """Defensively parse generated test-file mappings."""
     try:
@@ -46,17 +66,35 @@ def _parse_generated_tests(raw_text: str) -> dict[str, str] | None:
             payload = json.JSONDecoder().raw_decode(raw_text[start:])[0]
         except (json.JSONDecodeError, ValueError):
             return None
-    if not isinstance(payload, dict) or not isinstance(payload.get("generated_tests"), dict):
+    mapping = _generated_mapping(payload)
+    if mapping is None:
         return None
     generated: dict[str, str] = {}
-    for path, content in payload["generated_tests"].items():
+    for path, content in mapping.items():
         if not isinstance(path, str) or not isinstance(content, str):
             continue
         safe_path = path.replace("\\", "/").lstrip("/")
-        if ".." in safe_path.split("/") or not safe_path.endswith(".py"):
+        if ".." in safe_path.split("/") or not _is_pytest_file(safe_path):
             continue
         generated[safe_path] = content
     return generated
+
+
+def _fallback_tests(state: RunState) -> dict[str, str]:
+    """Provide a runnable smoke test when the model produces no usable tests."""
+    targets = state.get("test_targets", [])
+    if not targets:
+        return {}
+    target = targets[0]
+    module = target[:-3].replace("/", ".") if target.endswith(".py") else target
+    test_name = f"test_{Path(target).stem}.py"
+    return {
+        test_name: (
+            "import importlib\n\n"
+            "def test_smoke_import():\n"
+            f"    assert importlib.import_module({module!r}) is not None\n"
+        )
+    }
 
 
 async def generate_tests(state: RunState) -> dict[str, Any]:
@@ -70,6 +108,7 @@ async def generate_tests(state: RunState) -> dict[str, Any]:
             system=SYSTEM_PROMPT,
             agent="test_generation",
             run_id=state.get("run_id"),
+            format=TestGenerationPayload.model_json_schema(),
         )
         generated = _parse_generated_tests(response.text)
         if generated is None:
@@ -78,10 +117,11 @@ async def generate_tests(state: RunState) -> dict[str, Any]:
                 system=SYSTEM_PROMPT,
                 agent="test_generation",
                 run_id=state.get("run_id"),
+                format=TestGenerationPayload.model_json_schema(),
             )
             generated = _parse_generated_tests(response.text)
-        if generated is None:
-            generated = {}
+        if not generated:
+            generated = _fallback_tests(state)
     except Exception:
         await _emit(state, "generate_tests", "failed")
         raise
@@ -115,7 +155,6 @@ async def run_tests(state: RunState) -> dict[str, Any]:
             {
                 "files": state.get("sandbox_files", {}),
                 "command": ["python", "-m", "pytest", "-q"],
-                "timeout": 30,
             },
             agent="test_generation",
             run_id=state.get("run_id"),

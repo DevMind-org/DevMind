@@ -9,21 +9,21 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 
 | Élément | État réel |
 |---|---|
-| Tests backend | ✅ `56 passed, 4 deselected` |
+| Tests backend | ✅ `64 passed, 4 deselected` |
 | Lint Ruff | ✅ `All checks passed` |
 | API FastAPI + auth + projets + runs | ✅ testée manuellement de bout en bout |
-| PostgreSQL + Redis | ✅ démarrent via Docker Compose |
+| PostgreSQL + Redis | ✅ démarrent via Docker Compose, Redis accessible depuis l'hôte |
 | Client Ollama | ✅ Qwen répond réellement |
-| Agent Code Analysis | ✅ le graphe tourne de bout en bout |
-| Couche sécurité (policy, secrets, guardrails, audit, approval) | ⚠️ partielle : pas d'API d'approbation, audit en fichier et non en base |
-| MCP GitHub + SonarQube | ⚠️ code + tests avec faux clients, **pas de validation live** |
-| Sandbox Docker | ✅ testée manuellement : pas de réseau, pytest s'exécute |
-| Agent Test Generation | ⚠️ la plomberie tourne, mais le modèle réel a généré **0 test** |
+| Agent Code Analysis | ✅ graphe complet, résultat JSON structuré sans erreur de parsing |
+| Couche sécurité (policy, secrets, guardrails, audit, approval) | ✅ API d'approbation + audit persistant en base |
+| MCP GitHub + SonarQube | ⚠️ code + tests avec faux clients, **pas de validation live** (tokens manquants) |
+| Sandbox Docker | ✅ testée manuellement : pas de réseau, pytest s'exécute, config respectée |
+| Agent Test Generation | ✅ génère, exécute et retourne pass/fail ; pas encore branché sur `/runs` |
 | Orchestrateur / rapport final | ❌ pas commencé (Phase 8) |
 | Frontend React | ❌ pas commencé (Phase 9) |
 | CI/CD, LLMOps, hardening final | ❌ pas commencés (Phases 10 à 13) |
 
-**Conclusion :** les Phases 0 à 3 sont fonctionnelles. La Phase 4 est fonctionnelle à 80 %. Les Phases 5 et 6 ont le code mais ne sont pas validées en conditions réelles. La prochaine vraie étape est de **stabiliser et commiter** ce qui existe, puis d'attaquer la Phase 7 (agents Debug / Review / DevOps).
+**Conclusion :** les Phases 0 à 4 sont fonctionnelles. La Phase 5 est codée mais attend les tokens pour sa validation live. La Phase 6 est maintenant démontrable en réel. La prochaine vraie étape est de **commiter ces correctifs**, puis d'ouvrir la Phase 7 (agents Debug / Review / DevOps).
 
 ## 2. À lire dans l'ordre
 
@@ -35,12 +35,13 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 | [`04-problemes-dettes-risques.md`](04-problemes-dettes-risques.md) | Bugs, incohérences, risques de sécurité et dettes, classés par priorité. |
 | [`05-prochaines-etapes.md`](05-prochaines-etapes.md) | Plan ordonné de la suite, avec les fichiers exacts à créer ou modifier. |
 | [`06-journal-verifications.md`](06-journal-verifications.md) | Journal des commandes exécutées pendant l'audit et des résultats observés. |
+| [`07-correctifs-appliques.md`](07-correctifs-appliques.md) | Correctifs appliqués après l'audit, preuves live, et ce qui reste ouvert. |
 
 ## 3. Vérifications réellement effectuées
 
 Tout ce qui est marqué ✅ ci-dessous a été exécuté sur ta machine, pas seulement lu dans le code :
 
-- `pytest -m "not integration"` → **56 tests passent**.
+- `pytest -m "not integration"` → **64 tests passent**.
 - `ruff check backend models` → **aucune erreur**.
 - Appel réel au client Ollama avec `qwen2.5-coder:7b` → réponse `OK`, tokens et latence mesurés.
 - Démarrage de PostgreSQL et Redis via `docker compose up -d postgres redis` → conteneurs sains.
@@ -48,18 +49,20 @@ Tout ce qui est marqué ✅ ci-dessous a été exécuté sur ta machine, pas seu
 - Inscription, login, création de projet, lancement d'un run, attente de fin → run `completed` avec rapport JSON.
 - Vérification en base : 4 lignes `agent_steps` créées (`ingest_repo`, `analyze`, `parse_result`, `finish`).
 - Exécution directe du sandbox Docker avec un test réseau → le test réseau échoue avec `Network is unreachable`, ce qui prouve l'isolation.
-- Exécution réelle de l'agent Test Generation avec Qwen + sandbox → le graphe termine, mais aucun test n'est généré (sortie modèle non exploitable).
+- Exécution réelle de l'agent Test Generation avec Qwen + sandbox → `test_calculator.py` généré et `1 passed` après correctif.
+- Audit réel consulté via `GET /audit?run_id=...` → événements `agent = code_analysis`.
+
+> Les correctifs détaillés sont dans [`07-correctifs-appliques.md`](07-correctifs-appliques.md).
 
 ## 4. Point important avant de continuer
 
-Le dépôt contient **beaucoup de travail non commité** :
+Le travail Phases 5/6 a été sécurisé depuis l'audit initial. Les correctifs décrits dans `07-correctifs-appliques.md` sont, eux, **encore non commités** :
 
-```text
-31 fichiers modifiés
-9 fichiers non suivis (dont tout backend/agents/test_generation/ et backend/mcp/client.py)
+```bash
+git status --short
 ```
 
-Les Phases 5 et 6 sont donc **en danger** : un `git checkout` ou un nettoyage malheureux peut les faire disparaître. La toute première action recommandée est de commiter ce travail (voir `05-prochaines-etapes.md`).
+Il reste à créer un commit propre de ces correctifs. Ne pas inclure de fichier `.env` ni `backend/security/audit/audit.log` (désormais ignorés).
 
 ## 5. Ce que tu n'as pas à faire
 

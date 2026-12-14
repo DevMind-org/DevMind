@@ -14,8 +14,10 @@ class FakeContainer:
         self.timeout = timeout
         self.killed = False
         self.removed = False
+        self.wait_timeout: int | None = None
 
     def wait(self, timeout: int) -> dict[str, int]:
+        self.wait_timeout = timeout
         if self.timeout:
             raise TimeoutError("wait timed out")
         return {"StatusCode": 0}
@@ -40,9 +42,11 @@ class FakeContainers:
     def __init__(self, timeout: bool = False) -> None:
         self.timeout = timeout
         self.container = FakeContainer(timeout)
+        self.image: str | None = None
         self.settings: dict[str, Any] = {}
 
-    def run(self, _image: str, **settings: Any) -> FakeContainer:
+    def run(self, image: str, **settings: Any) -> FakeContainer:
+        self.image = image
         self.settings = settings
         return self.container
 
@@ -104,3 +108,35 @@ def test_sandbox_timeout_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:
     assert result["timed_out"] is True
     assert result["exit_code"] == 124
     assert fake_client.containers.container.killed is True
+
+
+def test_sandbox_reads_image_memory_and_timeout_from_settings(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Sandbox configuration comes from Settings instead of hard-coded values."""
+    from types import SimpleNamespace
+
+    import backend.security.sandbox as sandbox_module
+
+    fake_client = FakeClient()
+    fake_docker = type(
+        "FakeDocker",
+        (),
+        {"from_env": staticmethod(lambda: fake_client)},
+    )
+    monkeypatch.setitem(__import__("sys").modules, "docker", fake_docker)
+    monkeypatch.setattr(
+        sandbox_module,
+        "get_settings",
+        lambda: SimpleNamespace(
+            sandbox_image="custom-sandbox:test",
+            sandbox_mem_mb=256,
+            sandbox_timeout_s=12,
+        ),
+    )
+
+    run_in_sandbox({"sample.py": "print('ok')"}, ["python", "sample.py"])
+
+    assert fake_client.containers.image == "custom-sandbox:test"
+    assert fake_client.containers.settings["mem_limit"] == "256m"
+    assert fake_client.containers.container.wait_timeout == 12

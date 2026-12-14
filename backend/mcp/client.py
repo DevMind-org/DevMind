@@ -69,7 +69,7 @@ class MCPClientManager:
                     self._tools[server] = await client.list_tools(refresh=refresh)
                 tools = list(self._tools[server])
         except Exception as exc:
-            create_audit_logger().log_event(
+            await create_audit_logger().log_event(
                 run_id=run_id,
                 agent=agent,
                 action="mcp_list_tools",
@@ -81,7 +81,7 @@ class MCPClientManager:
             raise
 
         if discovered:
-            create_audit_logger().log_event(
+            await create_audit_logger().log_event(
                 run_id=run_id,
                 agent=agent,
                 action="mcp_list_tools",

@@ -25,6 +25,9 @@ class Settings(BaseSettings):
     ollama_base_url: str = "http://localhost:11434"
     ollama_timeout_seconds: float = Field(default=120, gt=0)
     docker_command: str = "docker"
+    sandbox_image: str = "efficient-slm-sandbox:local"
+    sandbox_timeout_s: int = Field(default=30, ge=1, le=300)
+    sandbox_mem_mb: int = Field(default=512, ge=64, le=4096)
     github_personal_access_token: SecretStr | None = Field(
         default=None,
         validation_alias=AliasChoices("GITHUB_PERSONAL_ACCESS_TOKEN", "GITHUB_TOKEN"),
