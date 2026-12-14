@@ -4,6 +4,10 @@ from collections.abc import Awaitable, Callable
 from typing import Any, TypedDict
 
 from backend.agents.code_analysis.schemas import CodeAnalysisResult
+from backend.agents.debug.schemas import FixSuggestion
+from backend.agents.devops.schemas import DevOpsResult
+from backend.agents.documentation.schemas import DocumentationResult
+from backend.agents.review.schemas import ReviewResult
 
 StepEventCallback = Callable[[str, str], Awaitable[None]]
 
@@ -36,6 +40,22 @@ class RunState(TypedDict, total=False):
     source_fallback_reason: str | None
     analysis: CodeAnalysisResult
     raw_analysis: str
+    review: ReviewResult
+    raw_review: str
+    review_report: dict[str, Any] | None
+    fixes: list[FixSuggestion]
+    debug_attempts: int
+    debug_report: dict[str, Any] | None
+    devops: DevOpsResult
+    devops_report: dict[str, Any] | None
+    documentation: DocumentationResult
+    documentation_report: dict[str, Any] | None
+    quality_gate: dict[str, Any] | None
+    step_usage: list[dict[str, Any]]
+    fatal_error: dict[str, str] | None
+    approval_required: bool
+    approval_id: str | None
+    verify_error: bool
     model: str
     prompt_tokens: int
     completion_tokens: int

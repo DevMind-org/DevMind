@@ -28,8 +28,19 @@ _DEFAULT_POLICIES: dict[str, Any] = {
             "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
             "requires_approval": [],
         },
+        "review": {
+            "tools": ["load_fixture_files"],
+            "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
+            "requires_approval": [],
+        },
+        "debug": {
+            "tools": ["load_fixture_files", "sandbox.run_tests"],
+            "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
+            "requires_approval": [],
+        },
         "devops": {
             "tools": [
+                "load_fixture_files",
                 "github.push",
                 "github.push_files",
                 "github.add_issue_comment",
@@ -46,6 +57,11 @@ _DEFAULT_POLICIES: dict[str, Any] = {
                 "github.merge",
                 "github.create_pull_request",
             ],
+        },
+        "documentation": {
+            "tools": ["load_fixture_files"],
+            "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
+            "requires_approval": [],
         },
     }
 }

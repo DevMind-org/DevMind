@@ -16,6 +16,10 @@ _session_factory: Any | None = None
 class ApprovalRequiredError(PermissionError):
     """Raised when a tool or action requires a human decision before it can proceed."""
 
+    def __init__(self, message: str, request_id: str | None = None) -> None:
+        super().__init__(message)
+        self.request_id = request_id
+
 
 @dataclass
 class ApprovalRequest:
@@ -26,6 +30,7 @@ class ApprovalRequest:
     agent: str
     metadata: dict[str, Any] = field(default_factory=dict)
     status: str = "pending"
+    run_id: str | None = None
 
 
 class ApprovalStore:
@@ -41,6 +46,7 @@ class ApprovalStore:
         action: str,
         agent: str,
         metadata: dict[str, Any] | None = None,
+        run_id: str | None = None,
     ) -> ApprovalRequest:
         """Create a new approval request and return it."""
         request = ApprovalRequest(
@@ -48,10 +54,24 @@ class ApprovalStore:
             action=action,
             agent=agent,
             metadata=dict(metadata or {}),
+            run_id=run_id,
         )
         with self._lock:
             self._requests[request.request_id] = request
         return request
+
+    def consume_approved(self, *, action: str, run_id: str | None) -> ApprovalRequest | None:
+        """Consume one approved in-memory request for an action and run."""
+        with self._lock:
+            for request in self._requests.values():
+                if (
+                    request.status == "approved"
+                    and request.action == action
+                    and request.run_id == run_id
+                ):
+                    request.status = "consumed"
+                    return request
+        return None
 
     def get(self, request_id: str) -> ApprovalRequest | None:
         """Fetch a request by ID."""
@@ -110,7 +130,12 @@ async def create_approval_request(
     """Persist an approval request when a database is configured, else keep it in memory."""
     metadata = dict(payload or {})
     if _session_factory is None:
-        return approval_store.create(action=action, agent=agent, metadata=metadata)
+        return approval_store.create(
+            action=action,
+            agent=agent,
+            metadata=metadata,
+            run_id=run_id,
+        )
 
     try:
         from backend.app.models import Approval
@@ -132,7 +157,59 @@ async def create_approval_request(
                 agent=agent,
                 metadata=metadata,
                 status="pending",
+                run_id=run_id,
             )
     except Exception:  # pragma: no cover - defensive fallback for local runs
         logger.exception("Could not persist approval request; using in-memory store")
-        return approval_store.create(action=action, agent=agent, metadata=metadata)
+        return approval_store.create(
+            action=action,
+            agent=agent,
+            metadata=metadata,
+            run_id=run_id,
+        )
+
+
+async def consume_approved_request(
+    *,
+    action: str,
+    run_id: str | None,
+) -> ApprovalRequest | None:
+    """Consume one previously approved request so a resumed run can proceed once."""
+    if _session_factory is None:
+        return approval_store.consume_approved(action=action, run_id=run_id)
+
+    run_uuid = _run_id_uuid(run_id)
+    if run_uuid is None:
+        return approval_store.consume_approved(action=action, run_id=run_id)
+
+    try:
+        from sqlalchemy import select
+
+        from backend.app.models import Approval
+
+        async with _session_factory() as session:
+            row = await session.scalar(
+                select(Approval)
+                .where(
+                    Approval.run_id == run_uuid,
+                    Approval.action == action,
+                    Approval.status == "approved",
+                )
+                .order_by(Approval.decided_at.asc())
+                .limit(1)
+            )
+            if row is None:
+                return None
+            row.status = "consumed"
+            await session.commit()
+            return ApprovalRequest(
+                request_id=str(row.id),
+                action=row.action,
+                agent=row.agent,
+                metadata=dict(row.payload or {}),
+                status="consumed",
+                run_id=run_id,
+            )
+    except Exception:  # pragma: no cover - defensive fallback for local runs
+        logger.exception("Could not consume approved request from the database")
+        return approval_store.consume_approved(action=action, run_id=run_id)

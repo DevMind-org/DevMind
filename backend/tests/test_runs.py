@@ -5,21 +5,9 @@ from uuid import UUID
 from httpx import AsyncClient
 from sqlalchemy import select
 
-from backend.agents.code_analysis import nodes
 from backend.app.main import app
 from backend.app.models import AgentStep
-from models.serving.schemas import LLMResponse
-
-
-async def fake_generate(_prompt: str, **_kwargs: object) -> LLMResponse:
-    """Return a structured model response without making a network request."""
-    return LLMResponse(
-        text='{"summary":"Analysis complete","findings":[],"complexity_notes":[]}',
-        model="qwen2.5-coder:7b",
-        prompt_tokens=8,
-        completion_tokens=6,
-        latency_ms=10,
-    )
+from backend.tests.agent_mocks import patch_pipeline
 
 
 async def _create_project(client: AsyncClient, email: str) -> tuple[str, str]:
@@ -46,7 +34,7 @@ async def test_create_and_read_run_returns_persisted_analysis(
     monkeypatch,
 ) -> None:
     """An authenticated project run completes and exposes structured output."""
-    monkeypatch.setattr(nodes, "call_llm", fake_generate)
+    patch_pipeline(monkeypatch)
     token, project_id = await _create_project(client, "run-owner@example.com")
 
     created = await client.post(
@@ -74,11 +62,16 @@ async def test_create_and_read_run_returns_persisted_analysis(
         steps = list(
             (await session.scalars(select(AgentStep).where(AgentStep.run_id == UUID(run_id)))).all()
         )
-    assert {step.agent for step in steps} == {
+    assert {step.agent for step in steps} >= {
         "code_analysis.ingest_repo",
         "code_analysis.analyze",
         "code_analysis.parse_result",
         "code_analysis.finish",
+        "review.review",
+        "test_generation.run_tests",
+        "devops.assess",
+        "documentation.document",
+        "report.completed",
     }
     assert all(step.status == "completed" for step in steps)
 
@@ -88,7 +81,7 @@ async def test_run_routes_require_auth_and_hide_other_users_runs(
     monkeypatch,
 ) -> None:
     """Runs require authentication and remain scoped to their project owner."""
-    monkeypatch.setattr(nodes, "call_llm", fake_generate)
+    patch_pipeline(monkeypatch)
     _, project_id = await _create_project(client, "first-owner@example.com")
     unauthorized = await client.post("/runs", json={"project_id": project_id})
     assert unauthorized.status_code == 401

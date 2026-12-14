@@ -9,7 +9,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 
 | Élément | État réel |
 |---|---|
-| Tests backend | ✅ `64 passed, 4 deselected` |
+| Tests backend | ✅ `85 passed, 4 deselected` |
 | Lint Ruff | ✅ `All checks passed` |
 | API FastAPI + auth + projets + runs | ✅ testée manuellement de bout en bout |
 | PostgreSQL + Redis | ✅ démarrent via Docker Compose, Redis accessible depuis l'hôte |
@@ -19,7 +19,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 | MCP GitHub + SonarQube | ⚠️ code + tests avec faux clients, **pas de validation live** (tokens manquants) |
 | Sandbox Docker | ✅ testée manuellement : pas de réseau, pytest s'exécute, config respectée |
 | Agent Test Generation | ✅ génère, exécute et retourne pass/fail ; pas encore branché sur `/runs` |
-| Orchestrateur / rapport final | ❌ pas commencé (Phase 8) |
+| Orchestrateur / rapport final | ✅ Phase 8 : pipeline complet, rapport JSON/Markdown, annulation, reprise après approbation (voir [`08-phase-8-orchestrateur.md`](08-phase-8-orchestrateur.md)) |
 | Frontend React | ❌ pas commencé (Phase 9) |
 | CI/CD, LLMOps, hardening final | ❌ pas commencés (Phases 10 à 13) |
 
@@ -36,6 +36,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 | [`05-prochaines-etapes.md`](05-prochaines-etapes.md) | Plan ordonné de la suite, avec les fichiers exacts à créer ou modifier. |
 | [`06-journal-verifications.md`](06-journal-verifications.md) | Journal des commandes exécutées pendant l'audit et des résultats observés. |
 | [`07-correctifs-appliques.md`](07-correctifs-appliques.md) | Correctifs appliqués après l'audit, preuves live, et ce qui reste ouvert. |
+| [`08-phase-8-orchestrateur.md`](08-phase-8-orchestrateur.md) | Phase 8 : orchestrateur, rapport final, annulation, reprise après approbation, vérification live. |
 
 ## 3. Vérifications réellement effectuées
 

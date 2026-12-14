@@ -48,7 +48,25 @@ agents:
     requires_approval: []
 
   review:
-    tools: []
+    tools:
+      - load_fixture_files
+      - github.get_repository
+      - github.get_repository_tree
+      - github.get_file_contents
+      - github.list_pull_requests
+      - github.pull_request_read
+      - sonarqube.get_project_quality_gate_status
+      - sonarqube.search_sonar_issues_in_projects
+      - sonarqube.search_security_hotspots
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  debug:
+    tools:
+      - load_fixture_files
+      - sandbox.run_tests
     llm_models:
       - qwen2.5-coder:7b
       - phi4-mini:latest
@@ -56,6 +74,13 @@ agents:
 
   devops:
     tools:
+      - load_fixture_files
+      - github.get_repository
+      - github.get_repository_tree
+      - github.get_file_contents
+      - github.list_workflows
+      - github.actions_list
+      - github.list_workflow_runs
       - github.create_pull_request
       - github.push
       - github.push_files
@@ -72,3 +97,14 @@ agents:
       - github.add_issue_comment
       - github.add_reply_to_pull_request_comment
       - github.merge
+
+  documentation:
+    tools:
+      - load_fixture_files
+      - github.get_repository
+      - github.get_repository_tree
+      - github.get_file_contents
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []

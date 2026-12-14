@@ -7,9 +7,9 @@
 
 ## Current status
 
-- **Current phase:** Phase 6 (pending live validation)
-- **Last completed phase:** Phase 4
-- **Known blockers:** GitHub/SonarQube live validation still needs tokens and a running SonarQube instance. Phase 6 still needs one real Qwen run that produces at least one generated test file and a pytest pass/fail result.
+- **Current phase:** Phase 9 (React dashboard and WebSocket progress)
+- **Last completed phase:** Phase 8 (orchestrator and final report), with Phase 5 live validation still pending
+- **Known blockers:** GitHub/SonarQube live validation still needs tokens and a running SonarQube instance. Without a GitHub token, an approved DevOps GitHub write fails at execution time and is recorded as a step error in the (partial) final report instead of aborting the pipeline.
 
 ## Ground rules (apply to every phase)
 
@@ -167,13 +167,15 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** The remaining three agents exist with the same pattern as Phases 3 and 6.
 
 **Tasks**
-- [ ] **Debug agent** (`backend/agents/debug/`): input = failing tests + code; output = `FixSuggestion` list (file, diff/patch text, explanation). Suggestions only; it never applies patches to the real repo. Bounded retry loop (max 2) that regenerates and re-runs in the sandbox.
-- [ ] **Review agent** (`backend/agents/review/`): input = code/PR diff + analysis + SonarQube issues; output = `ReviewResult` (comments with file/line/severity, overall verdict, maintainability notes).
-- [ ] **DevOps agent** (`backend/agents/devops/`): input = repo + run results; output = `DevOpsResult` (CI workflow suggestions, Dockerfile/pipeline observations, deployment-readiness checklist, proposed PR comment text). Any action that writes to GitHub is a pending approval, never executed automatically.
-- [ ] Each has `prompts.py`, `nodes.py`, `graph.py`, typed schemas, and pytest tests with a mocked LLM.
-- [ ] Add allow-list entries for each agent in `policies.yaml`.
+- [x] **Debug agent** (`backend/agents/debug/`): input = failing tests + code; output = `FixSuggestion` list (file, diff/patch text, explanation). Suggestions only; it never applies patches to the real repo. Bounded retry loop (max 2) that regenerates and re-runs in the sandbox.
+- [x] **Review agent** (`backend/agents/review/`): input = code/PR diff + analysis + SonarQube issues; output = `ReviewResult` (comments with file/line/severity, overall verdict, maintainability notes).
+- [x] **DevOps agent** (`backend/agents/devops/`): input = repo + run results; output = `DevOpsResult` (CI workflow suggestions, Dockerfile/pipeline observations, deployment-readiness checklist, proposed PR comment text). Any action that writes to GitHub is a pending approval, never executed automatically.
+- [x] Each has `prompts.py`, `nodes.py`, `graph.py`, typed schemas, and pytest tests with a mocked LLM.
+- [x] Add allow-list entries for each agent in `policies.yaml`.
 
 **Done when:** each agent can run alone on the sample project and return its typed result; the DevOps agent's GitHub-write proposal shows up in `GET /approvals` instead of executing.
+
+> **Status 2026-12-14:** all four done-when checks reproduced. Review, Debug, DevOps each returned a typed result with Qwen; the DevOps proposal created a pending approval and was not executed (also covered by `backend/tests/test_devops.py`). Old empty folders `code_review/` and `debugging/` were renamed to `review/` and `debug/`.
 
 ---
 
@@ -182,13 +184,15 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** Add the sixth agent after the other five and before the orchestrator.
 
 **Tasks**
-- [ ] Add `backend/agents/documentation/` with the same structure as the other agents: `prompts.py`, `schemas.py`, `nodes.py`, `graph.py`.
-- [ ] Input: code, analysis, and review results.
-- [ ] Output: `DocumentationResult` (README sections, docstring suggestions, API notes).
-- [ ] Add its allow-list to `policies.yaml`.
-- [ ] Add tests with a mocked LLM.
+- [x] Add `backend/agents/documentation/` with the same structure as the other agents: `prompts.py`, `schemas.py`, `nodes.py`, `graph.py`.
+- [x] Input: code, analysis, and review results.
+- [x] Output: `DocumentationResult` (README sections, docstring suggestions, API notes).
+- [x] Add its allow-list to `policies.yaml`.
+- [x] Add tests with a mocked LLM.
 
 **Done when:** it runs alone on the sample project and returns a typed result.
+
+> **Status 2026-12-14:** reproduced with Qwen on the sample project; the report contains README sections, docstring suggestions, and API notes.
 
 ---
 
@@ -199,16 +203,18 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Pipeline:** `ingest_repo` -> `code_analysis` -> `review` -> `test_generation` -> `run_tests` -> (if failures) `debug` (max 2 loops) -> `quality_assessment` (SonarQube) -> `devops` -> `documentation` -> `report` -> `END`.
 
 **Tasks**
-- [ ] `backend/agents/orchestrator/graph.py`: parent graph using the agent subgraphs and the shared `RunState`.
-- [ ] Conditional edges: skip `debug` when all tests pass; stop the loop at max retries; route to an `error_report` node on fatal failure so a partial report is still produced.
-- [ ] Per-step status events published to Redis (`run:{id}:events`) for the dashboard later: `step_started`, `step_completed`, `step_failed`, `approval_required`, `run_completed`.
-- [ ] `backend/agents/report/`: aggregate everything into a `FinalReport` schema (summary, findings, review, tests, fixes, quality gate, DevOps recommendations, documentation result, audit summary, per-step token counts and latency).
-- [ ] Endpoint `GET /runs/{id}/report` (JSON) and optional Markdown export.
-- [ ] Run cancellation: `POST /runs/{id}/cancel`.
-- [ ] Resumability: a run paused for approval resumes after the approval decision.
-- [ ] Tests: full pipeline with all LLM calls mocked; failure in one node still yields a partial report.
+- [x] `backend/agents/orchestrator/graph.py`: parent graph using the agent node sequences and the shared `RunState`.
+- [x] Conditional edges: skip `debug` when all tests pass; stop the loop at max retries; route to an `error_report` node on fatal failure so a partial report is still produced.
+- [x] Per-step status events published to Redis (`run:{id}:events`) for the dashboard later: `step_started`, `step_completed`, `step_failed`, `approval_required`, `run_completed`.
+- [x] `backend/agents/report/`: aggregate everything into a `FinalReport` schema (summary, findings, review, tests, fixes, quality gate, DevOps recommendations, documentation result, audit summary, per-step token counts and latency).
+- [x] Endpoint `GET /runs/{id}/report` (JSON) and optional Markdown export (`/report.md`).
+- [x] Run cancellation: `POST /runs/{id}/cancel`.
+- [x] Resumability: a run paused for approval resumes after the approval decision (LangGraph checkpoint; the approved request is consumed once).
+- [x] Tests: full pipeline with all LLM calls mocked; failure in one node still yields a partial report.
 
 **Done when:** a single `POST /runs` with a repo URL executes the whole pipeline and `GET /runs/{id}/report` returns a complete `FinalReport` (even if the content is low quality).
+
+> **Status 2026-12-14:** reproduced end to end. Mocked pipeline tests cover report/Markdown, partial reports, cancel, debug routing, and approval pause/resume/reject. A live run with Qwen + sandbox paused on the DevOps GitHub-comment approval, resumed after approval, and finished `completed` with a `partial` report (the approved GitHub write failed without `GITHUB_TOKEN` and a documentation call timed out; both are recorded as step errors, nothing was lost silently).
 
 ---
 
@@ -335,3 +341,5 @@ Add one line per completed phase: date, phase, short note.
 
 - 2026-11-18, Phase 6, Docker sandbox and test-generation agent completed.
 - 2026-12-14, Phase 5/6 audit, live validation still pending; approvals API, audit persistence, sandbox config and Redis host port added.
+- 2026-12-14, Phase 7/7b, Review, Debug, DevOps, and Documentation agents completed and verified standalone.
+- 2026-12-14, Phase 8, orchestrator graph, final report (JSON + Markdown), run cancellation, and approval pause/resume completed and verified live with Qwen.

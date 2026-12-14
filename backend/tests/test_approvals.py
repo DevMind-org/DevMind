@@ -50,20 +50,9 @@ async def _insert_approval(run_id: str, action: str = "github.push") -> str:
 
 async def test_list_and_approve_pending_approval(client: AsyncClient, monkeypatch) -> None:
     """An owner can list and approve a pending action once."""
-    from backend.agents.code_analysis import nodes
+    from backend.tests.agent_mocks import patch_pipeline
 
-    async def fake_generate(_prompt: str, **_kwargs: object):
-        from models.serving.schemas import LLMResponse
-
-        return LLMResponse(
-            text='{"summary":"ok","findings":[],"complexity_notes":[]}',
-            model="qwen2.5-coder:7b",
-            prompt_tokens=1,
-            completion_tokens=1,
-            latency_ms=1,
-        )
-
-    monkeypatch.setattr(nodes, "call_llm", fake_generate)
+    patch_pipeline(monkeypatch)
     token, run_id = await _create_project_and_run(client, "approval-owner@example.com")
     approval_id = await _insert_approval(run_id)
     headers = {"Authorization": f"Bearer {token}"}
@@ -85,20 +74,9 @@ async def test_list_and_approve_pending_approval(client: AsyncClient, monkeypatc
 
 async def test_approvals_are_hidden_from_other_users(client: AsyncClient, monkeypatch) -> None:
     """Another user cannot see or decide an approval from a different owner."""
-    from backend.agents.code_analysis import nodes
+    from backend.tests.agent_mocks import patch_pipeline
 
-    async def fake_generate(_prompt: str, **_kwargs: object):
-        from models.serving.schemas import LLMResponse
-
-        return LLMResponse(
-            text='{"summary":"ok","findings":[],"complexity_notes":[]}',
-            model="qwen2.5-coder:7b",
-            prompt_tokens=1,
-            completion_tokens=1,
-            latency_ms=1,
-        )
-
-    monkeypatch.setattr(nodes, "call_llm", fake_generate)
+    patch_pipeline(monkeypatch)
     _, run_id = await _create_project_and_run(client, "approval-first@example.com")
     approval_id = await _insert_approval(run_id)
 

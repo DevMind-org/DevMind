@@ -196,6 +196,30 @@ curl -X POST http://localhost:8000/approvals/<id>/approve -H "Authorization: Bea
 curl -X POST http://localhost:8000/approvals/<id>/reject -H "Authorization: Bearer $TOKEN"
 ```
 
+Approving a pending action resumes the paused run from its checkpoint;
+rejecting it cancels the run. A run that hits a fatal step error still produces
+a partial final report instead of failing silently.
+
+### Full pipeline, final report, and cancellation
+
+`POST /runs` now executes the whole pipeline (ingestion, code analysis, review,
+test generation in the sandbox, debug on failure, quality assessment, DevOps,
+documentation) and stores one aggregated report:
+
+```bash
+curl http://localhost:8000/runs/$RUN_ID/report -H "Authorization: Bearer $TOKEN"
+curl http://localhost:8000/runs/$RUN_ID/report.md -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:8000/runs/$RUN_ID/cancel -H "Authorization: Bearer $TOKEN"
+```
+
+`/report` returns the `FinalReport` JSON (summary, findings, review, tests,
+fixes, quality gate, DevOps, documentation, audit summary, and per-step token
+counts/latency) and answers `409` while the run has not produced one yet.
+Cancelling a run that already finished answers `409`. Step events
+(`step_started`, `step_completed`, `step_failed`, `approval_required`,
+`run_completed`, `run_cancelled`) are published on Redis channel
+`run:{id}:events`.
+
 In development, test either configured Ollama model through the API:
 
 ```bash
@@ -219,3 +243,19 @@ defined in `models/serving/model_config.py`; the current models are
 ```bash
 python -m backend.agents.code_analysis.main
 ```
+
+### Running the other agent demos
+
+Each agent can run standalone on the fixed sample project. They use the same
+Ollama client, security runtime, and typed result pattern:
+
+```bash
+python -m backend.agents.review.main
+python -m backend.agents.test_generation.main
+python -m backend.agents.debug.main
+python -m backend.agents.devops.main
+python -m backend.agents.documentation.main
+```
+
+`devops.main` proposes a GitHub comment, which is queued as an approval instead
+of being executed. The other demos never write to the host repository.

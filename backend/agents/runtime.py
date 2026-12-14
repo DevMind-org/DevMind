@@ -5,7 +5,11 @@ import json
 from pathlib import Path
 from typing import Any
 
-from backend.security.approval import ApprovalRequiredError, create_approval_request
+from backend.security.approval import (
+    ApprovalRequiredError,
+    consume_approved_request,
+    create_approval_request,
+)
 from backend.security.audit import create_audit_logger
 from backend.security.guardrails import (
     sanitize_prompt,
@@ -18,6 +22,44 @@ from models.serving.client import generate
 from models.serving.schemas import LLMResponse
 
 StepEventCallback = Callable[[str, str], Awaitable[None]]
+
+_EVENT_CALLBACKS: dict[str, StepEventCallback] = {}
+_CANCEL_CHECKS: dict[str, Callable[[], Awaitable[bool]]] = {}
+
+
+class RunCancelledError(Exception):
+    """Raised between pipeline steps when the owner cancelled the run."""
+
+
+def register_event_callback(run_id: str | None, callback: StepEventCallback) -> None:
+    """Bind a step callback to a run without putting callables in checkpointed state."""
+    if run_id:
+        _EVENT_CALLBACKS[str(run_id)] = callback
+
+
+def clear_event_callback(run_id: str | None) -> None:
+    """Remove a run callback after execution."""
+    if run_id:
+        _EVENT_CALLBACKS.pop(str(run_id), None)
+        _CANCEL_CHECKS.pop(str(run_id), None)
+
+
+def get_event_callback(run_id: str | None) -> StepEventCallback | None:
+    """Return the callback bound to a run, if any."""
+    return _EVENT_CALLBACKS.get(str(run_id)) if run_id else None
+
+
+def register_cancel_check(run_id: str | None, check: Callable[[], Awaitable[bool]]) -> None:
+    """Bind an async cancellation check to a run."""
+    if run_id:
+        _CANCEL_CHECKS[str(run_id)] = check
+
+
+async def raise_if_cancelled(run_id: str | None) -> None:
+    """Abort the pipeline when the cancellation flag is set."""
+    check = _CANCEL_CHECKS.get(str(run_id)) if run_id else None
+    if check is not None and await check():
+        raise RunCancelledError("Run was cancelled by its owner")
 
 _FIXTURE_ROOT = (
     Path(__file__).resolve().parents[2] / "backend" / "tests" / "fixtures" / "sample-project"
@@ -118,23 +160,28 @@ async def call_tool(
         )
         raise PermissionError(f"Tool is not allow-listed: {name}")
     if policy.require_approval(agent_name, name):
-        request = await create_approval_request(
-            action=name,
-            agent=agent_name,
-            payload=redact_object(arguments or {}),
-            run_id=run_id,
-        )
-        logger = create_audit_logger()
-        await logger.log_event(
-            run_id=run_id,
-            agent=agent_name,
-            action="tool_call",
-            decision="approval_required",
-            status="pending_approval",
-            args={"tool": name, "arguments": redact_object(arguments or {})},
-            result={"approval_id": request.request_id},
-        )
-        raise ApprovalRequiredError(f"Approval required for tool '{name}' ({request.request_id})")
+        approved = await consume_approved_request(action=name, run_id=run_id)
+        if approved is None:
+            request = await create_approval_request(
+                action=name,
+                agent=agent_name,
+                payload=redact_object(arguments or {}),
+                run_id=run_id,
+            )
+            logger = create_audit_logger()
+            await logger.log_event(
+                run_id=run_id,
+                agent=agent_name,
+                action="tool_call",
+                decision="approval_required",
+                status="pending_approval",
+                args={"tool": name, "arguments": redact_object(arguments or {})},
+                result={"approval_id": request.request_id},
+            )
+            raise ApprovalRequiredError(
+                f"Approval required for tool '{name}' ({request.request_id})",
+                request_id=request.request_id,
+            )
 
     tool_arguments = redact_object(arguments or {})
     logger = create_audit_logger()

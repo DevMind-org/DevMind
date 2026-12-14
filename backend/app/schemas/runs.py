@@ -20,7 +20,14 @@ class AnalysisRunResponse(BaseModel):
 
     id: UUID
     project_id: UUID
-    status: Literal["pending", "running", "completed", "failed"]
+    status: Literal[
+        "pending",
+        "running",
+        "completed",
+        "failed",
+        "approval_required",
+        "cancelled",
+    ]
     report: dict[str, object] | None
     created_at: datetime
     finished_at: datetime | None

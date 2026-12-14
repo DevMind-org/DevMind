@@ -19,3 +19,16 @@ def build_graph():
     graph.add_edge("parse_result", "finish")
     graph.add_edge("finish", END)
     return graph.compile()
+
+
+def build_analysis_graph():
+    """Build only the analysis steps, for reuse after repository ingestion."""
+    graph = StateGraph(RunState)
+    graph.add_node("analyze", analyze)
+    graph.add_node("parse_result", parse_result)
+    graph.add_node("finish", finish)
+    graph.add_edge(START, "analyze")
+    graph.add_edge("analyze", "parse_result")
+    graph.add_edge("parse_result", "finish")
+    graph.add_edge("finish", END)
+    return graph.compile()

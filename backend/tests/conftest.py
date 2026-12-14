@@ -25,6 +25,12 @@ class MemoryRedis:
     async def set(self, key: str, value: str) -> None:
         self.values[key] = value
 
+    async def get(self, key: str) -> str | None:
+        return self.values.get(key)
+
+    async def delete(self, key: str) -> None:
+        self.values.pop(key, None)
+
     async def publish(self, channel: str, message: str) -> None:
         self.events.append((channel, message))
 

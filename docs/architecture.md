@@ -78,10 +78,10 @@ A sixth Documentation agent is added in Phase 7b.
 | Security / Policy | Allow-lists, secret filtering, guardrails, approval gate, audit log, sandbox control | Everything the agents touch | `backend/security/` | Phase 4: implemented, hardening in Phase 12 |
 | MCP layer | Controlled access to external tools | GitHub, SonarQube | `backend/mcp/` | Phase 5: code-complete, live validation pending |
 | SLM server (Ollama) | Serves Qwen/Phi | Called only via `models/serving/` client | `models/serving/` | Phase 2: working |
-| Documentation agent | Produces README sections, docstring suggestions, and API notes | Only through the runtime wrappers | `backend/agents/documentation/` | not started |
+| Documentation agent | Produces README sections, docstring suggestions, and API notes | Only through the runtime wrappers | `backend/agents/documentation/` | Phase 7b: working standalone |
 | Sandbox | Runs generated tests/code in isolated Docker containers | Security layer only | `backend/security/sandbox/`, `devops/sandbox/` | Phase 6: working, network isolation verified |
 | Semgrep | Static analysis tool | via MCP (future) | n/a | **not planned yet** |
-| Agents (6) | Code Analysis, Test Generation, Debug, Review, DevOps, Documentation | Only through the runtime wrappers | `backend/agents/` | Code Analysis and Test Generation exist; others not started |
+| Agents (6) | Code Analysis, Test Generation, Debug, Review, DevOps, Documentation | Only through the runtime wrappers | `backend/agents/` | Phases 3-7b: all six working standalone |
 | Final Report | Aggregates all agent outputs into one typed report | Postgres, dashboard | `backend/agents/report/` | not started |
 
 Update the Status column as phases complete.
