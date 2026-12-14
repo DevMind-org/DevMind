@@ -5,19 +5,33 @@ from datetime import UTC, datetime
 import json
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
+from fastapi import (
+    APIRouter,
+    BackgroundTasks,
+    Depends,
+    HTTPException,
+    Query,
+    Request,
+    WebSocket,
+    WebSocketDisconnect,
+    status,
+)
 from fastapi.responses import PlainTextResponse
+from jwt.exceptions import InvalidTokenError
 from redis.asyncio import Redis
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from backend.agents.report.nodes import render_markdown
 from backend.agents.report.schemas import FinalReport
+from backend.app.config import Settings, get_settings
 from backend.app.db import SessionLocal, get_db
 from backend.app.dependencies import get_current_user
 from backend.app.models import AnalysisRun, Project, User
 from backend.app.redis_client import get_redis
 from backend.app.schemas.runs import AnalysisRunCreate, AnalysisRunResponse
 from backend.app.services import runs as run_service
+from backend.app.services.auth import decode_access_token
 
 router = APIRouter(prefix="/runs", tags=["runs"])
 
@@ -57,6 +71,19 @@ async def create_analysis_run(
     )
     await redis.set(f"run:{run.id}:status", "pending")
     return run
+
+
+@router.get("", response_model=list[AnalysisRunResponse])
+async def list_analysis_runs(
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+    project_id: Annotated[UUID | None, Query()] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[AnalysisRun]:
+    """List recent runs owned by the caller, optionally for one project."""
+    return await run_service.list_runs(
+        session, current_user, project_id=project_id, limit=limit
+    )
 
 
 @router.get("/{run_id}", response_model=AnalysisRunResponse)
@@ -106,6 +133,62 @@ async def read_analysis_report_markdown(
             detail="Report is not available yet",
         )
     return PlainTextResponse(render_markdown(run.report), media_type="text/markdown")
+
+
+async def _websocket_user(
+    websocket: WebSocket,
+    session: AsyncSession,
+    settings: Settings,
+) -> User | None:
+    """Authenticate a WebSocket client from the bearer header or access_token query."""
+    header = websocket.headers.get("authorization", "")
+    token = header[7:].strip() if header.lower().startswith("bearer ") else ""
+    token = token or websocket.query_params.get("access_token", "")
+    if not token:
+        return None
+    try:
+        user_id = decode_access_token(token, settings)
+    except InvalidTokenError:
+        return None
+    return await session.scalar(select(User).where(User.id == user_id))
+
+
+@router.websocket("/{run_id}/events")
+async def run_events(
+    websocket: WebSocket,
+    run_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> None:
+    """Relay Redis step events for one owned run to the browser.
+
+    Browsers cannot set WebSocket headers, so the access token may be passed
+    as the ``access_token`` query parameter as well as a bearer header.
+    The Redis client comes from ``app.state`` because ``Depends(get_redis)``
+    cannot inject ``Request`` into a WebSocket dependency chain.
+    """
+    user = await _websocket_user(websocket, session, settings)
+    if user is None:
+        await websocket.close(code=4401)
+        return
+    run = await run_service.get_run(session, user, run_id)
+    if run is None:
+        await websocket.close(code=4404)
+        return
+
+    redis = getattr(websocket.app.state, "redis", None)
+    if redis is None:
+        await websocket.close(code=4500)
+        return
+
+    await websocket.accept()
+    await websocket.send_json(
+        {"event": "subscribed", "run_id": str(run_id), "status": run.status}
+    )
+    try:
+        await run_service.stream_run_events(run_id, redis, websocket.send_text)
+    except WebSocketDisconnect:
+        return
 
 
 @router.post("/{run_id}/cancel", response_model=AnalysisRunResponse)

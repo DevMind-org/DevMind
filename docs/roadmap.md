@@ -7,8 +7,8 @@
 
 ## Current status
 
-- **Current phase:** Phase 9 (React dashboard and WebSocket progress)
-- **Last completed phase:** Phase 8 (orchestrator and final report), with Phase 5 live validation still pending
+- **Current phase:** Phase 10 (CI/CD integration)
+- **Last completed phase:** Phase 9 (React dashboard and WebSocket progress), with Phase 5 live validation still pending
 - **Known blockers:** GitHub/SonarQube live validation still needs tokens and a running SonarQube instance. Without a GitHub token, an approved DevOps GitHub write fails at execution time and is recorded as a step error in the (partial) final report instead of aborting the pipeline.
 
 ## Ground rules (apply to every phase)
@@ -223,16 +223,18 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 **Goal:** A developer can drive everything from the browser.
 
 **Tasks**
-- [ ] `frontend/` scaffold with Vite + React + TypeScript (strict). Add a typed API client (generated from FastAPI's OpenAPI schema if possible).
-- [ ] Backend WebSocket endpoint `WS /runs/{id}/events` that relays Redis pub/sub events.
-- [ ] Pages: Login, Projects list, New run (repo URL + options), Run detail (live pipeline progress), Report view, Approvals queue, Audit log view.
-- [ ] Report view sections: summary, code analysis findings, review comments, generated tests + results, fix suggestions (diff viewer), SonarQube quality gate, DevOps recommendations, and documentation suggestions.
-- [ ] Pipeline visualization: a simple step list/graph showing each agent's status (pending/running/done/failed).
-- [ ] Approve/reject buttons for pending sensitive actions.
-- [ ] Basic error and loading states. No design polish yet.
-- [ ] Frontend `Dockerfile` and a `frontend` service in docker-compose.
+- [x] `frontend/` scaffold with Vite + React + TypeScript (strict). Add a typed API client (generated from FastAPI's OpenAPI schema if possible).
+- [x] Backend WebSocket endpoint `WS /runs/{id}/events` that relays Redis pub/sub events.
+- [x] Pages: Login, Projects list, New run (repo URL + options), Run detail (live pipeline progress), Report view, Approvals queue, Audit log view.
+- [x] Report view sections: summary, code analysis findings, review comments, generated tests + results, fix suggestions (diff viewer), SonarQube quality gate, DevOps recommendations, and documentation suggestions.
+- [x] Pipeline visualization: a simple step list/graph showing each agent's status (pending/running/done/failed).
+- [x] Approve/reject buttons for pending sensitive actions.
+- [x] Basic error and loading states. No design polish yet.
+- [x] Frontend `Dockerfile` and a `frontend` service in docker-compose.
 
 **Done when:** from the browser you can log in, start a run, watch steps progress live, approve a pending action, and read the final report.
+
+> **Status 2026-12-14:** reproduced end to end. `npm run typecheck` and `npm run build` pass; the typed client uses types generated from the backend OpenAPI (`npm run gen:api`). Backend WebSocket relay + tests pass (auth via header or `access_token` query, owner-scoped). A live browser-equivalent run (register → project → run → WebSocket events → approval → resume → report) completed with 41 relayed events. One real bug was found and fixed by the live test: `Depends(get_redis)` cannot inject `Request` in a WebSocket chain, so the handler reads Redis from `app.state`. Also added `GET /runs` (owner-scoped run history) used by the Projects page. The served app is available at `http://localhost:5173` via `docker compose up frontend`.
 
 ---
 
@@ -343,3 +345,4 @@ Add one line per completed phase: date, phase, short note.
 - 2026-12-14, Phase 5/6 audit, live validation still pending; approvals API, audit persistence, sandbox config and Redis host port added.
 - 2026-12-14, Phase 7/7b, Review, Debug, DevOps, and Documentation agents completed and verified standalone.
 - 2026-12-14, Phase 8, orchestrator graph, final report (JSON + Markdown), run cancellation, and approval pause/resume completed and verified live with Qwen.
+- 2026-12-14, Phase 9, React/TypeScript dashboard (login, projects, live run detail over WebSocket, report, approvals, audit), OpenAPI-generated typed client, `GET /runs` history, and frontend Docker service completed and verified live.

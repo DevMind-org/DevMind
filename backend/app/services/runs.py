@@ -1,5 +1,6 @@
 """Analysis run persistence and background execution."""
 
+from collections.abc import Awaitable, Callable
 import json
 import logging
 from datetime import UTC, datetime
@@ -59,6 +60,62 @@ async def get_run(
         .join(Project, AnalysisRun.project_id == Project.id)
         .where(AnalysisRun.id == run_id, Project.owner_id == owner.id)
     )
+
+
+async def list_runs(
+    session: AsyncSession,
+    owner: User,
+    *,
+    project_id: UUID | None = None,
+    limit: int = 50,
+) -> list[AnalysisRun]:
+    """List recent runs for projects owned by the caller."""
+    query = (
+        select(AnalysisRun)
+        .join(Project, AnalysisRun.project_id == Project.id)
+        .where(Project.owner_id == owner.id)
+        .order_by(AnalysisRun.created_at.desc())
+        .limit(limit)
+    )
+    if project_id is not None:
+        query = query.where(AnalysisRun.project_id == project_id)
+    result = await session.scalars(query)
+    return list(result.all())
+
+
+async def stream_run_events(
+    run_id: UUID,
+    redis: Redis,
+    send: Callable[[str], Awaitable[None]],
+) -> None:
+    """Relay Redis pub/sub messages for one run to a caller-provided sink.
+
+    Stops when ``send`` raises (client disconnect) and always unsubscribes.
+    """
+    channel = f"run:{run_id}:events"
+    pubsub = redis.pubsub(ignore_subscribe_messages=True)
+    try:
+        await pubsub.subscribe(channel)
+        async for message in pubsub.listen():
+            if message.get("type") != "message":
+                continue
+            data = message.get("data")
+            if isinstance(data, (bytes, bytearray)):
+                data = data.decode("utf-8", errors="replace")
+            if data is not None:
+                try:
+                    await send(str(data))
+                except Exception:  # noqa: BLE001 - client disconnected; stop relaying
+                    break
+    finally:
+        try:
+            await pubsub.unsubscribe(channel)
+        except Exception:  # pragma: no cover - best-effort cleanup
+            logger.debug("Could not unsubscribe from %s", channel, exc_info=True)
+        try:
+            await pubsub.aclose()
+        except Exception:  # pragma: no cover - best-effort cleanup
+            logger.debug("Could not close pubsub for %s", channel, exc_info=True)
 
 
 async def _publish(redis: Redis, run_id: UUID, payload: dict[str, object]) -> None:

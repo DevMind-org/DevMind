@@ -218,7 +218,24 @@ counts/latency) and answers `409` while the run has not produced one yet.
 Cancelling a run that already finished answers `409`. Step events
 (`step_started`, `step_completed`, `step_failed`, `approval_required`,
 `run_completed`, `run_cancelled`) are published on Redis channel
-`run:{id}:events`.
+`run:{id}:events` and relayed to browsers over `WS /runs/{id}/events`
+(token as bearer header or `access_token` query parameter).
+
+### Dashboard (Phase 9)
+
+```bash
+# Development (Vite dev server on http://localhost:5173)
+cd frontend && npm install && npm run dev
+
+# Or the production build via Docker (nginx on http://localhost:5173)
+docker compose up -d frontend
+```
+
+The dashboard covers login/registration, projects and run history, starting
+runs, live pipeline progress (WebSocket with polling fallback), the final
+report (all sections plus Markdown export), the approvals queue
+(approve/reject), and the audit log. Its typed API client is generated from
+the backend OpenAPI schema (`npm run gen:api` in `frontend/`).
 
 In development, test either configured Ollama model through the API:
 

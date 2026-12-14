@@ -1,0 +1,246 @@
+:root {
+  font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+  color: #17202a;
+  background: #f4f6f8;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 1.5rem 1rem 3rem;
+}
+
+.centered {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+}
+
+.topbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1.25rem;
+  background: #1f2a37;
+  color: #fff;
+}
+
+.topbar nav {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.brand {
+  font-weight: 700;
+}
+
+.card {
+  background: #fff;
+  border: 1px solid #d8dee6;
+  border-radius: 8px;
+  padding: 1rem 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.login-card {
+  width: min(380px, 90vw);
+  display: grid;
+  gap: 0.75rem;
+}
+
+label {
+  display: grid;
+  gap: 0.25rem;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+input {
+  padding: 0.45rem 0.6rem;
+  border: 1px solid #b6c0cc;
+  border-radius: 6px;
+  font: inherit;
+  font-weight: 400;
+}
+
+button {
+  padding: 0.45rem 0.85rem;
+  border: 1px solid #b6c0cc;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font: inherit;
+}
+
+button.primary {
+  background: #205c9e;
+  border-color: #205c9e;
+  color: #fff;
+}
+
+button.danger {
+  background: #b3261e;
+  border-color: #b3261e;
+  color: #fff;
+}
+
+button.link {
+  border: none;
+  background: none;
+  color: #205c9e;
+  text-decoration: underline;
+  padding: 0;
+}
+
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.row.space-between {
+  justify-content: space-between;
+}
+
+.row-form {
+  display: flex;
+  gap: 1rem;
+  align-items: end;
+  flex-wrap: wrap;
+}
+
+.muted {
+  color: #5b6b7c;
+}
+
+.error {
+  color: #b3261e;
+  font-weight: 600;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.88em;
+}
+
+.badge {
+  display: inline-block;
+  padding: 0.1rem 0.55rem;
+  border-radius: 999px;
+  background: #e3e8ef;
+  font-size: 0.82rem;
+  font-weight: 600;
+}
+
+.badge.large {
+  font-size: 0.95rem;
+  padding: 0.25rem 0.8rem;
+}
+
+.badge.ok {
+  background: #d7f0dd;
+}
+
+.badge.warn {
+  background: #fdeec8;
+}
+
+.badge.bad {
+  background: #f9d7d4;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+th,
+td {
+  border-bottom: 1px solid #e3e8ef;
+  padding: 0.45rem 0.5rem;
+  text-align: left;
+  vertical-align: top;
+}
+
+.actions {
+  white-space: nowrap;
+  display: flex;
+  gap: 0.4rem;
+}
+
+.code-block {
+  background: #101820;
+  color: #e6edf3;
+  padding: 0.75rem 1rem;
+  border-radius: 6px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-size: 0.85rem;
+}
+
+.code-block.mini {
+  max-width: 320px;
+  max-height: 140px;
+  overflow: auto;
+}
+
+.pipeline {
+  list-style: none;
+  padding: 0;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.pipeline-step {
+  display: flex;
+  gap: 0.6rem;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+  border: 1px solid #d8dee6;
+  border-radius: 6px;
+  background: #fbfcfd;
+}
+
+.pipeline-step .dot {
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 50%;
+  background: #b6c0cc;
+  flex: none;
+}
+
+.pipeline-step.running {
+  border-color: #d9a400;
+  background: #fff8e1;
+}
+
+.pipeline-step.running .dot {
+  background: #d9a400;
+}
+
+.pipeline-step.completed .dot {
+  background: #2e7d32;
+}
+
+.pipeline-step.failed .dot,
+.pipeline-step.approval_required .dot {
+  background: #b3261e;
+}
+
+.events {
+  font-size: 0.85rem;
+  max-height: 280px;
+  overflow-y: auto;
+}

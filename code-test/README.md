@@ -9,7 +9,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 
 | Élément | État réel |
 |---|---|
-| Tests backend | ✅ `85 passed, 4 deselected` |
+| Tests backend | ✅ `90 passed, 4 deselected` |
 | Lint Ruff | ✅ `All checks passed` |
 | API FastAPI + auth + projets + runs | ✅ testée manuellement de bout en bout |
 | PostgreSQL + Redis | ✅ démarrent via Docker Compose, Redis accessible depuis l'hôte |
@@ -20,7 +20,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 | Sandbox Docker | ✅ testée manuellement : pas de réseau, pytest s'exécute, config respectée |
 | Agent Test Generation | ✅ génère, exécute et retourne pass/fail ; pas encore branché sur `/runs` |
 | Orchestrateur / rapport final | ✅ Phase 8 : pipeline complet, rapport JSON/Markdown, annulation, reprise après approbation (voir [`08-phase-8-orchestrateur.md`](08-phase-8-orchestrateur.md)) |
-| Frontend React | ❌ pas commencé (Phase 9) |
+| Frontend React | ✅ Phase 9 : dashboard complet (login, projets, run live WebSocket, rapport, approvals, audit), build Docker (voir [`09-phase-9-dashboard.md`](09-phase-9-dashboard.md)) |
 | CI/CD, LLMOps, hardening final | ❌ pas commencés (Phases 10 à 13) |
 
 **Conclusion :** les Phases 0 à 4 sont fonctionnelles. La Phase 5 est codée mais attend les tokens pour sa validation live. La Phase 6 est maintenant démontrable en réel. La prochaine vraie étape est de **commiter ces correctifs**, puis d'ouvrir la Phase 7 (agents Debug / Review / DevOps).
@@ -37,6 +37,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 | [`06-journal-verifications.md`](06-journal-verifications.md) | Journal des commandes exécutées pendant l'audit et des résultats observés. |
 | [`07-correctifs-appliques.md`](07-correctifs-appliques.md) | Correctifs appliqués après l'audit, preuves live, et ce qui reste ouvert. |
 | [`08-phase-8-orchestrateur.md`](08-phase-8-orchestrateur.md) | Phase 8 : orchestrateur, rapport final, annulation, reprise après approbation, vérification live. |
+| [`09-phase-9-dashboard.md`](09-phase-9-dashboard.md) | Phase 9 : dashboard React/TS, client généré OpenAPI, WebSocket live, service Docker frontend, vérification de bout en bout. |
 
 ## 3. Vérifications réellement effectuées
 

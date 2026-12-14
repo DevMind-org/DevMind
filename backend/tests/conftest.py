@@ -1,6 +1,8 @@
 """Shared API test fixtures."""
 
+import asyncio
 from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
@@ -15,12 +17,45 @@ from backend.security.approval import configure_approval_session_factory
 from backend.security.audit import configure_audit_session_factory
 
 
+class MemoryPubSub:
+    """In-memory pub/sub handle mirroring the redis.asyncio interface used."""
+
+    def __init__(self, redis: "MemoryRedis", channel: str | None = None) -> None:
+        self._redis = redis
+        self._channel = channel
+        self._queue: asyncio.Queue[dict[str, Any]] = asyncio.Queue()
+
+    async def subscribe(self, channel: str) -> None:
+        self._channel = channel
+        self._redis._subscribers.setdefault(channel, set()).add(self._queue)
+        if not self._redis._ignore_subscribe_messages:
+            await self._queue.put(
+                {"type": "subscribe", "channel": channel, "data": 1}
+            )
+
+    async def unsubscribe(self, channel: str | None = None) -> None:
+        target = channel or self._channel
+        if target:
+            queues = self._redis._subscribers.get(target)
+            if queues is not None:
+                queues.discard(self._queue)
+
+    async def aclose(self) -> None:
+        await self.unsubscribe()
+
+    async def listen(self) -> AsyncIterator[dict[str, Any]]:
+        while True:
+            yield await self._queue.get()
+
+
 class MemoryRedis:
     """Small in-memory Redis double for API background-task tests."""
 
     def __init__(self) -> None:
         self.values: dict[str, str] = {}
         self.events: list[tuple[str, str]] = []
+        self._subscribers: dict[str, set[asyncio.Queue[dict[str, Any]]]] = {}
+        self._ignore_subscribe_messages = False
 
     async def set(self, key: str, value: str) -> None:
         self.values[key] = value
@@ -33,6 +68,14 @@ class MemoryRedis:
 
     async def publish(self, channel: str, message: str) -> None:
         self.events.append((channel, message))
+        for queue in list(self._subscribers.get(channel, set())):
+            await queue.put(
+                {"type": "message", "channel": channel, "data": message}
+            )
+
+    def pubsub(self, *, ignore_subscribe_messages: bool = False) -> MemoryPubSub:
+        self._ignore_subscribe_messages = ignore_subscribe_messages
+        return MemoryPubSub(self)
 
 
 @pytest_asyncio.fixture

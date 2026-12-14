@@ -70,7 +70,7 @@ A sixth Documentation agent is added in Phase 7b.
 
 | Component | Responsibility | Talks to | Location | Status |
 |---|---|---|---|---|
-| React + TypeScript | Dashboard: start runs, live progress, reports, approvals, audit view | FastAPI (REST + WebSocket) | `frontend/` | not started |
+| React + TypeScript | Dashboard: start runs, live progress, reports, approvals, audit view | FastAPI (REST + WebSocket) | `frontend/` | Phase 9: working (login, projects/runs, live WebSocket progress, report, approvals, audit) |
 | FastAPI | API, auth, projects, runs, approvals, audit | Postgres, Redis, LangGraph | `backend/app/` | Phases 1-4: health, auth, projects, runs, approvals |
 | PostgreSQL | Users, projects, runs, agent steps, audit log, approvals | FastAPI, security layer | docker-compose | Phases 1-4: running |
 | Redis | Run status cache, pub/sub for live events | FastAPI, orchestrator | docker-compose | Phase 1: running, host port published |
@@ -82,7 +82,7 @@ A sixth Documentation agent is added in Phase 7b.
 | Sandbox | Runs generated tests/code in isolated Docker containers | Security layer only | `backend/security/sandbox/`, `devops/sandbox/` | Phase 6: working, network isolation verified |
 | Semgrep | Static analysis tool | via MCP (future) | n/a | **not planned yet** |
 | Agents (6) | Code Analysis, Test Generation, Debug, Review, DevOps, Documentation | Only through the runtime wrappers | `backend/agents/` | Phases 3-7b: all six working standalone |
-| Final Report | Aggregates all agent outputs into one typed report | Postgres, dashboard | `backend/agents/report/` | not started |
+| Final Report | Aggregates all agent outputs into one typed report | Postgres, dashboard | `backend/agents/report/` | Phase 8: working (JSON + Markdown endpoints) |
 
 Update the Status column as phases complete.
 
