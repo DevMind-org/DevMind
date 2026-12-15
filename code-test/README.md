@@ -29,6 +29,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 
 | Fichier | Contenu |
 |---|---|
+| [`quickstart.md`](quickstart.md) | **Commencer ici** : lancer le projet (backend + frontend Docker), ouvrir l'UI sur http://localhost:5173 et tester pas à pas. |
 | [`01-etat-avancement.md`](01-etat-avancement.md) | Phase par phase : fait, partiel, manquant, avec les preuves. |
 | [`02-comment-tester.md`](02-comment-tester.md) | Commandes concrètes pour tester toi-même chaque partie qui marche, et sa valeur ajoutée. |
 | [`03-fonctionnement-sous-le-capot.md`](03-fonctionnement-sous-le-capot.md) | Comment le projet fonctionne à l'exécution : requêtes, graphes, sécurité, sandbox, MCP. |
