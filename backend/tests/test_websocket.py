@@ -173,6 +173,33 @@ async def test_run_events_relays_to_owner(client: AsyncClient, monkeypatch) -> N
     assert fake.sent_text == [payload]
 
 
+async def test_run_trace_lists_persisted_steps_scoped_to_owner(
+    client: AsyncClient, monkeypatch
+) -> None:
+    """GET /runs/{id}/trace returns persisted steps only to the run owner."""
+    patch_pipeline(monkeypatch)
+    _token, headers, project_id = await _auth_and_project(
+        client, "trace-owner@example.com"
+    )
+    created = await client.post(
+        "/runs", json={"project_id": project_id}, headers=headers
+    )
+    run_id = created.json()["id"]
+
+    trace = await client.get(f"/runs/{run_id}/trace", headers=headers)
+    assert trace.status_code == 200
+    agents = {step["agent"] for step in trace.json()}
+    assert "code_analysis.ingest_repo" in agents
+    assert "report.completed" in agents
+    assert all(step["status"] == "completed" for step in trace.json())
+
+    _other_token, other_headers, _other = await _auth_and_project(
+        client, "trace-other@example.com"
+    )
+    hidden = await client.get(f"/runs/{run_id}/trace", headers=other_headers)
+    assert hidden.status_code == 404
+
+
 async def test_list_runs_is_scoped_to_owner(client: AsyncClient, monkeypatch) -> None:
     """GET /runs lists only the caller's runs, newest first, filterable by project."""
     patch_pipeline(monkeypatch)

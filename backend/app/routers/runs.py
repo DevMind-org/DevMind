@@ -29,7 +29,12 @@ from backend.app.db import SessionLocal, get_db
 from backend.app.dependencies import get_current_user
 from backend.app.models import AnalysisRun, Project, User
 from backend.app.redis_client import get_redis
-from backend.app.schemas.runs import AnalysisRunCreate, AnalysisRunResponse
+from backend.app.models import AgentStep
+from backend.app.schemas.runs import (
+    AgentStepResponse,
+    AnalysisRunCreate,
+    AnalysisRunResponse,
+)
 from backend.app.services import runs as run_service
 from backend.app.services.auth import decode_access_token
 
@@ -97,6 +102,19 @@ async def read_analysis_run(
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
     return run
+
+
+@router.get("/{run_id}/trace", response_model=list[AgentStepResponse])
+async def read_analysis_trace(
+    run_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> list[AgentStep]:
+    """Return persisted per-step lifecycle rows for an owned run."""
+    steps = await run_service.list_run_steps(session, current_user, run_id)
+    if steps is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Run not found")
+    return steps
 
 
 @router.get("/{run_id}/report", response_model=FinalReport)

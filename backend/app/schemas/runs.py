@@ -31,3 +31,22 @@ class AnalysisRunResponse(BaseModel):
     report: dict[str, object] | None
     created_at: datetime
     finished_at: datetime | None
+
+
+class AgentStepResponse(BaseModel):
+    """Public persisted lifecycle of one pipeline step."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    run_id: UUID
+    agent: str
+    status: str
+    model: str | None
+    prompt_version: str | None
+    prompt_tokens: int | None
+    completion_tokens: int | None
+    latency_ms: int | None
+    started_at: datetime | None
+    finished_at: datetime | None
+    created_at: datetime

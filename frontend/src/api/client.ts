@@ -10,6 +10,27 @@ export type AnalysisRun = Schemas["AnalysisRunResponse"];
 export type Approval = Schemas["ApprovalResponse"];
 export type AuditLog = Schemas["AuditLogResponse"];
 export type FinalReport = Schemas["FinalReport"];
+export type AgentStep = Schemas["AgentStepResponse"];
+
+/** Token storage shared by the app shell, pages and hooks. */
+export const TOKEN_KEY = "access_token";
+
+export function getStoredToken(): string | null {
+  return localStorage.getItem(TOKEN_KEY);
+}
+
+export function storeToken(token: string): void {
+  localStorage.setItem(TOKEN_KEY, token);
+}
+
+export function clearStoredToken(): void {
+  localStorage.removeItem(TOKEN_KEY);
+}
+
+/** Convenience client bound to the stored token. */
+export function api(): ApiClient {
+  return new ApiClient(getStoredToken());
+}
 
 export const API_BASE_URL: string =
   import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000";
@@ -120,6 +141,10 @@ export class ApiClient {
 
   getReport(runId: string): Promise<FinalReport> {
     return this.#request<FinalReport>(`/runs/${runId}/report`);
+  }
+
+  getTrace(runId: string): Promise<AgentStep[]> {
+    return this.#request<AgentStep[]>(`/runs/${runId}/trace`);
   }
 
   getReportMarkdown(runId: string): Promise<string> {

@@ -12,6 +12,7 @@ __pycache__/
 # Node
 node_modules/
 frontend/dist/
+frontend-legacy/dist/
 *.tsbuildinfo
 
 # Secrets
@@ -44,3 +45,5 @@ evaluation/results/raw/
 
 # Local audit trail
 backend/security/audit/audit.log
+
+/data.md

@@ -83,6 +83,23 @@ async def list_runs(
     return list(result.all())
 
 
+async def list_run_steps(
+    session: AsyncSession,
+    owner: User,
+    run_id: UUID,
+) -> list[AgentStep] | None:
+    """List persisted steps for an owned run, or None when not owned/found."""
+    run = await get_run(session, owner, run_id)
+    if run is None:
+        return None
+    result = await session.scalars(
+        select(AgentStep)
+        .where(AgentStep.run_id == run_id)
+        .order_by(AgentStep.created_at.asc())
+    )
+    return list(result.all())
+
+
 async def stream_run_events(
     run_id: UUID,
     redis: Redis,

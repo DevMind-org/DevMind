@@ -9,7 +9,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 
 | Élément | État réel |
 |---|---|
-| Tests backend | ✅ `90 passed, 4 deselected` |
+| Tests backend | ✅ `91 passed, 4 deselected` |
 | Lint Ruff | ✅ `All checks passed` |
 | API FastAPI + auth + projets + runs | ✅ testée manuellement de bout en bout |
 | PostgreSQL + Redis | ✅ démarrent via Docker Compose, Redis accessible depuis l'hôte |
@@ -39,6 +39,7 @@ Le projet est un assistant d'ingénierie logicielle basé sur des SLM locaux (Qw
 | [`07-correctifs-appliques.md`](07-correctifs-appliques.md) | Correctifs appliqués après l'audit, preuves live, et ce qui reste ouvert. |
 | [`08-phase-8-orchestrateur.md`](08-phase-8-orchestrateur.md) | Phase 8 : orchestrateur, rapport final, annulation, reprise après approbation, vérification live. |
 | [`09-phase-9-dashboard.md`](09-phase-9-dashboard.md) | Phase 9 : dashboard React/TS, client généré OpenAPI, WebSocket live, service Docker frontend, vérification de bout en bout. |
+| [`10-integration-frontend-mock.md`](10-integration-frontend-mock.md) | Intégration du frontend mock Figma (branche `feat/mock-frontend-integration`) : hybride réel/mock, `GET /runs/{id}/trace`, E2E vérifié. |
 
 ## 3. Vérifications réellement effectuées
 

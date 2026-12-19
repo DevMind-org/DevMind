@@ -346,3 +346,4 @@ Add one line per completed phase: date, phase, short note.
 - 2026-12-14, Phase 7/7b, Review, Debug, DevOps, and Documentation agents completed and verified standalone.
 - 2026-12-14, Phase 8, orchestrator graph, final report (JSON + Markdown), run cancellation, and approval pause/resume completed and verified live with Qwen.
 - 2026-12-14, Phase 9, React/TypeScript dashboard (login, projects, live run detail over WebSocket, report, approvals, audit), OpenAPI-generated typed client, `GET /runs` history, and frontend Docker service completed and verified live.
+- 2026-12-19, Figma mock frontend integrated on `feat/mock-frontend-integration` (old dashboard kept as `frontend-legacy/`): hybrid real/mock data via report adapters, real login/projects/runs/approvals wiring, new `GET /runs/{id}/trace` endpoint; Models/Evaluation/Settings data intentionally left as mock untouched.
