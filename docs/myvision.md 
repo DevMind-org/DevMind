@@ -1,3 +1,21 @@
 - wokflowa + ci the last stuuf we gonna do 
 - integrer semgrep dans le projet aussi via un docker conatiner
 - 
+
+
+
+
+quick start: 
+ La bonne procédure :
+# 1) Infra + frontend en Docker
+docker compose up -d postgres redis
+docker compose up -d --no-deps frontend   # --no-deps : pas de backend conteneur (conflit :8000)
+
+# 2) Backend SUR L'HÔTE (une seule commande, terminal dédié)
+DATABASE_URL=postgresql+asyncpg://assistant:<mdp-encodé-%40>@localhost:5432/assistant \
+REDIS_URL=redis://localhost:6379/0 \
+OLLAMA_BASE_URL=http://localhost:11434 \
+.venv/bin/uvicorn backend.app.main:app --port 8000 --reload
+
+# 3) curl http://localhost:8000/health  →  {"status":"ok"}
+#    puis http://localhost:5173
