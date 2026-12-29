@@ -125,9 +125,10 @@ async def test_failing_node_still_produces_partial_report(
 ) -> None:
     """SLM failure degrades to the deterministic fallback, not a lost run.
 
-    Test generation now falls back to a smoke test when the LLM raises, so
-    the sandbox still runs and the report completes (with the SLM error
-    recorded) instead of routing to error_report as `partial`.
+    Test generation falls back to a smoke test when the LLM raises, so the
+    sandbox still runs and the report is produced. Because the SLM error is
+    recorded, the report status is honestly `partial` (not fully completed,
+    not empty) — the fallback error must survive collect_results.
     """
     patch_pipeline(monkeypatch)
     from backend.agents.test_generation import nodes as test_generation
@@ -144,9 +145,7 @@ async def test_failing_node_still_produces_partial_report(
     assert read.status_code == 200
     assert read.json()["status"] == "completed"
     report = read.json()["report"]
-    # Fallback smoke test passes in the mocked sandbox -> completed report.
-    # The SLM failure is still recorded, not hidden.
-    assert report["status"] == "completed"
+    assert report["status"] == "partial"
     assert report["analysis"]["summary"] == "Analysis complete"
     assert report["tests"]["passed"] == 1
     assert any(
@@ -155,7 +154,7 @@ async def test_failing_node_still_produces_partial_report(
 
     report_response = await client.get(f"/runs/{run['id']}/report", headers=headers)
     assert report_response.status_code == 200
-    assert report_response.json()["status"] == "completed"
+    assert report_response.json()["status"] == "partial"
 
 
 async def test_failing_tests_route_through_debug_agent(

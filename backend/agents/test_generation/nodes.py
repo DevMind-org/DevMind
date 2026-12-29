@@ -237,7 +237,12 @@ async def collect_results(state: RunState) -> dict[str, Any]:
         "latency_ms": state.get("latency_ms"),
     }
     await _emit(state, "collect_results", "completed")
-    errors: list[StepError] = list(state.get("test_errors", []))
+    # Preserve earlier step errors (e.g. generate_tests fallback) instead of
+    # overwriting them with only run_tests errors.
+    errors: list[StepError] = list(state.get("errors", []))
+    for item in state.get("test_errors", []):
+        if isinstance(item, dict) and item not in errors:
+            errors.append(item)
     return {
         "test_results": report,
         "errors": errors,
