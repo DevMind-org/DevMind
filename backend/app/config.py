@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     sonarqube_scanner_timeout: int = Field(default=900, gt=0)
     sonarqube_analysis_timeout: int = Field(default=600, gt=0)
     sonarqube_poll_interval: float = Field(default=2, gt=0)
+    # Semgrep is the primary detector (local MCP container, no token).
+    semgrep_mcp_image: str = "efficient-slm-semgrep-mcp:local"
+    semgrep_config: str = "/app/rules"
+    semgrep_timeout_seconds: int = Field(default=120, gt=0)
 
 
 @lru_cache

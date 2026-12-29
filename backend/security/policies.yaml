@@ -34,6 +34,9 @@ agents:
       - sonarqube.search_sonar_issues_in_projects
       - sonarqube.search_security_hotspots
       - sonarqube.search_duplicated_files
+      # Semgrep is the PRIMARY detector (local MCP container, read-only scan).
+      - semgrep.scan_files
+      - semgrep.scan_path
     llm_models:
       - qwen2.5-coder:7b
       - phi4-mini:latest
@@ -58,6 +61,8 @@ agents:
       - sonarqube.get_project_quality_gate_status
       - sonarqube.search_sonar_issues_in_projects
       - sonarqube.search_security_hotspots
+      - semgrep.scan_files
+      - semgrep.scan_path
     llm_models:
       - qwen2.5-coder:7b
       - phi4-mini:latest

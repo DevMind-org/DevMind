@@ -1,0 +1,92 @@
+# Embedded Semgrep rules (no network required).
+# The MCP container runs with --network none, so registry configs like
+# "auto" cannot be downloaded at scan time. These rules are baked into
+# the image at build time instead.
+
+rules:
+  - id: python-dangerous-eval
+    languages: [python]
+    severity: ERROR
+    message: "Use of eval() on data can execute arbitrary code."
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: exec(...)
+    metadata:
+      category: security
+      technology: [python]
+
+  - id: python-subprocess-shell-true
+    languages: [python]
+    severity: WARNING
+    message: "subprocess called with shell=True; prefer argument lists without a shell."
+    patterns:
+      - pattern-inside: |
+          $X = subprocess.$F(..., shell=True, ...)
+      - pattern: subprocess.$F(...)
+    metadata:
+      category: security
+      technology: [python]
+
+  - id: python-os-system
+    languages: [python]
+    severity: WARNING
+    message: "os.system() executes a shell command string; use subprocess with an argument list."
+    pattern: os.system(...)
+    metadata:
+      category: security
+      technology: [python]
+
+  - id: python-hardcoded-secret
+    languages: [python]
+    severity: ERROR
+    message: "Hardcoded secret-like assignment; move secrets to environment variables."
+    patterns:
+      - pattern-inside: |
+          $NAME = "..."
+      - metavariable-regex:
+          metavariable: $NAME
+          regex: "(?i)(secret|password|passwd|api[_-]?key|token)"
+    metadata:
+      category: security
+      technology: [python]
+
+  - id: python-sql-string-format
+    languages: [python]
+    severity: ERROR
+    message: "SQL query built with string formatting/concatenation; use parameterized queries."
+    patterns:
+      - pattern-either:
+          - pattern: $CUR.execute("..." % ...)
+          - pattern: $CUR.execute("..." + ...)
+          - pattern: $CUR.execute(f"...")
+    metadata:
+      category: security
+      technology: [python, sql]
+
+  - id: python-pickle-loads
+    languages: [python]
+    severity: WARNING
+    message: "pickle.loads() on untrusted data can execute arbitrary code."
+    pattern: pickle.loads(...)
+    metadata:
+      category: security
+      technology: [python]
+
+  - id: js-eval
+    languages: [javascript, typescript]
+    severity: ERROR
+    message: "Use of eval() in JavaScript/TypeScript executes arbitrary code."
+    pattern-either:
+      - pattern: eval(...)
+      - pattern: new Function(...)
+    metadata:
+      category: security
+      technology: [javascript]
+
+  - id: generic-hardcoded-secret
+    languages: [generic]
+    severity: ERROR
+    message: "Hardcoded secret-like value detected by generic pattern."
+    pattern-regex: "(?i)(api[_-]?key|secret|password)\\s*[:=]\\s*['\"][^'\"]{8,}['\"]"
+    metadata:
+      category: security

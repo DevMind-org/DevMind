@@ -40,6 +40,8 @@ class RunState(TypedDict, total=False):
     source_fallback_reason: str | None
     analysis: CodeAnalysisResult
     raw_analysis: str
+    semgrep_findings: list[dict[str, Any]]
+    semgrep_data: dict[str, Any] | None
     review: ReviewResult
     raw_review: str
     review_report: dict[str, Any] | None

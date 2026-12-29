@@ -12,6 +12,9 @@ class Finding(BaseModel):
     line: int = Field(ge=1)
     severity: Literal["low", "medium", "high", "critical"]
     message: str
+    # Provenance (additive, backward compatible): semgrep is primary.
+    source: str = "ai"
+    rule_id: str | None = None
 
 
 class CodeAnalysisResult(BaseModel):

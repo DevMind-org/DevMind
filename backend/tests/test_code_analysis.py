@@ -30,20 +30,37 @@ async def test_graph_returns_typed_analysis_and_uses_tool_path(
 
     async def fake_tool(
         name: str,
-        _arguments: dict[str, Any] | None = None,
+        arguments: dict[str, Any] | None = None,
         **_kwargs: Any,
     ) -> Any:
         tool_calls.append(name)
         if name == "load_fixture_files":
             return [{"path": "calculator.py", "content": "return left / right"}]
+        if name == "semgrep.scan_files":
+            assert arguments and "calculator.py" in (arguments.get("files") or {})
+            return {
+                "available": True,
+                "findings": [
+                    {
+                        "file": "calculator.py",
+                        "line": 2,
+                        "severity": "medium",
+                        "message": "Division by zero is not handled.",
+                        "rule_id": "python-divide-by-zero",
+                        "source": "semgrep",
+                    }
+                ],
+            }
         return {"file_count": 1, "line_count": 1}
 
     async def fake_llm(prompt: str, **_kwargs: Any) -> LLMResponse:
         assert "BEGIN UNTRUSTED FILE CONTENT" in prompt
+        assert "Proven Semgrep findings" in prompt
         return model_response(
             '{"summary":"Found a possible edge case","findings":['
             '{"file":"calculator.py","line":2,"severity":"medium",'
-            '"message":"Division by zero is not handled."}],"complexity_notes":[]}'
+            '"message":"Division by zero is not handled.","source":"semgrep",'
+            '"rule_id":"python-divide-by-zero"}],"complexity_notes":[]}'
         )
 
     monkeypatch.setattr(nodes, "call_tool", fake_tool)
@@ -53,10 +70,13 @@ async def test_graph_returns_typed_analysis_and_uses_tool_path(
 
     assert result["analysis"].summary == "Found a possible edge case"
     assert result["analysis"].findings[0].file == "calculator.py"
+    assert result["analysis"].findings[0].source == "semgrep"
+    assert result["analysis"].findings[0].rule_id == "python-divide-by-zero"
     assert result["file_metrics"] == {"file_count": 1, "line_count": 1}
     assert result["final_report"]["model"] == "qwen2.5-coder:7b"
-    assert tool_calls == ["load_fixture_files"]
+    assert tool_calls == ["load_fixture_files", "semgrep.scan_files"]
     assert result["final_report"]["source"] == "fixture"
+    assert result["final_report"]["semgrep"]["available"] is True
 
 
 async def test_graph_returns_empty_analysis_for_malformed_model_output(

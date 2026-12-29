@@ -115,6 +115,8 @@ def build_final_report(state: RunState, *, status: str = "completed") -> dict[st
             "source": state.get("source", "fixture"),
             "source_fallback_reason": state.get("source_fallback_reason"),
             "github": state.get("github_data"),
+            # Semgrep is the primary detector; SonarQube stays complementary.
+            "semgrep": state.get("semgrep_data"),
             "sonarqube": state.get("sonarqube_data"),
             "review_report": state.get("review_report"),
             "debug_report": state.get("debug_report"),
@@ -190,6 +192,22 @@ def render_markdown(report: dict[str, Any]) -> str:
 
     quality = report.get("quality_gate") or {}
     lines.append(_section("Quality gate", f"```json\n{quality}\n```"))
+
+    semgrep = report.get("semgrep") or {}
+    semgrep_findings = semgrep.get("findings") if isinstance(semgrep, dict) else []
+    semgrep_lines = [
+        f"- `{item.get('file')}:{item.get('line')}` **{item.get('severity')}** "
+        f"({item.get('rule_id')}) — {item.get('message')}"
+        for item in (semgrep_findings or [])
+        if isinstance(item, dict)
+    ]
+    lines.append(
+        _section(
+            "Semgrep (primary detector)",
+            "\n".join(semgrep_lines)
+            or f"available={semgrep.get('available') if isinstance(semgrep, dict) else 'unknown'}",
+        )
+    )
 
     devops = report.get("devops") or {}
     readiness = [

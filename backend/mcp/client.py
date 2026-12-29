@@ -7,6 +7,8 @@ from typing import Any
 
 from backend.mcp.github.client import GitHubMCPClient
 from backend.mcp.github.config import GITHUB_CONFIG, GitHubConfig
+from backend.mcp.semgrep.client import SemgrepMCPClient
+from backend.mcp.semgrep.config import SEMGREP_CONFIG, SemgrepConfig
 from backend.mcp.sonarqube.client import SonarQubeMCPClient
 from backend.mcp.sonarqube.config import SONARQUBE_CONFIG, SonarQubeConfig
 from backend.security.audit import create_audit_logger
@@ -25,14 +27,20 @@ class MCPClientManager:
         *,
         github_config: GitHubConfig = GITHUB_CONFIG,
         sonarqube_config: SonarQubeConfig = SONARQUBE_CONFIG,
+        semgrep_config: SemgrepConfig = SEMGREP_CONFIG,
         clients: dict[str, Any] | None = None,
     ) -> None:
         self.github_config = github_config
         self.sonarqube_config = sonarqube_config
+        self.semgrep_config = semgrep_config
         self._clients = dict(clients or {})
         self._tools: dict[str, list[dict[str, Any]]] = {}
-        self._client_locks = {server: asyncio.Lock() for server in ("github", "sonarqube")}
-        self._discovery_locks = {server: asyncio.Lock() for server in ("github", "sonarqube")}
+        self._client_locks = {
+            server: asyncio.Lock() for server in ("github", "sonarqube", "semgrep")
+        }
+        self._discovery_locks = {
+            server: asyncio.Lock() for server in ("github", "sonarqube", "semgrep")
+        }
 
     async def _client(self, server: str) -> Any:
         lock = self._client_locks.get(server)
@@ -43,6 +51,8 @@ class MCPClientManager:
             if client is None:
                 if server == "github":
                     client = GitHubMCPClient(self.github_config)
+                elif server == "semgrep":
+                    client = SemgrepMCPClient(self.semgrep_config)
                 else:
                     client = SonarQubeMCPClient(self.sonarqube_config)
                 self._clients[server] = client

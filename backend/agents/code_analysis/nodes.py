@@ -240,13 +240,74 @@ async def ingest_repo(state: RunState) -> dict[str, Any]:
     }
 
 
+def _semgrep_findings_to_models(raw: Any) -> list[dict[str, Any]]:
+    """Normalize Semgrep MCP results into finding dicts (dedup by fingerprint)."""
+    from backend.agents.code_analysis.schemas import Finding
+
+    items: list[Any] = []
+    if isinstance(raw, dict):
+        found = raw.get("findings")
+        items = found if isinstance(found, list) else []
+    seen: set[tuple[str, int, str]] = set()
+    out: list[dict[str, Any]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        try:
+            finding = Finding.model_validate(
+                {
+                    "file": str(item.get("file") or "unknown"),
+                    "line": int(item.get("line") or 1),
+                    "severity": str(item.get("severity") or "medium").lower(),
+                    "message": str(item.get("message") or item.get("rule_id") or "Semgrep finding"),
+                    "source": "semgrep",
+                    "rule_id": str(item.get("rule_id") or "") or None,
+                }
+            )
+        except Exception:  # noqa: BLE001 - skip malformed tool rows
+            continue
+        key = (finding.file, finding.line, finding.rule_id or finding.message[:80])
+        if key in seen:
+            continue
+        seen.add(key)
+        out.append(finding.model_dump(mode="json"))
+    return out
+
+
+async def _run_semgrep_detection(state: RunState) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    """Run Semgrep via MCP (primary detector). Never raises: returns ([], reason)."""
+    files_map = {
+        str(f.get("path")): str(f.get("content") or "")
+        for f in state.get("files", [])
+        if isinstance(f, dict) and str(f.get("path", "")).endswith((".py", ".js", ".ts", ".java", ".go", ".rb", ".php"))
+    }
+    if not files_map:
+        return [], {"available": False, "reason": "no scannable source files", "findings": []}
+    try:
+        raw = await call_tool(
+            "semgrep.scan_files",
+            {"files": files_map},
+            agent="code_analysis",
+            run_id=state.get("run_id"),
+        )
+    except Exception as exc:  # noqa: BLE001 - detector failure must degrade, not crash the run
+        return [], {"available": False, "reason": redact_text(str(exc)), "findings": []}
+    if not isinstance(raw, dict):
+        return [], {"available": False, "reason": "unexpected Semgrep response", "findings": []}
+    if not raw.get("available", True):
+        return [], raw
+    return _semgrep_findings_to_models(raw), raw
+
+
 async def analyze(state: RunState) -> dict[str, Any]:
-    """Request a structured analysis from the configured SLM."""
+    """Detect with Semgrep first; ask the SLM only to explain/summarize proven findings."""
     await _emit(state, "analyze", "running")
+    semgrep_findings, semgrep_raw = await _run_semgrep_detection(state)
     try:
         prompt = build_analysis_prompt(
             state.get("files", []),
             state.get("file_metrics", {}),
+            semgrep_findings=semgrep_findings,
         )
         response = await call_llm(
             prompt,
@@ -270,6 +331,8 @@ async def analyze(state: RunState) -> dict[str, Any]:
     await _emit(state, "analyze", "completed")
     return {
         "raw_analysis": response.text,
+        "semgrep_findings": semgrep_findings,
+        "semgrep_data": semgrep_raw,
         "model": response.model,
         "prompt_tokens": response.prompt_tokens,
         "completion_tokens": response.completion_tokens,
@@ -311,6 +374,8 @@ def _normalize_analysis_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 "line": max(1, line),
                 "severity": severity if severity in _SEVERITIES else "medium",
                 "message": str(item.get("message") or item.get("description") or ""),
+                "source": str(item.get("source") or "ai"),
+                "rule_id": str(item["rule_id"]) if item.get("rule_id") else None,
             }
         )
 
@@ -338,8 +403,59 @@ def _parse_analysis(raw_text: str) -> CodeAnalysisResult | None:
         return None
 
 
+def _merge_findings(
+    semgrep_findings: list[dict[str, Any]],
+    ai_result: CodeAnalysisResult,
+) -> CodeAnalysisResult:
+    """Semgrep proofs win; SLM explains. Never drop a proven finding.
+
+    - Every Semgrep finding is kept (SLM explanation replaces/augments its
+      message when the model echoes the same file+line).
+    - Pure-AI findings the model adds are kept too, tagged source="ai",
+      but only when they don't duplicate a Semgrep fingerprint.
+    """
+    from backend.agents.code_analysis.schemas import Finding
+
+    merged: dict[tuple[str, int, str], Finding] = {}
+    order: list[tuple[str, int, str]] = []
+
+    def _key(f: Finding) -> tuple[str, int, str]:
+        return (f.file, f.line, (f.rule_id or f.message[:80]).lower())
+
+    for raw in semgrep_findings:
+        try:
+            finding = Finding.model_validate(raw)
+        except Exception:  # noqa: BLE001
+            continue
+        key = _key(finding)
+        if key not in merged:
+            merged[key] = finding
+            order.append(key)
+
+    for finding in ai_result.findings:
+        # Match SLM echo of a Semgrep proof by file+line (rule may differ).
+        match_key = next(
+            (k for k in order if k[0] == finding.file and k[1] == finding.line),
+            None,
+        )
+        if match_key is not None and merged[match_key].source == "semgrep":
+            if finding.message.strip():
+                merged[match_key] = merged[match_key].model_copy(
+                    update={"message": finding.message}
+                )
+            continue
+        key = _key(finding)
+        if key in merged:
+            continue
+        merged[key] = finding.model_copy(update={"source": finding.source or "ai"})
+        order.append(key)
+
+    merged_findings = [merged[k] for k in order]
+    return ai_result.model_copy(update={"findings": merged_findings})
+
+
 async def parse_result(state: RunState) -> dict[str, Any]:
-    """Validate model output and provide a safe empty result when it is malformed."""
+    """Validate model output, then fuse proven Semgrep findings (never lost)."""
     await _emit(state, "parse_result", "running")
     result = _parse_analysis(state.get("raw_analysis", ""))
     errors: list[StepError] = list(state.get("errors", []))
@@ -351,6 +467,9 @@ async def parse_result(state: RunState) -> dict[str, Any]:
                 "message": "Model output could not be parsed as a code-analysis result.",
             }
         )
+    semgrep_findings = state.get("semgrep_findings") or []
+    if semgrep_findings:
+        result = _merge_findings(list(semgrep_findings), result)
     await _emit(state, "parse_result", "completed")
     return {
         "analysis": result,
@@ -369,6 +488,8 @@ async def finish(state: RunState) -> dict[str, Any]:
         "source": state.get("source", "fixture"),
         "source_fallback_reason": state.get("source_fallback_reason"),
         "github": state.get("github_data"),
+        # Semgrep is primary; SonarQube stays complementary (quality gate/measures).
+        "semgrep": state.get("semgrep_data"),
         "sonarqube": state.get("sonarqube_data"),
         "errors": state.get("errors", []),
         "model": state.get("model"),
