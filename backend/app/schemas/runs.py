@@ -7,10 +7,22 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict
 
 
+TargetAgent = Literal[
+    "code_analysis",
+    "review",
+    "test_generation",
+    "debug",
+    "quality",
+    "devops",
+    "documentation",
+]
+
+
 class AnalysisRunCreate(BaseModel):
     """Request to start an analysis for an owned project."""
 
     project_id: UUID
+    target_agent: TargetAgent | None = None
 
 
 class AnalysisRunResponse(BaseModel):

@@ -12,6 +12,7 @@ export type AuditLog = Schemas["AuditLogResponse"];
 export type FinalReport = Schemas["FinalReport"];
 export type AgentStep = Schemas["AgentStepResponse"];
 export type GitHubRepo = Schemas["GitHubRepoResponse"];
+export type TargetAgent = NonNullable<Schemas["AnalysisRunCreate"]["target_agent"]>;
 
 /** Token storage shared by the app shell, pages and hooks. */
 export const TOKEN_KEY = "access_token";
@@ -146,10 +147,13 @@ export class ApiClient {
     return this.#request<AnalysisRun[]>(`/runs${query}`);
   }
 
-  createRun(projectId: string): Promise<AnalysisRun> {
+  createRun(projectId: string, targetAgent?: TargetAgent): Promise<AnalysisRun> {
     return this.#request<AnalysisRun>("/runs", {
       method: "POST",
-      body: JSON.stringify({ project_id: projectId }),
+      body: JSON.stringify({
+        project_id: projectId,
+        ...(targetAgent ? { target_agent: targetAgent } : {}),
+      }),
     });
   }
 

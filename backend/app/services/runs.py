@@ -10,7 +10,7 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
-from backend.agents.orchestrator.graph import build_resumable_graph
+from backend.agents.orchestrator.graph import build_resumable_graph, build_target_graph
 from backend.agents.runtime import (
     clear_event_callback,
     register_cancel_check,
@@ -34,6 +34,8 @@ async def create_run(
     session: AsyncSession,
     owner: User,
     project_id: UUID,
+    *,
+    target_agent: str | None = None,
 ) -> AnalysisRun | None:
     """Create a pending run only for a project owned by the caller."""
     project = await session.scalar(
@@ -42,7 +44,10 @@ async def create_run(
     if project is None:
         return None
 
-    run = AnalysisRun(project_id=project.id, status="pending", options={})
+    options: dict[str, object] = {}
+    if target_agent is not None:
+        options["target_agent"] = target_agent
+    run = AnalysisRun(project_id=project.id, status="pending", options=options)
     session.add(run)
     await session.commit()
     await session.refresh(run)
@@ -193,6 +198,94 @@ async def _audit_summary(session_factory: SessionFactory, run_id: UUID) -> dict[
         return {"available": False, "event_count": 0}
 
 
+def _rehydrate_context_state(report: dict) -> dict[str, object]:
+    """Rebuild typed agent sections from a persisted previous report.
+
+    Returns only the keys that validate; corrupt/missing sections are
+    skipped so a targeted run never fails because of stale context.
+    """
+    from backend.agents.code_analysis.schemas import CodeAnalysisResult
+    from backend.agents.debug.schemas import FixSuggestion
+    from backend.agents.devops.schemas import DevOpsResult
+    from backend.agents.documentation.schemas import DocumentationResult
+    from backend.agents.review.schemas import ReviewResult
+
+    state: dict[str, object] = {}
+
+    def _try(key: str, model, payload: object) -> None:
+        if not isinstance(payload, dict):
+            return
+        try:
+            state[key] = model.model_validate(payload)
+        except Exception:  # noqa: BLE001 - stale context must never break a targeted run
+            logger.debug("Skipping invalid context section %s", key, exc_info=True)
+
+    _try("analysis", CodeAnalysisResult, report.get("analysis"))
+    _try("review", ReviewResult, report.get("review"))
+    _try("devops", DevOpsResult, report.get("devops"))
+    _try("documentation", DocumentationResult, report.get("documentation"))
+
+    tests = report.get("tests")
+    if isinstance(tests, dict):
+        state["test_results"] = {"test_generation": tests}
+
+    fixes_payload = report.get("fixes")
+    if isinstance(fixes_payload, dict) and isinstance(fixes_payload.get("fixes"), list):
+        fixes: list[FixSuggestion] = []
+        for item in fixes_payload["fixes"]:
+            if not isinstance(item, dict):
+                continue
+            try:
+                fixes.append(FixSuggestion.model_validate(item))
+            except Exception:  # noqa: BLE001
+                continue
+        state["fixes"] = fixes
+
+    for key in ("review_report", "debug_report", "devops_report", "documentation_report"):
+        if isinstance(report.get(key), dict):
+            state[key] = report[key]
+    if isinstance(report.get("quality_gate"), dict):
+        state["quality_gate"] = report["quality_gate"]
+    if isinstance(report.get("file_metrics"), dict):
+        state["file_metrics"] = report["file_metrics"]
+    if isinstance(report.get("source"), str):
+        state["source"] = report["source"]
+    if isinstance(report.get("source_fallback_reason"), str):
+        state["source_fallback_reason"] = report["source_fallback_reason"]
+    if isinstance(report.get("github"), dict):
+        state["github_data"] = report["github"]
+    if isinstance(report.get("sonarqube"), dict):
+        state["sonarqube_data"] = report["sonarqube"]
+    findings = report.get("findings")
+    if isinstance(findings, list):
+        state["issues"] = [item for item in findings if isinstance(item, dict)]
+    return state
+
+
+async def _latest_completed_report(
+    session_factory: SessionFactory,
+    project_id: UUID,
+    *,
+    exclude_run_id: UUID,
+) -> tuple[UUID, dict] | None:
+    """Latest completed report of a project (context for targeted runs)."""
+    async with session_factory() as session:
+        run = await session.scalar(
+            select(AnalysisRun)
+            .where(
+                AnalysisRun.project_id == project_id,
+                AnalysisRun.status == "completed",
+                AnalysisRun.id != exclude_run_id,
+                AnalysisRun.report.is_not(None),
+            )
+            .order_by(AnalysisRun.created_at.desc())
+            .limit(1)
+        )
+        if run is None or not isinstance(run.report, dict) or not run.report:
+            return None
+        return run.id, dict(run.report)
+
+
 async def _cancelled(session_factory: SessionFactory, run_id: UUID) -> bool:
     """Return True when the run was cancelled while executing."""
     async with session_factory() as session:
@@ -210,6 +303,7 @@ async def execute_run(
     resume: bool = False,
 ) -> None:
     """Execute the full pipeline and persist its result, failure, or approval pause."""
+    target_agent: str | None = None
     async with session_factory() as session:
         run = await session.get(AnalysisRun, run_id)
         if run is None:
@@ -218,6 +312,9 @@ async def execute_run(
         if run.status == "cancelled":
             await redis.set(f"run:{run_id}:status", "cancelled")
             return
+        options = run.options if isinstance(run.options, dict) else {}
+        raw_target = options.get("target_agent")
+        target_agent = raw_target if isinstance(raw_target, str) and raw_target else None
         run.status = "running"
         await session.commit()
 
@@ -233,7 +330,7 @@ async def execute_run(
     register_event_callback(str(run_id), on_step_event)
     register_cancel_check(str(run_id), is_cancelled)
 
-    graph = build_resumable_graph()
+    graph = build_resumable_graph() if target_agent is None else build_target_graph(target_agent)
     config = {"configurable": {"thread_id": str(run_id)}}
     initial_state: RunState = {
         "run_id": str(run_id),
@@ -241,6 +338,22 @@ async def execute_run(
         "repo_url": repo_url,
         "errors": [],
     }
+
+    context_run_id: UUID | None = None
+    if target_agent is not None and not resume:
+        found = await _latest_completed_report(
+            session_factory, project_id, exclude_run_id=run_id
+        )
+        if found is not None:
+            context_run_id, previous_report = found
+            initial_state.update(_rehydrate_context_state(previous_report))
+            async with session_factory() as session:
+                current = await session.get(AnalysisRun, run_id)
+                if current is not None:
+                    merged = dict(current.options or {})
+                    merged["context_run_id"] = str(context_run_id)
+                    current.options = merged
+                    await session.commit()
 
     try:
         result = await graph.ainvoke(None if resume else initial_state, config)

@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import type { Agent } from '../../types';
 // Audit wave 2: local static agent sheets (names/descriptions only, no fake metrics, data/mock/agents.ts untouched)
-import { api, type AnalysisRun } from '../../api/client';
+import { api, type AnalysisRun, type TargetAgent } from '../../api/client';
+import { record, numberOr } from '../../api/types';
 import { isRealProjectId } from '../../api/adapters';
 import { PageHeader, StatusBadge } from '../../components/common';
 
@@ -13,6 +14,22 @@ export default function Agents() {
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [realRuns, setRealRuns] = useState<AnalysisRun[]>([]);
+  const [targetBusy, setTargetBusy] = useState<string | null>(null);
+
+  const TARGET_BY_AGENT: Record<string, TargetAgent> = {
+    'code-analysis': 'code_analysis',
+    'test-generation': 'test_generation',
+    'debugging': 'debug',
+    'code-review': 'review',
+    'documentation': 'documentation',
+    'devops': 'devops',
+  };
+
+  const latestReport = realRuns.find((r) => r.status === 'completed' && r.report);
+  const latestTests = latestReport ? record(record(latestReport.report).tests) : {};
+  const latestFailed = numberOr(latestTests.failed, 0);
+  const latestFailing = Array.isArray(latestTests.failing_test_names) ? latestTests.failing_test_names.length : 0;
+  const debugEnabled = latestFailed > 0 || latestFailing > 0;
   const agents: Agent[] = [
     { id: 'code-analysis', projectId: projectId ?? '', name: 'Code Analysis Agent', description: 'Analyzes source code and repository structure to identify quality issues.', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
     { id: 'test-generation', projectId: projectId ?? '', name: 'Test Generation Agent', description: 'Generates tests and runs them in the Docker sandbox (pytest).', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
@@ -31,6 +48,21 @@ export default function Agents() {
       .catch(() => { if (!cancelled) setRealRuns([]); });
     return () => { cancelled = true; };
   }, [isReal, projectId]);
+
+  const startTargetedRun = async (agentId: string) => {
+    if (!projectId) return;
+    const target = TARGET_BY_AGENT[agentId];
+    if (!target) return;
+    setTargetBusy(agentId);
+    setStartError(null);
+    try {
+      const run = await api().createRun(projectId, target);
+      navigate(`/projects/${projectId}/agents/${run.id}`);
+    } catch (err) {
+      setStartError(err instanceof Error ? err.message : 'Cannot reach the API — is the backend running on http://localhost:8000?');
+      setTargetBusy(null);
+    }
+  };
 
   const startRun = async () => {
     if (!projectId) return;
@@ -109,12 +141,34 @@ export default function Agents() {
                 <div className="text-slate-700 font-medium mt-0.5">{agent.totalRuns}</div>
               </div>
             </div>
-            <button
-              onClick={() => { if (realRuns[0]) navigate(`/projects/${projectId}/agents/${realRuns[0].id}`); }}
-              className="w-full text-xs py-2 border border-blue-primary/30 text-blue-primary rounded-md hover:bg-blue-50 transition-colors font-medium"
-            >
-              {realRuns[0] ? 'View Last Execution →' : 'No runs yet — use Run Full Pipeline above'}
-            </button>
+            <div className="space-y-2">
+              <button
+                onClick={() => { if (realRuns[0]) navigate(`/projects/${projectId}/agents/${realRuns[0].id}`); }}
+                className="w-full text-xs py-2 border border-blue-primary/30 text-blue-primary rounded-md hover:bg-blue-50 transition-colors font-medium"
+              >
+                {realRuns[0] ? 'View Last Execution →' : 'No runs yet — use Run Full Pipeline above'}
+              </button>
+              {isReal && (
+                agent.id === 'debugging' ? (
+                  <button
+                    disabled={!debugEnabled || targetBusy === agent.id}
+                    title={debugEnabled ? 'Run only the Debug agent (reuses latest test failures)' : 'No failing tests in the latest report — nothing to debug'}
+                    onClick={() => void startTargetedRun(agent.id)}
+                    className="w-full text-xs py-2 rounded-md bg-blue-primary hover:bg-blue-hover text-white transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed"
+                  >
+                    {targetBusy === agent.id ? 'Starting…' : debugEnabled ? '▶ Run Debug only' : 'Debug disabled — no failed tests'}
+                  </button>
+                ) : (
+                  <button
+                    disabled={targetBusy === agent.id}
+                    onClick={() => void startTargetedRun(agent.id)}
+                    className="w-full text-xs py-2 rounded-md bg-blue-primary hover:bg-blue-hover text-white transition-colors font-medium disabled:opacity-60"
+                  >
+                    {targetBusy === agent.id ? 'Starting…' : `▶ Run ${agent.name.replace(' Agent', '')} only`}
+                  </button>
+                )
+              )}
+            </div>
           </div>
         ))}
       </div>
@@ -139,7 +193,8 @@ export default function Agents() {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-50">
-            {isReal && realRuns.length > 0 ? (
+            {isReal ? (
+              realRuns.length > 0 ? (
               realRuns.map(run => (
                 <tr key={run.id} className="hover:bg-slate-50 transition-colors">
                   <td className="py-2.5">
@@ -155,6 +210,9 @@ export default function Agents() {
                   <td className="py-2.5 text-right"><StatusBadge status={run.status} /></td>
                 </tr>
               ))
+              ) : (
+                <tr><td colSpan={7} className="py-4 text-center text-slate-400">No runs yet for this project — use Run Full Pipeline or an agent button above.</td></tr>
+              )
             ) : (
               <>
               {[

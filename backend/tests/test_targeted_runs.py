@@ -1,0 +1,182 @@
+"""Tests for targeted single-agent runs (target_agent)."""
+
+from uuid import UUID
+
+from httpx import AsyncClient
+from sqlalchemy import select
+
+from backend.app.main import app
+from backend.app.models import AnalysisRun
+from backend.tests.agent_mocks import patch_pipeline
+
+
+async def _setup(client: AsyncClient, email: str) -> tuple[dict[str, str], str]:
+    """Register/login and create a project, returning (headers, project_id)."""
+    await client.post(
+        "/auth/register", json={"email": email, "password": "secure-test-password"}
+    )
+    login = await client.post(
+        "/auth/login", json={"email": email, "password": "secure-test-password"}
+    )
+    headers = {"Authorization": f"Bearer {login.json()['access_token']}"}
+    project = await client.post(
+        "/projects", json={"name": "Targeted project", "repo_url": None}, headers=headers
+    )
+    return headers, project.json()["id"]
+
+
+async def _seed_completed_run(
+    project_id: str, *, tests_failed: int = 0
+) -> str:
+    """Insert a completed run whose report carries reusable context."""
+    async with app.state.session_factory() as session:
+        run = AnalysisRun(
+            project_id=UUID(project_id),
+            status="completed",
+            options={},
+            report={
+                "status": "completed",
+                "source": "fixture",
+                "summary": "previous",
+                "analysis": {
+                    "summary": "Previous analysis summary",
+                    "findings": [],
+                    "complexity_notes": [],
+                },
+                "findings": [],
+                "review": {"comments": [], "verdict": "approve", "maintainability_notes": []},
+                "tests": {
+                    "generated_test_files": [],
+                    "passed": 1 if tests_failed == 0 else 0,
+                    "failed": tests_failed,
+                    "failing_test_names": ["test_x.py::test_y"] if tests_failed else [],
+                    "stdout": "1 passed" if not tests_failed else "1 failed",
+                    "stderr": "",
+                    "coverage_percent": None,
+                },
+                "fixes": {"fixes": []},
+                "quality_gate": {"available": False},
+                "devops": {},
+                "documentation": {},
+            },
+        )
+        session.add(run)
+        await session.commit()
+        await session.refresh(run)
+        return str(run.id)
+
+
+async def _trace_agents(run_id: str) -> set[str]:
+    async with app.state.session_factory() as session:
+        steps = list(
+            (
+                await session.scalars(
+                    select(__import__("backend.app.models", fromlist=["AgentStep"]).AgentStep).where(
+                        __import__("backend.app.models", fromlist=["AgentStep"]).AgentStep.run_id
+                        == UUID(run_id)
+                    )
+                )
+            ).all()
+        )
+    return {step.agent.split(".")[0] for step in steps}
+
+
+async def test_targeted_review_reuses_context_and_skips_other_agents(
+    client: AsyncClient, monkeypatch
+) -> None:
+    """target_agent=review rehydrates analysis and runs only review (+ingest)."""
+    patch_pipeline(monkeypatch)
+    headers, project_id = await _setup(client, "target-review@example.com")
+    context_id = await _seed_completed_run(project_id)
+
+    created = await client.post(
+        "/runs",
+        json={"project_id": project_id, "target_agent": "review"},
+        headers=headers,
+    )
+    assert created.status_code == 202
+    run_id = created.json()["id"]
+
+    read = await client.get(f"/runs/{run_id}", headers=headers)
+    assert read.json()["status"] == "completed"
+    report = read.json()["report"]
+    assert report["review"]["verdict"] == "approve"
+    # Reused context survives into the new report.
+    assert report["analysis"]["summary"] == "Previous analysis summary"
+
+    agents = await _trace_agents(run_id)
+    assert "review" in agents
+    assert "test_generation" not in agents
+    assert "devops" not in agents
+    assert "documentation" not in agents
+
+    async with app.state.session_factory() as session:
+        run_row = await session.get(AnalysisRun, UUID(run_id))
+    assert run_row is not None
+    assert run_row.options.get("target_agent") == "review"
+    assert run_row.options.get("context_run_id") == context_id
+
+
+async def test_targeted_debug_without_failures_is_honest_noop(
+    client: AsyncClient, monkeypatch
+) -> None:
+    """target_agent=debug with tests passing yields no fixes and no failures."""
+    patch_pipeline(monkeypatch)
+    headers, project_id = await _setup(client, "target-debug-ok@example.com")
+    await _seed_completed_run(project_id, tests_failed=0)
+
+    created = await client.post(
+        "/runs",
+        json={"project_id": project_id, "target_agent": "debug"},
+        headers=headers,
+    )
+    assert created.status_code == 202
+    run_id = created.json()["id"]
+
+    read = await client.get(f"/runs/{run_id}", headers=headers)
+    assert read.json()["status"] == "completed"
+    report = read.json()["report"]
+    # Reused passing tests are carried over; debug proposes nothing.
+    assert report["tests"]["passed"] == 1
+    assert (report.get("fixes") or {}).get("fixes", []) == []
+
+
+async def test_targeted_invalid_agent_is_422(client: AsyncClient, monkeypatch) -> None:
+    """An unknown target_agent is rejected by schema validation."""
+    patch_pipeline(monkeypatch)
+    headers, project_id = await _setup(client, "target-invalid@example.com")
+
+    created = await client.post(
+        "/runs",
+        json={"project_id": project_id, "target_agent": "not_an_agent"},
+        headers=headers,
+    )
+    assert created.status_code == 422
+
+
+async def test_targeted_quality_without_context(
+    client: AsyncClient, monkeypatch
+) -> None:
+    """target_agent=quality runs ingest+quality even with no prior report."""
+    patch_pipeline(monkeypatch)
+    headers, project_id = await _setup(client, "target-quality@example.com")
+
+    created = await client.post(
+        "/runs",
+        json={"project_id": project_id, "target_agent": "quality"},
+        headers=headers,
+    )
+    assert created.status_code == 202
+    run_id = created.json()["id"]
+
+    read = await client.get(f"/runs/{run_id}", headers=headers)
+    assert read.json()["status"] == "completed"
+    assert read.json()["report"]["quality_gate"]["available"] is False
+
+    agents = await _trace_agents(run_id)
+    # assess_quality only writes state (no step event), so the trace shows
+    # ingest + report; crucially no downstream agent ran.
+    assert "quality_assessment" not in agents
+    assert "devops" not in agents
+    assert "review" not in agents
+    assert "test_generation" not in agents

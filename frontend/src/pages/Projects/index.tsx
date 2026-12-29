@@ -22,21 +22,27 @@ export default function Projects() {
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+
   const handleDelete = async (projectId: string, projectName: string) => {
     if (!window.confirm(`Delete "${projectName}" and all its runs? This cannot be undone.`)) return;
     setDeletingId(projectId);
     setDeleteError(null);
     try {
       await api().deleteProject(projectId);
-      window.location.reload();
+      setRemovedIds((prev) => new Set(prev).add(projectId));
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : 'Delete failed');
+      setDeleteError(
+        err instanceof Error
+          ? `${err.message} — if you still see this project, hard-refresh (Ctrl+Shift+R) and retry.`
+          : 'Delete failed',
+      );
     } finally {
       setDeletingId(null);
     }
   };
 
-  const filtered = allProjects.filter(p => {
+  const filtered = allProjects.filter(p => !removedIds.has(p.id)).filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
       p.repo.toLowerCase().includes(search.toLowerCase());
     if (filter === 'All') return matchesSearch;

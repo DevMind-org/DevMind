@@ -55,7 +55,12 @@ async def create_analysis_run(
     redis: Annotated[Redis, Depends(get_redis)],
 ) -> AnalysisRun:
     """Create an analysis run and schedule its graph outside the request handler."""
-    run = await run_service.create_run(session, current_user, request_data.project_id)
+    run = await run_service.create_run(
+        session,
+        current_user,
+        request_data.project_id,
+        target_agent=request_data.target_agent,
+    )
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
 

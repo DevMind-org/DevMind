@@ -102,6 +102,33 @@ export interface paths {
         get: operations["read_project_projects__project_id__get"];
         put?: never;
         post?: never;
+        /**
+         * Delete Project
+         * @description Delete an owned project and its runs (404 for foreign/missing ids).
+         */
+        delete: operations["delete_project_projects__project_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/llm/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description List locally served Ollama models (OpenAI-compatible shape).
+         *
+         *     Some clients probe `/v1/models` against the API port; answer from
+         *     Ollama instead of 404 so those probes succeed silently.
+         */
+        get: operations["list_models_llm_v1_models_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -357,6 +384,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Models
+         * @description List locally served Ollama models (OpenAI-compatible shape).
+         *
+         *     Some clients probe `/v1/models` against the API port; answer from
+         *     Ollama instead of 404 so those probes succeed silently.
+         */
+        get: operations["list_models_v1_models_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -410,6 +460,8 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Target Agent */
+            target_agent?: ("code_analysis" | "review" | "test_generation" | "debug" | "quality" | "devops" | "documentation") | null;
         };
         /**
          * AnalysisRunResponse
@@ -761,6 +813,42 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /**
+         * _ModelListItem
+         * @description One Ollama model entry in OpenAI-compatible list format.
+         */
+        _ModelListItem: {
+            /** Id */
+            id: string;
+            /**
+             * Object
+             * @default model
+             */
+            object: string;
+            /**
+             * Created
+             * @default 0
+             */
+            created: number;
+            /**
+             * Owned By
+             * @default library
+             */
+            owned_by: string;
+        };
+        /**
+         * _ModelListResponse
+         * @description OpenAI-compatible `GET /v1/models` payload.
+         */
+        _ModelListResponse: {
+            /**
+             * Object
+             * @default list
+             */
+            object: string;
+            /** Data */
+            data?: components["schemas"]["_ModelListItem"][];
+        };
     };
     responses: never;
     parameters: never;
@@ -938,6 +1026,55 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_project_projects__project_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_models_llm_v1_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ModelListResponse"];
                 };
             };
         };
@@ -1336,6 +1473,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_models_v1_models_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["_ModelListResponse"];
                 };
             };
         };
