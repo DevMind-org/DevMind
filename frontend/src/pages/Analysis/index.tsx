@@ -1,21 +1,29 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
-// (mock issues removed during audit: real findings only)
+// Audit wave 2 (step 2): real report data only — no hardcoded metrics/charts.
 import { useLastReport } from '../../api/hooks';
 import { reportToIssues } from '../../api/adapters';
 import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
+import { record, stringOr } from '../../api/types';
 
 import { MetricCard, SeverityBadge, Tabs, PageHeader } from '../../components/common';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
-const complexityData = [
-  { file: 'PaymentSvc', complexity: 24 },
-  { file: 'OrderCtrl', complexity: 18 },
-  { file: 'UserSvc', complexity: 14 },
-  { file: 'AuthSvc', complexity: 11 },
-  { file: 'ProductSvc', complexity: 8 },
-  { file: 'InvSvc', complexity: 6 },
-];
+function sonarMeasure(report: ReturnType<typeof useLastReport>['report'], metric: string): string | null {
+  if (!report) return null;
+  const quality = record(report.quality_gate);
+  const raw = record(quality.raw);
+  const measures = record(raw.measures);
+  const component = record(measures.component);
+  const list = Array.isArray(component.measures) ? component.measures : [];
+  for (const item of list) {
+    const entry = record(item);
+    if (stringOr(entry.metric, '') === metric) {
+      const value = entry.value;
+      return value == null ? null : String(value);
+    }
+  }
+  return null;
+}
 
 export default function Analysis() {
   const { projectId } = useParams();
@@ -24,20 +32,27 @@ export default function Analysis() {
 
   const { report } = useLastReport(projectId);
   const projectIssues = report ? reportToIssues(report, projectId ?? '') : [];
-  const codeIssues = projectIssues.filter(i => i.category === 'code_quality' || i.category === 'bug');
+  const codeIssues = projectIssues.filter(i => i.category === 'code_quality' || i.category === 'bug' || i.category === 'ai_finding');
+  const highCount = projectIssues.filter(i => i.severity === 'high' || i.severity === 'critical').length;
+
+  const qualityGate = report ? record(record(report.quality_gate).quality_gate) : {};
+  const gateStatus = stringOr(qualityGate.status, '');
+  const coverage = sonarMeasure(report, 'coverage');
+  const duplications = sonarMeasure(report, 'duplicated_lines_density');
+  const violations = sonarMeasure(report, 'violations');
 
   const metrics = [
-    { label: 'Quality Score', value: 84, sub: 'Grade B+' },
-    { label: 'Bugs', value: 3, sub: '1 high severity' },
-    { label: 'Code Smells', value: 14, sub: 'Medium density' },
-    { label: 'Duplications', value: '5.2%', sub: '3,840 lines' },
-    { label: 'Complexity', value: 'Medium', sub: 'Avg: 12.4' },
-    { label: 'Maintainability', value: 'B', sub: 'SonarQube grade' },
+    { label: 'Findings', value: projectIssues.length, sub: report ? 'From latest report' : 'No report yet' },
+    { label: 'High / Critical', value: highCount, sub: highCount ? 'Needs attention' : 'None reported' },
+    { label: 'Quality Gate', value: gateStatus ? gateStatus.toUpperCase() : '—', sub: gateStatus ? 'SonarQube' : 'SonarQube unavailable' },
+    { label: 'Coverage', value: coverage != null ? `${coverage}%` : '—', sub: 'SonarQube measure' },
+    { label: 'Duplications', value: duplications != null ? `${duplications}%` : '—', sub: 'SonarQube measure' },
+    { label: 'Violations', value: violations ?? '—', sub: 'SonarQube measure' },
   ];
 
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
-      <PageHeader title="Code Analysis" subtitle="Static analysis, AI findings, and quality metrics" />
+      <PageHeader title="Code Analysis" subtitle="Findings from the latest backend report (AI analysis + SonarQube when available)" />
       <div className="mb-3"><LiveBadge isReal={!!report} /><DemoBadge isReal={!!report} /></div>
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
@@ -58,21 +73,14 @@ export default function Analysis() {
         />
 
         <div className="p-5">
-          {tab === 'overview' && (
-            <div className="space-y-6">
-              <div>
-                <h3 className="text-sm font-semibold text-slate-700 mb-3">Complexity by File</h3>
-                <ResponsiveContainer width="100%" height={200}>
-                  <BarChart data={complexityData} barSize={24}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="file" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ fontSize: 12, border: '1px solid #e2e8f0', borderRadius: 6 }} />
-                    <Bar dataKey="complexity" fill="#0077B6" radius={[3, 3, 0, 0]} />
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
+          {!report && (
+            <p className="text-sm text-slate-500 py-4">
+              No completed run yet for this project. Launch the full pipeline from AI Agents to populate real findings.
+            </p>
+          )}
 
+          {tab === 'overview' && report && (
+            <div className="space-y-6">
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 mb-3">All Issues ({codeIssues.length})</h3>
                 <IssueList issues={codeIssues} expanded={expandedIssue} onToggle={setExpandedIssue} />
@@ -89,42 +97,17 @@ export default function Analysis() {
           )}
 
           {tab === 'complexity' && (
-            <div>
-              <p className="text-sm text-slate-600 mb-4">Methods with cyclomatic complexity above threshold (10).</p>
-              <ResponsiveContainer width="100%" height={260}>
-                <BarChart data={complexityData} barSize={32} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-                  <XAxis type="number" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                  <YAxis dataKey="file" type="category" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} width={70} />
-                  <Tooltip contentStyle={{ fontSize: 12, border: '1px solid #e2e8f0', borderRadius: 6 }} />
-                  <Bar dataKey="complexity" fill="#00B4D8" radius={[0, 3, 3, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
+            <p className="text-sm text-slate-500 py-4">
+              Per-file complexity is not measured by the backend yet. Findings with complexity notes appear in the Overview list when the analysis reports them.
+            </p>
           )}
 
           {tab === 'duplication' && (
-            <div className="text-sm text-slate-600">
-              <p className="mb-4">5.2% code duplication across 7 file pairs. Duplicated blocks detected:</p>
-              {[
-                { files: ['PaymentController.java (L42-L67)', 'OrderController.java (L38-L63)'], lines: 25, similarity: '96%' },
-                { files: ['UserService.java (L91-L112)', 'AuthService.java (L74-L95)'], lines: 21, similarity: '88%' },
-                { files: ['PaymentService.java (L120-L138)', 'RefundService.java (L44-L62)'], lines: 18, similarity: '91%' },
-              ].map((d, i) => (
-                <div key={i} className="bg-slate-50 border border-slate-200 rounded-lg p-3 mb-2">
-                  <div className="flex items-center gap-2 mb-1.5">
-                    <span className="text-xs font-mono text-slate-700">{d.files[0]}</span>
-                    <span className="text-slate-400">↔</span>
-                    <span className="text-xs font-mono text-slate-700">{d.files[1]}</span>
-                  </div>
-                  <div className="flex gap-3 text-xs text-slate-500">
-                    <span>{d.lines} duplicated lines</span>
-                    <span>·</span>
-                    <span>Similarity: {d.similarity}</span>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <p className="text-sm text-slate-500 py-4">
+              {duplications != null
+                ? `Duplicated lines density (SonarQube): ${duplications}%. Per-file duplication pairs are not exposed by the backend yet.`
+                : 'Duplication data is not available for the latest run (SonarQube measures missing).'}
+            </p>
           )}
         </div>
       </div>
@@ -133,6 +116,9 @@ export default function Analysis() {
 }
 
 function IssueList({ issues, expanded, onToggle }: { issues: any[]; expanded: string | null; onToggle: (id: string | null) => void }) {
+  if (issues.length === 0) {
+    return <p className="text-sm text-slate-500 py-4">No issues in this category for the latest report.</p>;
+  }
   return (
     <div className="space-y-2">
       {issues.map(issue => (
@@ -170,10 +156,8 @@ function IssueList({ issues, expanded, onToggle }: { issues: any[]; expanded: st
                   <p className="text-xs text-slate-700 leading-relaxed font-mono">{issue.suggestedFix}</p>
                 </div>
               )}
-              <div className="flex gap-2">
-                <button className="text-xs px-3 py-1.5 bg-blue-primary text-white rounded-md hover:bg-blue-hover">Generate Fix</button>
-                <button className="text-xs px-3 py-1.5 border border-slate-200 text-slate-600 rounded-md hover:bg-slate-100">View Code</button>
-                <button className="text-xs px-3 py-1.5 border border-slate-200 text-slate-600 rounded-md hover:bg-slate-100">Explain with AI</button>
+              <div className="flex gap-2 flex-wrap">
+                <span className="text-xs text-slate-400 self-center">Fix suggestions appear in the Debug section of the latest report when tests fail.</span>
               </div>
             </div>
           )}

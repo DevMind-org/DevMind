@@ -47,3 +47,4 @@ evaluation/results/raw/
 backend/security/audit/audit.log
 
 /data.md
+.ruff_cache

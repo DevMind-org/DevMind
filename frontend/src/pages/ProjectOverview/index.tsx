@@ -1,22 +1,19 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { findProject, useProjects } from '../../api/hooks';
+import { findProject, useLastReport, useProjects } from '../../api/hooks';
+import { api, type AgentStep } from '../../api/client';
+import { reportToIssues, aggregateAgentStatus } from '../../api/adapters';
 import { Button, ScoreRing, StatusBadge, PipelineIcon } from '../../components/common';
 import AnalysisModal from '../../components/common/AnalysisModal';
 
-const pipelineStages = [
-  { label: 'Repository', icon: '📦' },
-  { label: 'Repository Analysis', icon: '🔍' },
-  { label: 'Code Quality', icon: '📊' },
-  { label: 'Security Scan', icon: '🛡' },
-  { label: 'Test Generation', icon: '🧪' },
-  { label: 'Sandbox Execution', icon: '📦' },
-  { label: 'Debugging', icon: '🐛' },
-  { label: 'Code Review', icon: '👁' },
-  { label: 'CI/CD', icon: '🚀' },
+const PIPELINE_AGENTS: { key: string; label: string }[] = [
+  { key: 'code_analysis', label: 'Code Analysis' },
+  { key: 'review', label: 'Code Review' },
+  { key: 'test_generation', label: 'Test Generation + Sandbox' },
+  { key: 'debug', label: 'Debugging' },
+  { key: 'devops', label: 'DevOps' },
+  { key: 'documentation', label: 'Documentation' },
 ];
-
-const pipelineStatuses = ['success', 'success', 'success', 'warning', 'success', 'success', 'success', 'success', 'success'];
 
 export default function ProjectOverview() {
   const { projectId } = useParams();
@@ -24,15 +21,33 @@ export default function ProjectOverview() {
   const [analysisOpen, setAnalysisOpen] = useState(false);
   const { projects } = useProjects();
   const project = findProject(projects, projectId);
+  const { report, runId } = useLastReport(projectId);
+  const [traceSteps, setTraceSteps] = useState<AgentStep[]>([]);
+
+  useEffect(() => {
+    if (!runId) { setTraceSteps([]); return; }
+    let cancelled = false;
+    api().getTrace(runId).then((t) => { if (!cancelled) setTraceSteps(t); }).catch(() => { if (!cancelled) setTraceSteps([]); });
+    return () => { cancelled = true; };
+  }, [runId]);
+
+  const pipelineStages = PIPELINE_AGENTS.map(({ key, label }) => {
+    const statuses = traceSteps.filter((s) => s.agent.split('.')[0] === key).map((s) => s.status);
+    const agg = statuses.length ? aggregateAgentStatus(statuses) : 'ready';
+    return { label, icon: '•', status: agg === 'completed' ? 'success' : agg === 'failed' ? 'failed' : agg === 'running' ? 'running' : 'pending' };
+  });
+  const hasPipelineData = traceSteps.length > 0;
 
   if (!project) return <div className="p-6 text-slate-500">Project not found</div>;
 
-  const insights = [
-    { text: 'PaymentService.java contains a high-complexity method (cyclomatic: 24)', severity: 'high', action: 'View Issue', link: `issues` },
-    { text: '4 edge cases in UserService are currently insufficiently tested', severity: 'medium', action: 'Generate Tests', link: `tests` },
-    { text: 'Two dependency vulnerabilities require attention (spring-core, log4j)', severity: 'high', action: 'View Security', link: `security` },
-    { text: 'OrderController has duplicated validation logic in 3 methods', severity: 'medium', action: 'View Issue', link: `issues` },
-  ];
+  const insights = report
+    ? reportToIssues(report, projectId ?? '').slice(0, 4).map((issue) => ({
+        text: `${issue.file}:${issue.line} — ${issue.title}`,
+        severity: issue.severity,
+        action: 'View Issue',
+        link: 'issues',
+      }))
+    : [];
 
   const severityColor = (s: string) => {
     if (s === 'high') return 'border-l-red-500 bg-red-50';
@@ -86,8 +101,10 @@ export default function ProjectOverview() {
 
       {/* Metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-5 gap-4 mb-6">
-        <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col items-center">
-          <ScoreRing score={project.quality} label="Code Quality" />
+        <div className="bg-white border border-slate-200 rounded-lg p-4 flex flex-col items-center justify-center">
+          <div className="text-xs text-slate-500 mb-1">Latest run</div>
+          <div className="text-base font-bold text-slate-800">{report ? String(report.status) : 'No run yet'}</div>
+          <div className="text-xs text-slate-400 mt-0.5">{runId ? runId.slice(0, 8) : '—'}</div>
         </div>
         <div className="bg-white border border-slate-200 rounded-lg p-4">
           <div className="text-xs text-slate-500 mb-1">Security</div>
@@ -113,7 +130,7 @@ export default function ProjectOverview() {
           <div className={`text-base font-bold mt-1 ${project.pipelineStatus === 'success' ? 'text-emerald-600' : project.pipelineStatus === 'failed' ? 'text-red-600' : 'text-amber-600'}`}>
             {project.pipelineStatus === 'success' ? 'Passing' : project.pipelineStatus === 'failed' ? 'Failed' : 'Running'}
           </div>
-          <div className="text-xs text-slate-400 mt-0.5">#182</div>
+          <div className="text-xs text-slate-400 mt-0.5">{runId ? runId.slice(0, 8) : 'no run'}</div>
         </div>
       </div>
 
@@ -121,24 +138,26 @@ export default function ProjectOverview() {
         {/* Pipeline */}
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-lg p-5">
           <h2 className="text-sm font-semibold text-slate-800 mb-4">AI Engineering Pipeline</h2>
+          {!hasPipelineData && <p className="text-sm text-slate-500 mb-4">No persisted pipeline steps yet — launch a run from AI Agents.</p>}
           <div className="relative">
             {pipelineStages.map((stage, i) => (
               <div key={i} className="flex items-start gap-3 mb-0">
                 <div className="flex flex-col items-center">
-                  <PipelineIcon status={pipelineStatuses[i] as any} />
+                  <PipelineIcon status={stage.status as any} />
                   {i < pipelineStages.length - 1 && (
-                    <div className={`w-px h-6 mt-1 ${pipelineStatuses[i] === 'success' ? 'bg-emerald-200' : 'bg-slate-200'}`} />
+                    <div className={`w-px h-6 mt-1 ${stage.status === 'success' ? 'bg-emerald-200' : 'bg-slate-200'}`} />
                   )}
                 </div>
                 <div className={`pb-4 flex-1 ${i < pipelineStages.length - 1 ? '' : 'pb-0'}`}>
                   <div className="flex items-center gap-2">
                     <span className="text-sm font-medium text-slate-800">{stage.label}</span>
                     <span className={`text-xs px-1.5 py-0.5 rounded font-medium ${
-                      pipelineStatuses[i] === 'success' ? 'bg-emerald-50 text-emerald-700' :
-                      pipelineStatuses[i] === 'warning' ? 'bg-amber-50 text-amber-700' :
+                      stage.status === 'success' ? 'bg-emerald-50 text-emerald-700' :
+                      stage.status === 'failed' ? 'bg-red-50 text-red-700' :
+                      stage.status === 'running' ? 'bg-amber-50 text-amber-700' :
                       'bg-slate-100 text-slate-500'
                     }`}>
-                      {pipelineStatuses[i] === 'success' ? 'Completed' : pipelineStatuses[i] === 'warning' ? '3 findings' : 'Pending'}
+                      {stage.status}
                     </span>
                   </div>
                 </div>
@@ -154,6 +173,7 @@ export default function ProjectOverview() {
             <h2 className="text-sm font-semibold text-slate-800">Latest AI Insights</h2>
           </div>
           <div className="space-y-3">
+            {insights.length === 0 && <p className="text-xs text-slate-500">No findings in the latest report.</p>}
             {insights.map((ins, i) => (
               <div key={i} className={`border-l-4 pl-3 py-2 rounded-r ${severityColor(ins.severity)}`}>
                 <p className="text-xs text-slate-700 leading-relaxed mb-2">{ins.text}</p>

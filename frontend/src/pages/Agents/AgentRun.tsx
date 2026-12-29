@@ -4,14 +4,16 @@ import { useParams, useNavigate } from 'react-router';
 import { PageHeader, StatusBadge } from '../../components/common';
 import DemoBadge from '../../components/DemoBadge';
 import { api, type AgentStep, type AnalysisRun, type Approval } from '../../api/client';
-import { isRealProjectId, traceToNodes } from '../../api/adapters';
+import { aggregateAgentStatus, isRealProjectId, traceToNodes } from '../../api/adapters';
 import { record, stringOr } from '../../api/types';
 import type { AgentNode } from '../../types';
 
-const nodeColor = (type: string) =>
-  type === 'control'
-    ? 'bg-slate-800 text-white border-slate-700'
-    : 'bg-blue-primary text-white border-blue-hover';
+const nodeColor = (type: string, status?: string) => {
+  if (status === 'failed') return 'bg-red-600 text-white border-red-700';
+  if (status === 'running') return 'bg-amber-500 text-white border-amber-600';
+  if (type === 'control') return 'bg-slate-800 text-white border-slate-700';
+  return 'bg-blue-primary text-white border-blue-hover';
+};
 
 function EmptyRunView() {
   const { projectId } = useParams();
@@ -111,6 +113,7 @@ export default function AgentRun() {
   const nodes = useMemo<AgentNode[]>(() => {
     const base = traceToNodes(steps);
     const byAgent = new Map(base.map((n) => [n.id.replace('node-', ''), n]));
+    const liveStatuses = new Map<string, string[]>();
     for (const entry of events) {
       const agent = entry.step?.split('.')[0];
       if (!agent) continue;
@@ -119,13 +122,31 @@ export default function AgentRun() {
         node = { id: `node-${agent}`, name: agent, type: 'agent', status: 'ready', children: [] };
         byAgent.set(agent, node);
       }
-      if (entry.status === 'running') node.status = 'running';
-      else if (entry.status === 'completed') node.status = 'completed';
-      else if (entry.status === 'failed') node.status = 'failed';
-      else if (entry.event === 'approval_required') node.status = 'running';
+      const live = liveStatuses.get(agent) ?? [];
+      if (entry.status) live.push(entry.status);
+      liveStatuses.set(agent, live);
+      // Honest aggregation: a later completed finish must not hide a failed sub-step.
+      if (entry.event === 'approval_required') node.status = 'running';
+      else if (live.length > 0) node.status = aggregateAgentStatus(live);
+    }
+    // Persisted trace wins when present (it is the source of truth after reload).
+    for (const node of base) {
+      const current = byAgent.get(node.id.replace('node-', ''));
+      if (current) current.status = node.status;
     }
     return [...byAgent.values()];
   }, [steps, events]);
+
+  const stepsByAgent = useMemo(() => {
+    const grouped = new Map<string, AgentStep[]>();
+    for (const step of steps) {
+      const agent = step.agent.split('.')[0];
+      const list = grouped.get(agent) ?? [];
+      list.push(step);
+      grouped.set(agent, list);
+    }
+    return grouped;
+  }, [steps]);
 
   if (!isReal) return <EmptyRunView />;
 
@@ -225,7 +246,7 @@ export default function AgentRun() {
               <div key={node.id} className="flex flex-col items-center w-full">
                 <button
                   onClick={() => setSelectedNode(selectedNode?.id === node.id ? null : node)}
-                  className={`w-full max-w-52 text-center px-3 py-2.5 rounded-lg border text-xs font-semibold transition-all ${nodeColor(node.type)} ${selectedNode?.id === node.id ? 'ring-2 ring-offset-2 ring-blue-primary shadow-md' : 'hover:shadow-sm'}`}
+                  className={`w-full max-w-52 text-center px-3 py-2.5 rounded-lg border text-xs font-semibold transition-all ${nodeColor(node.type, node.status)} ${selectedNode?.id === node.id ? 'ring-2 ring-offset-2 ring-blue-primary shadow-md' : 'hover:shadow-sm'}`}
                 >
                   <div>{node.name}</div>
                   <div className="flex items-center justify-center gap-1.5 mt-1 opacity-80">
@@ -265,6 +286,19 @@ export default function AgentRun() {
                 {!!selectedNode.outputTokens && <div><div className="text-slate-400">Output tokens</div><div className="font-semibold text-slate-800 mt-0.5">{selectedNode.outputTokens.toLocaleString()}</div></div>}
                 {!!selectedNode.latency && <div><div className="text-slate-400">Latency</div><div className="font-semibold text-slate-800 mt-0.5">{selectedNode.latency.toFixed(1)}s</div></div>}
               </div>
+              {(stepsByAgent.get(selectedNode.name) ?? []).length > 0 && (
+                <div className="mt-4">
+                  <div className="text-xs font-semibold text-slate-600 mb-1">Persisted sub-steps</div>
+                  <ul className="space-y-1 text-xs font-mono">
+                    {(stepsByAgent.get(selectedNode.name) ?? []).map((step) => (
+                      <li key={step.id} className={step.status === 'failed' ? 'text-red-600 font-semibold' : 'text-slate-600'}>
+                        {step.agent} · {step.status}
+                        {step.latency_ms != null ? ` · ${(step.latency_ms / 1000).toFixed(1)}s` : ''}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
           )}
 

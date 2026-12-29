@@ -154,11 +154,26 @@ function agentStatusOf(status: string): AgentStatus {
   return "ready";
 }
 
+/**
+ * Aggregate persisted step statuses into one honest agent status.
+ * A later `*.finish: completed` must NOT hide an earlier failed sub-step:
+ * failed > running > completed > ready.
+ */
+export function aggregateAgentStatus(statuses: string[]): AgentStatus {
+  const mapped = statuses.map(agentStatusOf);
+  if (mapped.includes("failed")) return "failed";
+  if (mapped.includes("running")) return "running";
+  if (mapped.every((s) => s === "completed") && mapped.length > 0) return "completed";
+  if (mapped.includes("completed")) return "completed";
+  return "ready";
+}
+
 /** Build graph nodes from /runs/{id}/trace rows, one node per pipeline agent. */
 export function traceToNodes(
   steps: { agent: string; status: string; model?: string | null; prompt_tokens?: number | null; completion_tokens?: number | null; latency_ms?: number | null }[],
 ): AgentNode[] {
   const byAgent = new Map<string, AgentNode>();
+  const statusesByAgent = new Map<string, string[]>();
   for (const step of steps) {
     const agent = step.agent.split(".")[0];
     const existing = byAgent.get(agent);
@@ -169,7 +184,10 @@ export function traceToNodes(
       status: "ready",
       children: [],
     };
-    node.status = agentStatusOf(step.status);
+    const list = statusesByAgent.get(agent) ?? [];
+    list.push(step.status);
+    statusesByAgent.set(agent, list);
+    node.status = aggregateAgentStatus(list);
     node.model = step.model ?? node.model;
     node.inputTokens = (node.inputTokens ?? 0) + (step.prompt_tokens ?? 0);
     node.outputTokens = (node.outputTokens ?? 0) + (step.completion_tokens ?? 0);
