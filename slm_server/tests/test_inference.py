@@ -49,7 +49,9 @@ def test_contracts(client, adapter, tmp_path):
 )
 def test_prompt_contract(adapter, tags):
     prompt = render(adapter, Inputs())
-    assert [line[1:-1] for line in prompt.splitlines() if line.startswith("[")] == tags
+    assert [
+        line[1 : line.index("]")] for line in prompt.splitlines() if line.startswith("[")
+    ] == tags
     if adapter.startswith("t2"):
         assert "source_file: example.py" in prompt
     if adapter == "t4":

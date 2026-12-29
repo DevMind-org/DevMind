@@ -1,35 +1,66 @@
-# Reconstructed from the two adapter archives and the analysis handoff guide.
-# Null system prompts require the original training text before real inference.
-base_model: unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit
-rank: 16
+base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+license: "Qwen Research (non-commercial) - Built with Qwen"
 adapters:
   stage1:
-    path: models/adapters/stage1
-    system_prompt: &analysis You are a code analysis agent. Reply with valid JSON only.
+    path: "adapters/stage1"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "b55c056d829be9f0480b57cbc77883702bd7aa06fe789139960f67b3a1553641"
+    system_prompt: "You are a code analysis agent. Reply with valid JSON only."
   stage2:
-    path: models/adapters/stage2
-    system_prompt: *analysis
+    path: "adapters/stage2"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "f36e7f6ab9d4086c44880b45c70aa05005b0839849d28948c64beec9f9a8da2f"
+    system_prompt: "You are a code analysis agent. Reply with valid JSON only."
   stage3:
-    path: models/adapters/stage3
+    path: "adapters/stage3"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 32
+    sha256: "d42de81a5d5c5e1265c50bddc86ea17e840aba415f66447d032516c4f563b73d"
     system_prompt: "You are a security code analysis and patch assistant. Respond strictly with valid JSON matching keys: issue_id, problem, severity, blast_radius, patch, risk, needs_human."
   stage4:
-    path: models/adapters/stage4
-    system_prompt: *analysis
+    path: "adapters/stage4"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "262a9ed66246364888ae2077601135167c8d66936c9e97199b6a7155210cb32e"
+    system_prompt: "You are a code analysis agent. Reply with valid JSON only."
   t1:
-    path: models/adapters/t1
-    system_prompt: null
+    path: "adapters/t1"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "6f70b7a7c72c4a9163f99dcc8f19a38334c7d155fe04aecfd8a0467ef50e4e70"
+    system_prompt: "You are a test-planning agent. Output only a JSON list of test scenarios. No markdown fences."
   t2:
-    path: models/adapters/t2
-    system_prompt: null
-  t2_v4:
-    path: models/adapters/t2_v4
-    system_prompt: null
+    path: "adapters/t2"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "8c11ce2a8a841237d9fc0a5e7f11818361fbb06db0d4b08af1440995012f8eb1"
+    system_prompt: "You are a unit-test generation agent. Output only code. No markdown fences."
   t3:
-    path: models/adapters/t3
-    system_prompt: null
+    path: "adapters/t3"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "d68c6d518f2515f460e93d72ead6f5a48aa3abf30519e01a3f4b56a46eea5eed"
+    system_prompt: "You are a test-failure triage agent. Output only one JSON object. No markdown fences."
   t4:
-    path: models/adapters/t4
-    system_prompt: null
-  devops_v1:
-    path: models/adapters/devops_v1
-    system_prompt: null
+    path: "adapters/t4"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "5eb985061b2de575c66722d82cd23146b99401d87f1d55f0d2060c0b611d6711"
+    system_prompt: "You are a coverage-gap test agent. Output only the additional test code. No markdown fences."
+  t2_v4:
+    path: "adapters/t2_v4"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 32
+    sha256: "93c3774545e875d523300a37f291708c7e445c58f74b8e3d57e351a8306da475"
+    system_prompt: "You are a unit-test generation agent. Output only executable test code matching the requested language and framework. No markdown fences, no prose, no explanations."

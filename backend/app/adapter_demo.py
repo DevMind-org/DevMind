@@ -14,6 +14,7 @@ from fastapi import FastAPI, HTTPException
 from langgraph.types import Command
 from pydantic import BaseModel
 
+from orchestrator.devops import DevOpsRequest, DevOpsResult, run_devops
 from orchestrator.graph import STAGES, build_graph
 from orchestrator.inputs import Submission
 from .adapter_sources import repository_files
@@ -96,6 +97,11 @@ class Run:
             proposals=self.proposals,
             error=self.error,
         )
+
+
+@app.post("/agents/devops", response_model=DevOpsResult)
+async def devops(data: DevOpsRequest):
+    return await run_devops(app.state.slm, data)
 
 
 @app.get("/api/lab/info")

@@ -1,5 +1,8 @@
 """Render training headers in order, keeping multiline source intact."""
 
+from typing import Literal
+
+from .config import TEST_SPEC
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -17,6 +20,7 @@ class Inputs(BaseModel):
     context: str = ""
     test: str = ""
     traceback: str = ""
+    devops_task: Literal["workflow", "dockerfile", "diagnose"] = "workflow"
     retry_feedback: str = Field(default="", max_length=1000)
     existing_tests: str = ""
 
@@ -29,24 +33,26 @@ def render(adapter: str, data: Inputs) -> str:
         "stage4": [("ROUTE_CODE", data.route_code), ("REFERENCED_DTOS", data.referenced_dtos)],
     }
     if adapter in analysis:
-        header = adapter[-1]
-        fields = analysis[adapter]
-    elif adapter == "devops_v1":
-        header, fields = "DEVOPS", [("CONTEXT", data.context)]
-    else:
-        header = adapter.split("_")[0].upper()
-        fields = [("LANGUAGE", data.language), ("FRAMEWORK", data.framework)]
-        if adapter != "t2_v4":
-            fields.append(("FOCAL_CODE", data.focal_code))
-        if adapter in {"t2", "t2_v4"}:
-            fields.append(("CONTEXT", f"source_file: {data.source_file}\n{data.context}"))
-        elif adapter == "t3":
-            fields.extend([("TEST", data.test), ("TRACEBACK", data.traceback)])
-        elif adapter == "t4":
-            fields.extend(
-                [
-                    ("EXISTING_TESTS", data.existing_tests),
-                    ("GAP", "Add one more test covering behavior not yet tested."),
-                ]
-            )
-    return "\n".join([f"[STAGE {header}]"] + [f"[{tag}]\n{value}" for tag, value in fields])
+        return "\n".join(
+            [f"[STAGE {adapter[-1]}]"] + [f"[{tag}]\n{value}" for tag, value in analysis[adapter]]
+        )
+    if adapter in {"devops_v1", "base_dockerfile"}:
+        return f"[TASK] {data.devops_task}\n[CONTEXT]\n{data.context}"
+    stage = "t2" if adapter == "t2_v4" else adapter
+    header = TEST_SPEC["header_template"].format_map(
+        {
+            "STAGE": stage.upper(),
+            "python|java": data.language,
+            "pytest|junit5|junit4": data.framework,
+        }
+    )
+    if adapter == "t2_v4":
+        return f"{header}[CONTEXT]\nsource_file: {data.source_file}\n{data.context}"
+    return TEST_SPEC["stages"][stage]["user_template"].format(
+        header=header,
+        focal_code=data.focal_code,
+        source_path=data.source_file,
+        existing_tests=data.existing_tests,
+        test_code=data.test,
+        traceback=data.traceback,
+    )

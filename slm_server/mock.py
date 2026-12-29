@@ -119,7 +119,11 @@ def generate(adapter, data):
             else "Review the expected value against the function contract",
             needs_human=False,
         )
+    elif adapter == "base_dockerfile":
+        return 'FROM python:3.13-slim\nWORKDIR /app\nCOPY . .\nCMD ["python", "app.py"]'
     elif adapter == "devops_v1":
+        if data.devops_task == "diagnose":
+            return json.dumps({"failure_types": ["test_failure"]})
         return "name: Unit tests\non: [push]\njobs:\n  tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python -m pip install -r requirements.txt\n      - run: python -m pytest"
     else:
         return test_code(data, adapter == "t4")

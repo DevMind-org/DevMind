@@ -30,7 +30,7 @@ def blocked(prompt):
 
 
 def process(adapter, data, metrics):
-    if adapter != "guardrail" and adapter not in ADAPTERS:
+    if adapter not in {"guardrail", "base_dockerfile"} and adapter not in ADAPTERS:
         raise HTTPException(404, "Unknown adapter")
     prompt = data.model_dump_json() if adapter == "guardrail" else render(adapter, data)
     if data.retry_feedback and adapter != "guardrail":
@@ -45,7 +45,7 @@ def process(adapter, data, metrics):
     if adapter == "devops_v1" and not (weights(adapter) / "adapter_model.safetensors").is_file():
         return {"warning": "DevOps adapter weights pending."}
     simulated = mock_enabled()
-    if not simulated:
+    if not simulated and adapter in ADAPTERS:
         if not ADAPTERS[adapter]["system_prompt"]:
             raise HTTPException(503, f"Training system prompt missing for {adapter}")
         if not (weights(adapter) / "adapter_model.safetensors").is_file():

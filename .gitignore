@@ -49,3 +49,6 @@ logs/inference.jsonl
 
 /data.md
 .ruff_cache
+
+# Per-example evaluation outputs from the model handoff
+/handoff/evals/raw/

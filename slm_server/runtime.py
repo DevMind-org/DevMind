@@ -1,10 +1,11 @@
 """Heavy libraries are imported only on a real inference request."""
 
+from contextlib import nullcontext
 import json
 import os
 import time
 
-from .config import ADAPTERS, REGISTRY, weights
+from .config import ADAPTERS, REGISTRY, TEST_SPEC, weights
 
 
 class Guard:
@@ -57,31 +58,51 @@ class Runtime:
         from peft import PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        directory = weights(adapter)
-        config = json.loads((directory / "adapter_config.json").read_text())
         base = REGISTRY["base_model"]
-        if config["r"] != REGISTRY["rank"] or config["base_model_name_or_path"] != base:
-            raise RuntimeError(f"Incompatible adapter config for {adapter}")
+        defaults = TEST_SPEC["inference_defaults"]
+        use_adapter = adapter != "base_dockerfile"
+        # Keep the backbone usable before the first LoRA load and during base-only calls.
         if self.model is None:
             self.tokenizer = AutoTokenizer.from_pretrained(base)
-            backbone = AutoModelForCausalLM.from_pretrained(base, device_map={"": 0})
-            self.model = PeftModel.from_pretrained(backbone, directory, adapter_name=adapter).eval()
-        elif adapter not in self.model.peft_config:
-            self.model.load_adapter(directory, adapter_name=adapter)
-        self.model.set_adapter(adapter)
+            self.model = AutoModelForCausalLM.from_pretrained(
+                base, device_map=defaults["single_gpu_device_map"]
+            ).eval()
+        if use_adapter:
+            spec = ADAPTERS[adapter]
+            if not isinstance(self.model, PeftModel) or adapter not in self.model.peft_config:
+                directory = weights(adapter)
+                config = json.loads((directory / "adapter_config.json").read_text())
+                if (
+                    config["r"] != spec["r"]
+                    or config["lora_alpha"] != spec["lora_alpha"]
+                    or config["base_model_name_or_path"] != base
+                    or spec["base_model"] != base
+                ):
+                    raise RuntimeError(f"Incompatible adapter config for {adapter}")
+                if isinstance(self.model, PeftModel):
+                    self.model.load_adapter(directory, adapter_name=adapter)
+                else:
+                    self.model = PeftModel.from_pretrained(
+                        self.model, directory, adapter_name=adapter
+                    ).eval()
+            self.model.set_adapter(adapter)
+            system_prompt = spec["system_prompt"]
+        else:
+            system_prompt = "Repair the Dockerfile using the supplied context. Return only the complete Dockerfile."
         messages = [
-            {"role": "system", "content": ADAPTERS[adapter]["system_prompt"]},
+            {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
         ]
         ids = self.tokenizer.apply_chat_template(
             messages, tokenize=True, add_generation_prompt=True, return_tensors="pt"
         ).to(self.model.device)
         metrics["tokens_in"] = ids.shape[1]
-        limit = 512 if adapter.startswith("stage") else 1024
+        limit = defaults["max_new_tokens"].get(
+            "t2" if adapter == "t2_v4" else adapter, 512 if adapter.startswith("stage") else 1024
+        )
         if ids.shape[1] + limit > self.model.config.max_position_embeddings:
             raise ValueError("Input exceeds the model context window")
-        stop = {self.tokenizer.eos_token_id, self.tokenizer.convert_tokens_to_ids("<|im_end|>")}
-        stop.discard(None)
+        stop = defaults["eos_token_ids"]
         start = time.perf_counter()
 
         class Timer:
@@ -98,11 +119,16 @@ class Runtime:
         penalty = (
             float(os.getenv("T2_REPETITION_PENALTY", "1.08")) if adapter in {"t2", "t2_v4"} else 1.0
         )
-        with torch.inference_mode():
+        mode = (
+            self.model.disable_adapter()
+            if not use_adapter and isinstance(self.model, PeftModel)
+            else nullcontext()
+        )
+        with mode, torch.inference_mode():
             generated = self.model.generate(
                 ids,
                 attention_mask=torch.ones_like(ids),
-                do_sample=False,
+                do_sample=defaults["do_sample"],
                 max_new_tokens=limit,
                 eos_token_id=list(stop),
                 pad_token_id=self.tokenizer.eos_token_id,

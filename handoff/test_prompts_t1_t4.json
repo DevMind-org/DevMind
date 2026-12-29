@@ -1,0 +1,38 @@
+{
+  "base_model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+  "inference_defaults": {
+    "eos_token_ids": [151643, 151645],
+    "do_sample": false,
+    "single_gpu_device_map": { "": 0 },
+    "max_new_tokens": { "t1": 512, "t2": 1024, "t3": 384, "t4": 512 },
+    "note": "Utiliser device_map={'': 0} (pas 'auto') sur multi-GPU pour éviter le split PCIe lent."
+  },
+  "header_template": "[STAGE {STAGE}]\n[LANGUAGE] {python|java}\n[FRAMEWORK] {pytest|junit5|junit4}\n",
+  "stages": {
+    "t1": {
+      "system": "You are a test-planning agent. Output only a JSON list of test scenarios. No markdown fences.",
+      "user_template": "{header}[FOCAL_CODE]\n{focal_code}",
+      "expected_json_item_keys": ["name", "category", "expected_behavior"]
+    },
+    "t2": {
+      "system": "You are a unit-test generation agent. Output only code. No markdown fences.",
+      "user_template": "{header}[FOCAL_CODE]\n{focal_code}\n[CONTEXT]\nsource_file: {source_path}",
+      "notes": "Ablation repetition_penalty 1.0 vs 1.08 en cours sur Kaggle."
+    },
+    "t3": {
+      "system": "You are a test-failure triage agent. Output only one JSON object. No markdown fences.",
+      "user_template": "{header}[FOCAL_CODE]\n{focal_code}\n[TEST]\n{test_code}\n[TRACEBACK]\n{traceback}",
+      "expected_json_keys": ["cause", "explanation", "fix", "needs_human"],
+      "notes": "Benchmark actuel basé sur des tracebacks Python synthétiques uniquement (causes testées: test_bug, env_issue)."
+    },
+    "t4": {
+      "system": "You are a coverage-gap test agent. Output only the additional test code. No markdown fences.",
+      "user_template": "{header}[FOCAL_CODE]\n{focal_code}\n[EXISTING_TESTS]\n{existing_tests}\n[GAP]\nAdd one more test covering behavior not yet tested."
+    }
+  },
+  "verified_partial_kaggle_eval_n30": {
+    "t1_base": { "n": 30, "raw_ok_pct": 0.0, "clean_ok_pct": 0.0, "fenced_pct": 100.0, "trunc_pct": 70.0, "loop_pct": 16.7, "avg_out_tok": 467.8, "avg_latency_s": 41.1, "vram_gb": 2.78 },
+    "t1_ft":   { "n": 30, "raw_ok_pct": 96.7, "clean_ok_pct": 96.7, "fenced_pct": 0.0, "trunc_pct": 3.3, "loop_pct": 0.0, "avg_out_tok": 141.2, "avg_latency_s": 21.7, "vram_gb": 2.78 },
+    "t2_base": { "n": 30, "raw_ok_pct": 0.0, "clean_ok_pct": 80.0, "fenced_pct": 100.0, "trunc_pct": 20.0, "loop_pct": 16.7, "avg_out_tok": 569.6, "avg_latency_s": 49.4, "vram_gb": 2.79 }
+  }
+}

@@ -24,7 +24,7 @@ const labels: Record<string, string> = {
   stage4: "API routes",
   t1: "Test scenarios",
   t2: "Generate tests",
-  t2_v4: "Context-only tests",
+  t2_v4: "Context-only tests (experimental)",
   t3: "Diagnose failure",
   t4: "Extend coverage",
   devops_v1: "CI workflow",
@@ -344,7 +344,7 @@ export default function AdapterLab() {
                       setFramework(
                         {
                           python: "pytest",
-                          java: "JUnit",
+                          java: "junit5",
                           javascript: "node:test",
                         }[lang] || "",
                       );

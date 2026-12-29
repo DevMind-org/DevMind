@@ -106,3 +106,46 @@ async def test_workflow_requires_approval(lab, tmp_path, monkeypatch):
     start = await lab.post("runs", json={"files": [SOURCE], "stages": ["devops_v1"]})
     run = await finish(lab, start.json()["id"])
     assert run["status"] == "awaiting_approval" and run["proposals"] == ["devops_v1"]
+
+
+@pytest.mark.parametrize("task", ["workflow", "diagnose"])
+async def test_devops_contract_weights_pending(lab, task, tmp_path, monkeypatch):
+    monkeypatch.setenv("SLM_MODEL_ROOT", str(tmp_path))
+    response = await lab.post("http://lab/agents/devops", json={"task": task, "context": "example"})
+    assert response.status_code == 200
+    assert response.json() == {
+        "ok": False,
+        "result": None,
+        "validation": {},
+        "attempts": 0,
+        "error": "DevOps adapter weights pending.",
+    }
+
+
+@pytest.mark.parametrize("available,passes", [(False, False), (True, True), (True, False)])
+async def test_dockerfile_uses_base_and_requires_hadolint(lab, available, passes, monkeypatch):
+    from orchestrator import devops
+    from slm_server import mock
+
+    seen = []
+
+    def generate(adapter, data):
+        seen.append(adapter)
+        return "FROM alpine:3.21"
+
+    monkeypatch.setattr(mock, "generate", generate)
+    monkeypatch.setattr(devops.shutil, "which", lambda name: "hadolint" if available else None)
+
+    def lint(code, exe):
+        assert exe == "hadolint" and code.startswith("FROM ")
+        return {"tool": "hadolint", "passed": passes}
+
+    monkeypatch.setattr(devops, "lint_dockerfile", lint)
+    result = (
+        await lab.post(
+            "http://lab/agents/devops", json={"task": "dockerfile", "context": "Fix Dockerfile"}
+        )
+    ).json()
+    assert result["ok"] == passes and bool(result["result"]) == passes
+    assert seen == (["base_dockerfile"] if available else [])
+    assert result["attempts"] == int(available)

@@ -10,6 +10,7 @@ from langgraph.graph import END, START, StateGraph
 from langgraph.types import interrupt
 
 from .inputs import prepare
+from .devops import DevOpsRequest, run_devops
 
 STAGES = (
     "guardrail",
@@ -73,7 +74,7 @@ def build_graph(client: httpx.AsyncClient, event):
                 return {}
             payload = dict(data)
             previous_test = outputs.get("t2") or outputs.get("t2_v4")
-            if stage in {"t2", "t2_v4"} and "t1" in outputs:
+            if stage == "t2_v4" and "t1" in outputs:
                 payload["context"] += "\nScenarios: " + json.dumps(outputs["t1"])
             if stage == "t3":
                 payload["test"] = (
@@ -83,37 +84,44 @@ def build_graph(client: httpx.AsyncClient, event):
                 payload["existing_tests"] += "\n" + previous_test
             event(stage, "running", "", None)
             start = time.perf_counter()
-            for attempt in range(3):
-                response = await client.post("/infer/" + stage, json=payload)
-                if response.headers.get("X-Adapter-Error") != "contract":
-                    break
-                if attempt < 2:
-                    payload["retry_feedback"] = response.json()["detail"]
-                    event(stage, "running", f"Invalid output, retry {attempt + 1}/2", None)
-            elapsed = round(time.perf_counter() - start, 4)
-            if (
-                response.status_code == 502
-                and response.headers.get("X-Adapter-Error") == "contract"
-            ):
-                outputs[stage] = {
-                    "warning": "Invalid adapter output after three attempts",
-                    "static_input": payload.get(
-                        {"stage2": "candidates", "stage3": "alert", "stage4": "route_code"}.get(
-                            stage, "context_pack"
-                        )
-                    ),
-                }
-                event(stage, "degraded", outputs[stage]["warning"], elapsed)
-                return {"outputs": outputs}
-            if response.status_code != 200:
-                detail = (
-                    response.json().get("detail", "SLM request failed")
-                    if response.headers.get("content-type", "").startswith("application/json")
-                    else "SLM request failed"
+            if stage == "devops_v1":
+                report = await run_devops(
+                    client, DevOpsRequest(task="workflow", context=data["context"])
                 )
-                event(stage, "failed", str(detail), elapsed)
-                raise RuntimeError(f"{stage}: {detail}")
-            output = response.json()["output"]
+                elapsed = round(time.perf_counter() - start, 4)
+                output = report.result if report.ok else {"warning": report.error}
+            else:
+                for attempt in range(3):
+                    response = await client.post("/infer/" + stage, json=payload)
+                    if response.headers.get("X-Adapter-Error") != "contract":
+                        break
+                    if attempt < 2:
+                        payload["retry_feedback"] = response.json()["detail"]
+                        event(stage, "running", f"Invalid output, retry {attempt + 1}/2", None)
+                elapsed = round(time.perf_counter() - start, 4)
+                if (
+                    response.status_code == 502
+                    and response.headers.get("X-Adapter-Error") == "contract"
+                ):
+                    outputs[stage] = {
+                        "warning": "Invalid adapter output after three attempts",
+                        "static_input": payload.get(
+                            {"stage2": "candidates", "stage3": "alert", "stage4": "route_code"}.get(
+                                stage, "context_pack"
+                            )
+                        ),
+                    }
+                    event(stage, "degraded", outputs[stage]["warning"], elapsed)
+                    return {"outputs": outputs}
+                if response.status_code != 200:
+                    detail = (
+                        response.json().get("detail", "SLM request failed")
+                        if response.headers.get("content-type", "").startswith("application/json")
+                        else "SLM request failed"
+                    )
+                    event(stage, "failed", str(detail), elapsed)
+                    raise RuntimeError(f"{stage}: {detail}")
+                output = response.json()["output"]
             if stage == "stage2":
                 constrain_candidates(output, data)
             if stage == "stage3" and output["patch"].startswith("@@"):
