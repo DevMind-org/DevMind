@@ -30,9 +30,11 @@ def blocked(prompt):
 
 
 def process(adapter, data, metrics):
-    if adapter not in {"guardrail", "base_dockerfile"} and adapter not in ADAPTERS:
+    if adapter not in {"guardrail", "base_dockerfile", "base_review"} and adapter not in ADAPTERS:
         raise HTTPException(404, "Unknown adapter")
     prompt = data.model_dump_json() if adapter == "guardrail" else render(adapter, data)
+    if data.prior_results and adapter != "guardrail":
+        prompt += "\n[PRIOR_AGENT_RESULTS]\n" + data.prior_results
     if data.retry_feedback and adapter != "guardrail":
         prompt += "\n" + data.retry_feedback
     metrics["guardrail_blocked"] = blocked(prompt)

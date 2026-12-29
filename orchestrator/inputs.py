@@ -6,11 +6,6 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from typing import Literal
 
 
-Adapter = Literal[
-    "stage1", "stage2", "stage3", "stage4", "t1", "t2", "t2_v4", "t3", "t4", "devops_v1"
-]
-
-
 class Source(BaseModel):
     name: str = Field(min_length=1, max_length=256, pattern=r"^[^\r\n]+$")
     content: str = Field(min_length=1, max_length=16000)
@@ -22,12 +17,6 @@ class Submission(BaseModel):
     url: str = Field(default="", max_length=2048)
     language: Literal["python", "javascript", "java"] = "python"
     framework: str = Field(default="pytest", max_length=80)
-    stages: list[Adapter] = Field(
-        default_factory=lambda: ["stage1", "stage2", "stage3", "stage4", "t1", "t2", "t3", "t4"]
-    )
-    traceback: str = Field(default="", max_length=4000)
-    alert: str = Field(default="", max_length=1000)
-    existing_tests: str = Field(default="", max_length=4000)
 
     @model_validator(mode="after")
     def limits(self):
@@ -35,8 +24,6 @@ class Submission(BaseModel):
             raise ValueError("Supply source files or one public GitHub repository URL")
         if sum(len(f.content) for f in self.files) > 32000:
             raise ValueError("Project exceeds 32000 characters")
-        if {"t2", "t2_v4"} <= set(self.stages):
-            raise ValueError("Select one T2 variant")
         return self
 
 
@@ -78,7 +65,11 @@ def prepare(submission):
         source_file=focal["name"],
         focal_code=code,
         context_pack=json.dumps(
-            {"files": names, "language": submission["language"], "excerpt": code[:3000]}
+            {
+                "files": names,
+                "language": submission["language"],
+                "excerpts": {f["name"]: f["content"][:3000] for f in files},
+            }
         ),
         candidates=json.dumps({"dependencies": deps, "files": names}),
         alert=alert,

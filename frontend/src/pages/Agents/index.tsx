@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router';
 import type { Agent } from '../../types';
 // Audit wave 2: local static agent sheets (names/descriptions only, no fake metrics, data/mock/agents.ts untouched)
 import { api, type AnalysisRun, type TargetAgent } from '../../api/client';
-import { record, numberOr } from '../../api/types';
+import { record } from '../../api/types';
 import { isRealProjectId } from '../../api/adapters';
 import { PageHeader, StatusBadge } from '../../components/common';
 
@@ -11,7 +11,10 @@ export default function Agents() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const isReal = isRealProjectId(projectId);
-  const [starting, setStarting] = useState(false);
+  const [contextId, setContextId] = useState("");
+  const [prompts, setPrompts] = useState<Partial<Record<TargetAgent,Record<string,string>>>>({});
+  const [choices, setChoices] = useState<Record<string,string>>({});
+
   const [startError, setStartError] = useState<string | null>(null);
   const [realRuns, setRealRuns] = useState<AnalysisRun[]>([]);
   const [targetBusy, setTargetBusy] = useState<string | null>(null);
@@ -25,11 +28,6 @@ export default function Agents() {
     'devops': 'devops',
   };
 
-  const latestReport = realRuns.find((r) => r.status === 'completed' && r.report);
-  const latestTests = latestReport ? record(record(latestReport.report).tests) : {};
-  const latestFailed = numberOr(latestTests.failed, 0);
-  const latestFailing = Array.isArray(latestTests.failing_test_names) ? latestTests.failing_test_names.length : 0;
-  const debugEnabled = latestFailed > 0 || latestFailing > 0;
   const agents: Agent[] = [
     { id: 'code-analysis', projectId: projectId ?? '', name: 'Code Analysis Agent', description: 'Analyzes source code and repository structure to identify quality issues.', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
     { id: 'test-generation', projectId: projectId ?? '', name: 'Test Generation Agent', description: 'Generates tests and runs them in the Docker sandbox (pytest).', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
@@ -42,6 +40,7 @@ export default function Agents() {
   useEffect(() => {
     if (!isReal) return;
     let cancelled = false;
+    api().promptOptions().then(p=>{if (!cancelled) setPrompts(p);}).catch(e=>{if (!cancelled) setStartError(String(e));});
     api()
       .listRuns(projectId)
       .then((runs) => { if (!cancelled) setRealRuns(runs); })
@@ -56,25 +55,11 @@ export default function Agents() {
     setTargetBusy(agentId);
     setStartError(null);
     try {
-      const run = await api().createRun(projectId, target);
+      const run = await api().createRun(projectId, target, choices[target] || "default", contextId || null);
       navigate(`/projects/${projectId}/agents/${run.id}`);
     } catch (err) {
       setStartError(err instanceof Error ? err.message : 'Cannot reach the API — is the backend running on http://localhost:8000?');
       setTargetBusy(null);
-    }
-  };
-
-  const startRun = async () => {
-    if (!projectId) return;
-    setStarting(true);
-    setStartError(null);
-    try {
-      const run = await api().createRun(projectId);
-      navigate(`/projects/${projectId}/agents/${run.id}`);
-    } catch (err) {
-      setStartError(err instanceof Error ? err.message : 'Cannot reach the API — is the backend running on http://localhost:8000?');
-    } finally {
-      setStarting(false);
     }
   };
 
@@ -94,24 +79,25 @@ export default function Agents() {
       {isReal && (
         <div className="bg-white border border-blue-primary/30 rounded-lg p-5 mb-6 flex items-center justify-between gap-4 flex-wrap">
           <div>
-            <h3 className="text-sm font-semibold text-slate-800">Run the real pipeline</h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Launches the full orchestrator (analysis → review → tests → debug → DevOps → docs) on your backend with the local SLM.
-            </p>
-            {startError && <p className="text-xs text-red-600 mt-1" role="alert">{startError}</p>}
+            <label>Previous report to use
+              <select className="block border p-2 rounded" value={contextId} onChange={e=>setContextId(e.target.value)}>
+                <option value="">Project source only</option>
+                {realRuns.filter(r=>r.status==="completed" && r.report).map(r=><option key={r.id} value={r.id}>
+                  {String(record(r.report?.invocation).agent || "Report")} · {r.id.slice(0,8)} · {new Date(r.created_at).toLocaleString()}
+                </option>)}
+              </select>
+            </label>
+            {startError && <p role="alert" className="text-red-600">{startError}</p>}
           </div>
-          <button
-            onClick={startRun}
-            disabled={starting}
-            className="px-4 py-2 rounded-md bg-blue-primary hover:bg-blue-hover text-white text-sm font-semibold disabled:opacity-60"
-          >
-            {starting ? 'Starting…' : '▶ Run Full Pipeline'}
-          </button>
         </div>
       )}
 
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 mb-6">
-        {agents.map(agent => (
+        {agents.map(agent => {
+          const target = TARGET_BY_AGENT[agent.id];
+          const runs = realRuns.filter(run => record(run.report?.invocation).agent === target);
+          const lastRun = runs[0];
+          return (
           <div key={agent.id} className="bg-white border border-slate-200 rounded-lg p-5 hover:border-blue-primary/30 hover:shadow-sm transition-all">
             <div className="flex items-start justify-between mb-3">
               <div className="w-9 h-9 rounded-lg bg-navy/5 border border-navy/10 flex items-center justify-center">
@@ -130,7 +116,7 @@ export default function Agents() {
               </div>
               <div>
                 <div className="text-slate-400">Last run</div>
-                <div className="text-slate-700 font-medium mt-0.5">{agent.lastRun}</div>
+                <div className="text-slate-700 font-medium mt-0.5">{lastRun ? new Date(lastRun.created_at).toLocaleString() : agent.lastRun}</div>
               </div>
               <div>
                 <div className="text-slate-400">Avg latency</div>
@@ -138,39 +124,27 @@ export default function Agents() {
               </div>
               <div>
                 <div className="text-slate-400">Total runs</div>
-                <div className="text-slate-700 font-medium mt-0.5">{agent.totalRuns}</div>
+                <div className="text-slate-700 font-medium mt-0.5">{runs.length}</div>
               </div>
             </div>
             <div className="space-y-2">
               <button
-                onClick={() => { if (realRuns[0]) navigate(`/projects/${projectId}/agents/${realRuns[0].id}`); }}
+                disabled={!lastRun}
+                onClick={() => lastRun && navigate(`/projects/${projectId}/agents/${lastRun.id}`)}
                 className="w-full text-xs py-2 border border-blue-primary/30 text-blue-primary rounded-md hover:bg-blue-50 transition-colors font-medium"
               >
-                {realRuns[0] ? 'View Last Execution →' : 'No runs yet — use Run Full Pipeline above'}
+                {lastRun ? 'View Last Execution →' : 'No previous execution'}
               </button>
-              {isReal && (
-                agent.id === 'debugging' ? (
-                  <button
-                    disabled={!debugEnabled || targetBusy === agent.id}
-                    title={debugEnabled ? 'Run only the Debug agent (reuses latest test failures)' : 'No failing tests in the latest report — nothing to debug'}
-                    onClick={() => void startTargetedRun(agent.id)}
-                    className="w-full text-xs py-2 rounded-md bg-blue-primary hover:bg-blue-hover text-white transition-colors font-medium disabled:opacity-40 disabled:cursor-not-allowed"
-                  >
-                    {targetBusy === agent.id ? 'Starting…' : debugEnabled ? '▶ Run Debug only' : 'Debug disabled — no failed tests'}
-                  </button>
-                ) : (
-                  <button
-                    disabled={targetBusy === agent.id}
-                    onClick={() => void startTargetedRun(agent.id)}
-                    className="w-full text-xs py-2 rounded-md bg-blue-primary hover:bg-blue-hover text-white transition-colors font-medium disabled:opacity-60"
-                  >
-                    {targetBusy === agent.id ? 'Starting…' : `▶ Run ${agent.name.replace(' Agent', '')} only`}
-                  </button>
-                )
-              )}
+              {isReal && <><label className="block text-xs">Prompt
+                <select className="w-full border rounded p-2" value={choices[TARGET_BY_AGENT[agent.id]] || "default"} onChange={e=>setChoices(c=>({...c,[TARGET_BY_AGENT[agent.id]]:e.target.value}))}>
+                  {Object.entries(prompts[TARGET_BY_AGENT[agent.id]] || {}).map(([id,label])=><option key={id} value={id}>{label}</option>)}
+                </select>
+              </label><button disabled={!!targetBusy || !prompts[TARGET_BY_AGENT[agent.id]]} onClick={()=>void startTargetedRun(agent.id)}
+                className="w-full rounded bg-blue-primary py-2 text-white disabled:opacity-50">
+                {targetBusy===agent.id?"Starting…":"Run "+agent.name}</button></>}
             </div>
           </div>
-        ))}
+        );})}
       </div>
 
       {/* Recent runs table */}
@@ -202,7 +176,7 @@ export default function Agents() {
                       #{run.id.slice(0, 8)}
                     </button>
                   </td>
-                  <td className="py-2.5 text-slate-700">Full Pipeline</td>
+                  <td className="py-2.5 text-slate-700">{String(record(run.report?.invocation).agent || "Earlier run")}</td>
                   <td className="py-2.5"><span className="px-1.5 py-0.5 rounded text-xs font-medium bg-slate-100 text-slate-600 border border-slate-200">backend SLM</span></td>
                   <td className="py-2.5 text-right font-mono text-slate-600">—</td>
                   <td className="py-2.5 text-right font-mono text-slate-600">—</td>
@@ -211,7 +185,7 @@ export default function Agents() {
                 </tr>
               ))
               ) : (
-                <tr><td colSpan={7} className="py-4 text-center text-slate-400">No runs yet for this project — use Run Full Pipeline or an agent button above.</td></tr>
+                <tr><td colSpan={7} className="py-4 text-center text-slate-400">No runs yet for this project — choose an agent above.</td></tr>
               )
             ) : (
               <>

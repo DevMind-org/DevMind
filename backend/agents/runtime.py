@@ -5,6 +5,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from backend.agents.prompt_options import apply_focus
 from backend.security.approval import (
     ApprovalRequiredError,
     consume_approved_request,
@@ -61,6 +62,7 @@ async def raise_if_cancelled(run_id: str | None) -> None:
     if check is not None and await check():
         raise RunCancelledError("Run was cancelled by its owner")
 
+
 _FIXTURE_ROOT = (
     Path(__file__).resolve().parents[2] / "backend" / "tests" / "fixtures" / "sample-project"
 )
@@ -86,6 +88,7 @@ async def call_llm(
     policy = PolicyEngine()
     policy.ensure_allowed_model(agent_name, model)
 
+    prompt = apply_focus(prompt)
     safe_prompt, _ = sanitize_prompt(redact_text(prompt))
     safe_system, _ = sanitize_prompt(redact_text(system))
     logger = create_audit_logger()

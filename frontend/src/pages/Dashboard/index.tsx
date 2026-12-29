@@ -5,7 +5,6 @@ import { useProjects } from '../../api/hooks';
 import { api, type AnalysisRun } from '../../api/client';
 import DemoBadge from '../../components/DemoBadge';
 import { MetricCard, StatusBadge, Button } from '../../components/common';
-import AnalysisModal from '../../components/common/AnalysisModal';
 
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -15,7 +14,6 @@ const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
 
 export default function Dashboard() {
   const navigate = useNavigate();
-  const [analysisModalOpen, setAnalysisModalOpen] = useState(false);
   const { projects, isReal } = useProjects();
   const [allRuns, setAllRuns] = useState<AnalysisRun[]>([]);
   useEffect(() => {
@@ -188,11 +186,11 @@ export default function Dashboard() {
                 onClick={() => {
                   const first = projects[0];
                   if (first) navigate(`/projects/${first.id}/agents`);
-                  else setAnalysisModalOpen(true);
+                  else navigate("/adapter-lab");
                 }}
                 className="w-full text-left px-3 py-2 rounded-md bg-white/10 hover:bg-white/15 text-sidebar-text text-xs transition-colors"
               >
-                ⚡ {isReal && projects[0] ? `Run analysis on ${projects[0].name}` : 'Run analysis (demo)'}
+                ⚡ {isReal && projects[0] ? `Choose an agent for ${projects[0].name}` : 'Open agent workspace'}
               </button>
               <button
                 onClick={() => navigate(projects[0] ? `/projects/${projects[0].id}/tests` : '/projects/proj-1/tests')}
@@ -211,13 +209,7 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {analysisModalOpen && (
-        <AnalysisModal
-          projectName={projects[0]?.name ?? "E-commerce API"}
-          projectId={projects[0]?.id}
-          onClose={() => setAnalysisModalOpen(false)}
-        />
-      )}
+
     </div>
   );
 }

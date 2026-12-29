@@ -52,3 +52,5 @@ logs/inference.jsonl
 
 # Per-example evaluation outputs from the model handoff
 /handoff/evals/raw/
+
+/.devmind/

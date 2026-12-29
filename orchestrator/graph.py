@@ -1,55 +1,41 @@
-"""A checkpoint belongs to one local demo run and its review decision."""
+"""One user-selected agent invocation per run."""
 
 import json
-import time
 from typing import TypedDict
 
 import httpx
-from langgraph.checkpoint.memory import MemorySaver
 from langgraph.graph import END, START, StateGraph
-from langgraph.types import interrupt
 
-from .inputs import prepare
 from .devops import DevOpsRequest, run_devops
+from .inputs import prepare
 
-STAGES = (
-    "guardrail",
-    "stage1",
-    "stage2",
-    "stage3",
-    "stage4",
-    "t1",
-    "t2",
-    "t2_v4",
-    "t3",
-    "t4",
-    "devops_v1",
-)
+# Option IDs select fixed training templates or DevOps tasks. This catalog also drives the UI.
+AGENTS = {
+    "code_analysis": {
+        "stage1": "Describe the repository architecture",
+        "stage2": "Assess unused imports and dead code",
+        "stage3": "Propose a patch for an alert",
+    },
+    "test_generation": {
+        "t2": "Generate unit tests",
+        "t1": "Plan test scenarios",
+        "t4": "Add a coverage-gap test",
+        "t2_v4": "Generate context-only tests (experimental)",
+    },
+    "debug": {"t3": "Diagnose a failing Python test"},
+    "review": {"base_review": "Review code quality and correctness"},
+    "documentation": {"stage4": "Document an API route"},
+    "devops": {
+        "workflow": "Propose a CI workflow",
+        "dockerfile": "Repair a Dockerfile",
+        "diagnose": "Diagnose a CI failure",
+    },
+}
 
 
-class State(TypedDict, total=False):
-    submission: dict
-    inputs: dict
-    outputs: dict
-    proposals: list[str]
-    decision: str
-
-
-def skip_reason(stage, submission, data):
-    if stage == "guardrail":
-        return ""
-    if stage not in submission["stages"]:
-        return "Disabled"
-    if stage == "stage3" and not data["alert"]:
-        return "No alert supplied or detected"
-    if stage == "stage4" and not data["route_code"]:
-        return "No route detected in the focal file"
-    if stage == "t3":
-        if data["language"] != "python":
-            return "T3 supports Python only"
-        if not data["traceback"]:
-            return "No Python traceback supplied"
-    return ""
+class Result(TypedDict, total=False):
+    status: str
+    output: object
 
 
 def constrain_candidates(output, data):
@@ -61,101 +47,77 @@ def constrain_candidates(output, data):
         output[field] = [item for item in output[field] if any(item.get(k) in names for k in keys)]
 
 
-def build_graph(client: httpx.AsyncClient, event):
-    builder = StateGraph(State)
+async def invoke_agent(client: httpx.AsyncClient, agent, option, source, previous):
+    data = prepare(source)
+    # Results come from the project store, never from a client-provided blob.
+    data["prior_results"] = json.dumps(previous, ensure_ascii=False) if previous else ""
+    tests = [
+        r["output"]
+        for r in previous
+        if r["option"] in {"t2", "t2_v4", "t4"} and isinstance(r["output"], str)
+    ]
+    data["existing_tests"] = "\n".join(filter(None, [data["existing_tests"], *tests]))
+    data["test"] = data["existing_tests"]
+    if any(len(value) > 50000 for value in data.values()):
+        raise ValueError("Selected context exceeds 50000 characters. Select fewer results.")
+    if option == "stage3" and not data["alert"]:
+        raise ValueError("Provide an alert for the patch prompt.")
+    if option == "stage4" and not data["route_code"]:
+        raise ValueError("No API route detected in the focal file.")
+    if option == "t3" and (data["language"] != "python" or not data["traceback"]):
+        raise ValueError("This prompt requires a Python source and traceback.")
 
-    def node(stage):
-        async def run(state):
-            outputs = dict(state.get("outputs", {}))
-            data = dict(state.get("inputs") or prepare(state["submission"]))
-            reason = skip_reason(stage, state["submission"], data)
-            if reason:
-                event(stage, "skipped", reason, 0)
-                return {}
-            payload = dict(data)
-            previous_test = outputs.get("t2") or outputs.get("t2_v4")
-            if stage == "t2_v4" and "t1" in outputs:
-                payload["context"] += "\nScenarios: " + json.dumps(outputs["t1"])
-            if stage == "t3":
-                payload["test"] = (
-                    previous_test if isinstance(previous_test, str) else data["existing_tests"]
-                )
-            if stage == "t4" and isinstance(previous_test, str):
-                payload["existing_tests"] += "\n" + previous_test
-            event(stage, "running", "", None)
-            start = time.perf_counter()
-            if stage == "devops_v1":
-                report = await run_devops(
-                    client, DevOpsRequest(task="workflow", context=data["context"])
-                )
-                elapsed = round(time.perf_counter() - start, 4)
-                output = report.result if report.ok else {"warning": report.error}
-            else:
-                for attempt in range(3):
-                    response = await client.post("/infer/" + stage, json=payload)
-                    if response.headers.get("X-Adapter-Error") != "contract":
-                        break
-                    if attempt < 2:
-                        payload["retry_feedback"] = response.json()["detail"]
-                        event(stage, "running", f"Invalid output, retry {attempt + 1}/2", None)
-                elapsed = round(time.perf_counter() - start, 4)
-                if (
-                    response.status_code == 502
-                    and response.headers.get("X-Adapter-Error") == "contract"
-                ):
-                    outputs[stage] = {
-                        "warning": "Invalid adapter output after three attempts",
-                        "static_input": payload.get(
-                            {"stage2": "candidates", "stage3": "alert", "stage4": "route_code"}.get(
-                                stage, "context_pack"
-                            )
-                        ),
+    async def execute(_state):
+        if agent == "devops":
+            context = data["context"]
+            if previous:
+                context += "\nSelected earlier results (JSON):\n" + data["prior_results"]
+            if len(context) > 50000:
+                raise ValueError("Selected DevOps context exceeds 50000 characters.")
+            report = await run_devops(client, DevOpsRequest(task=option, context=context))
+            if not report.ok:
+                raise ValueError(report.error or "DevOps task failed")
+            output = report.result
+        else:
+            for attempt in range(3):
+                response = await client.post("/infer/" + option, json=data)
+                if response.headers.get("X-Adapter-Error") != "contract":
+                    break
+                if attempt == 2:
+                    return {
+                        "status": "degraded",
+                        "output": {"warning": "Invalid adapter output after three attempts"},
                     }
-                    event(stage, "degraded", outputs[stage]["warning"], elapsed)
-                    return {"outputs": outputs}
-                if response.status_code != 200:
-                    detail = (
-                        response.json().get("detail", "SLM request failed")
-                        if response.headers.get("content-type", "").startswith("application/json")
-                        else "SLM request failed"
-                    )
-                    event(stage, "failed", str(detail), elapsed)
-                    raise RuntimeError(f"{stage}: {detail}")
-                output = response.json()["output"]
-            if stage == "stage2":
+                data["retry_feedback"] = response.json()["detail"]
+            if response.is_error:
+                detail = (
+                    response.json().get("detail")
+                    if response.headers.get("content-type", "").startswith("application/json")
+                    else None
+                )
+                raise ValueError(
+                    detail
+                    if isinstance(detail, str)
+                    else f"Model service returned HTTP {response.status_code}"
+                )
+            output = response.json()["output"]
+            if option == "stage2":
                 constrain_candidates(output, data)
-            if stage == "stage3" and output["patch"].startswith("@@"):
+            if option == "stage3" and output["patch"].startswith("@@"):
                 output["patch"] = (
                     f"--- a/{data['source_file']}\n+++ b/{data['source_file']}\n" + output["patch"]
                 )
-            outputs[stage] = output
-            proposals = list(state.get("proposals", []))
-            if (
-                (stage == "stage3" and output.get("patch"))
-                or (stage == "t3" and output.get("fix"))
-                or (stage == "devops_v1" and isinstance(output, str) and output.strip())
-            ):
-                proposals.append(stage)
-            warning = output.get("warning") if isinstance(output, dict) else None
-            event(stage, "skipped" if warning else "completed", warning or "", elapsed)
-            return {"inputs": data, "outputs": outputs, "proposals": proposals}
+        proposal = (
+            option == "stage3"
+            and output.get("patch")
+            or option == "t3"
+            and output.get("fix")
+            or option in {"workflow", "dockerfile"}
+        )
+        return {"status": "awaiting_approval" if proposal else "completed", "output": output}
 
-        return run
-
-    for stage in STAGES:
-        builder.add_node(stage, node(stage))
-    for first, second in zip((START, *STAGES), STAGES):
-        builder.add_edge(first, second)
-
-    def approval(state):
-        decision = interrupt({"proposals": state["proposals"]})
-        return {"decision": decision}
-
-    builder.add_node("approval", approval)
-    builder.add_conditional_edges(
-        STAGES[-1],
-        lambda state: "approval" if state.get("proposals") else END,
-        {"approval": "approval", END: END},
-    )
-    builder.add_edge("approval", END)
-    return builder.compile(checkpointer=MemorySaver())
+    graph = StateGraph(Result)
+    graph.add_node(agent, execute)
+    graph.add_edge(START, agent)
+    graph.add_edge(agent, END)
+    return await graph.compile().ainvoke({"status": "running"})

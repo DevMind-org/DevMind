@@ -119,6 +119,12 @@ def generate(adapter, data):
             else "Review the expected value against the function contract",
             needs_human=False,
         )
+    elif adapter == "base_review":
+        return (
+            f"{data.source_file}: disable debug mode for deployment."
+            if "debug=True" in data.context
+            else f"{data.source_file}: mock review completed."
+        )
     elif adapter == "base_dockerfile":
         return 'FROM python:3.13-slim\nWORKDIR /app\nCOPY . .\nCMD ["python", "app.py"]'
     elif adapter == "devops_v1":
@@ -126,5 +132,21 @@ def generate(adapter, data):
             return json.dumps({"failure_types": ["test_failure"]})
         return "name: Unit tests\non: [push]\njobs:\n  tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python -m pip install -r requirements.txt\n      - run: python -m pytest"
     else:
-        return test_code(data, adapter == "t4")
+        code = test_code(data, adapter == "t4")
+        if adapter == "t2" and data.language == "python" and "app = FastAPI(" in data.focal_code:
+            try:
+                prior = json.loads(data.prior_results or "[]")
+            except ValueError:
+                prior = []
+            analyzed_api = isinstance(prior, list) and any(
+                isinstance(r, dict)
+                and r.get("option") == "stage1"
+                and isinstance(r.get("output"), dict)
+                and "FastAPI" in (r["output"].get("frameworks") or [])
+                for r in prior
+            )
+            module = PurePath(data.source_file).stem
+            if analyzed_api and module.isidentifier():
+                code += f"\n\ndef test_api_schema():\n    from {module} import app\n    assert app.openapi()['paths']"
+        return code
     return json.dumps(result)

@@ -60,7 +60,7 @@ class Runtime:
 
         base = REGISTRY["base_model"]
         defaults = TEST_SPEC["inference_defaults"]
-        use_adapter = adapter != "base_dockerfile"
+        use_adapter = adapter not in {"base_dockerfile", "base_review"}
         # Keep the backbone usable before the first LoRA load and during base-only calls.
         if self.model is None:
             self.tokenizer = AutoTokenizer.from_pretrained(base)
@@ -89,6 +89,8 @@ class Runtime:
             system_prompt = spec["system_prompt"]
         else:
             system_prompt = "Repair the Dockerfile using the supplied context. Return only the complete Dockerfile."
+        if adapter == "base_review":
+            system_prompt = "Review this code. Return concise findings with locations and suggested improvements in plain text."
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},

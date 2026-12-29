@@ -12,9 +12,7 @@ from backend.tests.agent_mocks import patch_pipeline
 
 async def _setup(client: AsyncClient, email: str) -> tuple[dict[str, str], str]:
     """Register/login and create a project, returning (headers, project_id)."""
-    await client.post(
-        "/auth/register", json={"email": email, "password": "secure-test-password"}
-    )
+    await client.post("/auth/register", json={"email": email, "password": "secure-test-password"})
     login = await client.post(
         "/auth/login", json={"email": email, "password": "secure-test-password"}
     )
@@ -25,9 +23,7 @@ async def _setup(client: AsyncClient, email: str) -> tuple[dict[str, str], str]:
     return headers, project.json()["id"]
 
 
-async def _seed_completed_run(
-    project_id: str, *, tests_failed: int = 0
-) -> str:
+async def _seed_completed_run(project_id: str, *, tests_failed: int = 0) -> str:
     """Insert a completed run whose report carries reusable context."""
     async with app.state.session_factory() as session:
         run = AnalysisRun(
@@ -71,7 +67,9 @@ async def _trace_agents(run_id: str) -> set[str]:
         steps = list(
             (
                 await session.scalars(
-                    select(__import__("backend.app.models", fromlist=["AgentStep"]).AgentStep).where(
+                    select(
+                        __import__("backend.app.models", fromlist=["AgentStep"]).AgentStep
+                    ).where(
                         __import__("backend.app.models", fromlist=["AgentStep"]).AgentStep.run_id
                         == UUID(run_id)
                     )
@@ -154,9 +152,7 @@ async def test_targeted_invalid_agent_is_422(client: AsyncClient, monkeypatch) -
     assert created.status_code == 422
 
 
-async def test_targeted_quality_without_context(
-    client: AsyncClient, monkeypatch
-) -> None:
+async def test_targeted_quality_without_context(client: AsyncClient, monkeypatch) -> None:
     """target_agent=quality runs ingest+quality even with no prior report."""
     patch_pipeline(monkeypatch)
     headers, project_id = await _setup(client, "target-quality@example.com")
@@ -180,3 +176,46 @@ async def test_targeted_quality_without_context(
     assert "devops" not in agents
     assert "review" not in agents
     assert "test_generation" not in agents
+
+
+async def test_selected_analysis_reaches_test_prompt(client: AsyncClient, monkeypatch):
+    from backend.agents.runtime import call_llm
+    from backend.agents.test_generation import nodes
+    from backend.tests.agent_mocks import TESTS_JSON, model_response
+
+    patch_pipeline(monkeypatch)
+    prompts = []
+
+    async def generate(prompt, **kwargs):
+        prompts.append(prompt)
+        return model_response(TESTS_JSON)
+
+    monkeypatch.setattr(nodes, "call_llm", call_llm)
+    monkeypatch.setattr("backend.agents.runtime.generate", generate)
+    headers, project_id = await _setup(client, "manual-agent@example.com")
+    selected_id = await _seed_completed_run(project_id)
+    await _seed_completed_run(project_id)
+    request = {
+        "project_id": project_id,
+        "target_agent": "test_generation",
+        "context_run_id": selected_id,
+        "prompt_option": "boundary",
+    }
+    result = await client.post("/runs", json=request, headers=headers)
+    assert result.status_code == 202
+    saved = (await client.get("/runs/" + result.json()["id"], headers=headers)).json()
+    assert saved["report"]["invocation"]["context_run_id"] == selected_id
+    assert any("Previous analysis summary" in p and "Prioritize edge cases" in p for p in prompts)
+    trace = (await client.get("/runs/" + saved["id"] + "/trace", headers=headers)).json()
+    assert "code_analysis.analyze" not in {step["agent"] for step in trace}
+    prompts.clear()
+    independent = await client.post(
+        "/runs", json={**request, "context_run_id": None}, headers=headers
+    )
+    assert independent.status_code == 202
+    assert prompts and all("Previous analysis summary" not in p for p in prompts)
+    assert (
+        await client.post("/runs", json={**request, "prompt_option": "freeform"}, headers=headers)
+    ).status_code == 422
+    other, _ = await _setup(client, "separate-project@example.com")
+    assert (await client.post("/runs", json=request, headers=other)).status_code == 404

@@ -20,6 +20,7 @@ class Inputs(BaseModel):
     context: str = ""
     test: str = ""
     traceback: str = ""
+    prior_results: str = ""
     devops_task: Literal["workflow", "dockerfile", "diagnose"] = "workflow"
     retry_feedback: str = Field(default="", max_length=1000)
     existing_tests: str = ""
@@ -36,6 +37,8 @@ def render(adapter: str, data: Inputs) -> str:
         return "\n".join(
             [f"[STAGE {adapter[-1]}]"] + [f"[{tag}]\n{value}" for tag, value in analysis[adapter]]
         )
+    if adapter == "base_review":
+        return f"Review the following source files.\n{data.context}"
     if adapter in {"devops_v1", "base_dockerfile"}:
         return f"[TASK] {data.devops_task}\n[CONTEXT]\n{data.context}"
     stage = "t2" if adapter == "t2_v4" else adapter

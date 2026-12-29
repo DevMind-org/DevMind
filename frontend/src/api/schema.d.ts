@@ -155,6 +155,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/runs/prompt-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Prompt Options */
+        get: operations["prompt_options_runs_prompt_options_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/runs": {
         parameters: {
             query?: never;
@@ -462,6 +479,13 @@ export interface components {
             project_id: string;
             /** Target Agent */
             target_agent?: ("code_analysis" | "review" | "test_generation" | "debug" | "quality" | "devops" | "documentation") | null;
+            /** Context Run Id */
+            context_run_id?: string | null;
+            /**
+             * Prompt Option
+             * @default default
+             */
+            prompt_option: string;
         };
         /**
          * AnalysisRunResponse
@@ -1108,6 +1132,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    prompt_options_runs_prompt_options_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

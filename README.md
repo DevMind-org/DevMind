@@ -24,9 +24,15 @@ $env:MOCK_SLM = "1"
 python -m backend.demo
 ```
 
-Open [the local adapter lab](http://127.0.0.1:5174/adapter-lab). Run the prefilled FastAPI snippet, inspect the generated tests and proposed debug-mode diff, then approve or reject the run. The Benchmarks & limits view reads the Markdown and JSON files in `handoff/evals/` on request. The reported Kaggle results come from the supplied guide. To exercise T3, add a Python traceback under the source editor. The first source file is focal. Additional files supply context. GitHub input supports small samples from public repositories.
+Open [the agent workspace](http://127.0.0.1:5174/adapter-lab). Save the prefilled FastAPI snippet, upload files, or import a small public GitHub repository as a project. Each project keeps its own source snapshot. Its first file is the focal file for prompts that operate on one file.
 
-The launcher starts the SLM on port 8011, a dedicated FastAPI demo backend on 8010, and Vite on 5174. Run state and LangGraph approval checkpoints live in one backend process and expire on restart. Approval records the decision. Inference metrics are appended to `logs/inference.jsonl`. Mock runs use deterministic fixtures and record zero model tokens and VRAM. Run `python -m pytest -q slm_server/tests orchestrator/tests` with `MOCK_SLM=1` for the adapter lab suite.
+1. Choose **Code Analysis → Describe the repository architecture** and click **Run Code Analysis**.
+2. Choose **Test Generation → Generate unit tests**. Under **Previous results to use**, select the Code Analysis run you just completed. Click **Run Test Generation**.
+3. Open the new execution in **Run history**. Its inputs link to the exact result IDs sent to the agent. To run with source alone, clear the checkboxes. Each launch runs a single agent. Patch, fix and workflow proposals require approval before reuse.
+
+The demo backend persists project snapshots, outputs, decisions and input IDs in `.devmind/lab.sqlite3`. The `LAB_DB` environment variable can override the location. Restarting keeps the history and marks interrupted runs as failed. One agent can run at a time per project. The model input guard also screens selected results. The local demo uses one backend worker. Its API and model server listen on ports 8010 and 8011, with Vite on 5174. Inference metrics go to `logs/inference.jsonl`. To run the adapter suite, set `MOCK_SLM=1` and run `python -m pytest -q slm_server/tests orchestrator/tests`.
+
+In the authenticated dashboard, open **AI Agents** in a project, choose a completed report and a prompt, then launch the desired agent. The backend checks project ownership and records the selected report ID. Test Generation includes its analysis in the model prompt and retains the existing sandbox execution. The local demo and authenticated dashboard each keep their own project history.
 
 ### Model handoff
 

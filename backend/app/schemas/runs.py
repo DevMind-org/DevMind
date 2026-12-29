@@ -4,7 +4,9 @@ from datetime import datetime
 from typing import Literal
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, model_validator
+
+from backend.agents.prompt_options import OPTIONS
 
 
 TargetAgent = Literal[
@@ -23,6 +25,17 @@ class AnalysisRunCreate(BaseModel):
 
     project_id: UUID
     target_agent: TargetAgent | None = None
+    context_run_id: UUID | None = None
+    prompt_option: str = "default"
+
+    @model_validator(mode="after")
+    def supported_option(self):
+        if self.target_agent:
+            if self.prompt_option not in OPTIONS[self.target_agent]:
+                raise ValueError("Unknown prompt option for this agent")
+        elif self.prompt_option != "default" or self.context_run_id:
+            raise ValueError("Select an agent for a manual run")
+        return self
 
 
 class AnalysisRunResponse(BaseModel):

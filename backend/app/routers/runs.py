@@ -22,6 +22,7 @@ from redis.asyncio import Redis
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from backend.agents.prompt_options import OPTIONS
 from backend.agents.report.nodes import render_markdown
 from backend.agents.report.schemas import FinalReport
 from backend.app.config import Settings, get_settings
@@ -41,6 +42,11 @@ from backend.app.services.auth import decode_access_token
 router = APIRouter(prefix="/runs", tags=["runs"])
 
 
+@router.get("/prompt-options")
+async def prompt_options():
+    return OPTIONS
+
+
 @router.post(
     "",
     response_model=AnalysisRunResponse,
@@ -55,11 +61,20 @@ async def create_analysis_run(
     redis: Annotated[Redis, Depends(get_redis)],
 ) -> AnalysisRun:
     """Create an analysis run and schedule its graph outside the request handler."""
+    if request_data.context_run_id:
+        parent = await run_service.get_run(session, current_user, request_data.context_run_id)
+        if parent is None or parent.project_id != request_data.project_id:
+            raise HTTPException(404, "Previous run unavailable in this project")
+        if parent.status != "completed" or not parent.report:
+            raise HTTPException(409, "Previous run must have a completed report")
     run = await run_service.create_run(
         session,
         current_user,
         request_data.project_id,
         target_agent=request_data.target_agent,
+        context_run_id=request_data.context_run_id,
+        select_context="context_run_id" in request_data.model_fields_set,
+        prompt_option=request_data.prompt_option,
     )
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
@@ -91,9 +106,7 @@ async def list_analysis_runs(
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[AnalysisRun]:
     """List recent runs owned by the caller, optionally for one project."""
-    return await run_service.list_runs(
-        session, current_user, project_id=project_id, limit=limit
-    )
+    return await run_service.list_runs(session, current_user, project_id=project_id, limit=limit)
 
 
 @router.get("/{run_id}", response_model=AnalysisRunResponse)
@@ -205,9 +218,7 @@ async def run_events(
         return
 
     await websocket.accept()
-    await websocket.send_json(
-        {"event": "subscribed", "run_id": str(run_id), "status": run.status}
-    )
+    await websocket.send_json({"event": "subscribed", "run_id": str(run_id), "status": run.status})
     try:
         await run_service.stream_run_events(run_id, redis, websocket.send_text)
     except WebSocketDisconnect:
@@ -239,8 +250,6 @@ async def cancel_analysis_run(
     await redis.set(f"run:{run_id}:status", "cancelled")
     await redis.publish(
         f"run:{run_id}:events",
-        json.dumps(
-            {"run_id": str(run_id), "event": "run_cancelled", "status": "cancelled"}
-        ),
+        json.dumps({"run_id": str(run_id), "event": "run_cancelled", "status": "cancelled"}),
     )
     return run

@@ -102,6 +102,12 @@ async def generate_tests(state: RunState) -> dict[str, Any]:
     await _emit(state, "generate_tests", "running")
     targets = state.get("test_targets", [])
     prompt = build_test_generation_prompt(state.get("files", []), targets)
+    analysis = state.get("analysis")
+    if analysis is not None:
+        context = analysis.model_dump() if hasattr(analysis, "model_dump") else analysis
+        prompt += (
+            "\nRepository analysis (context):\n" + json.dumps(context, ensure_ascii=False)[:16000]
+        )
     try:
         response: LLMResponse = await call_llm(
             prompt,

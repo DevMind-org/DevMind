@@ -4,7 +4,6 @@ import { findProject, useLastReport, useProjects } from '../../api/hooks';
 import { api, type AgentStep } from '../../api/client';
 import { reportToIssues, aggregateAgentStatus } from '../../api/adapters';
 import { Button, ScoreRing, StatusBadge, PipelineIcon } from '../../components/common';
-import AnalysisModal from '../../components/common/AnalysisModal';
 
 const PIPELINE_AGENTS: { key: string; label: string }[] = [
   { key: 'code_analysis', label: 'Code Analysis' },
@@ -18,7 +17,6 @@ const PIPELINE_AGENTS: { key: string; label: string }[] = [
 export default function ProjectOverview() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const [analysisOpen, setAnalysisOpen] = useState(false);
   const { projects } = useProjects();
   const project = findProject(projects, projectId);
   const { report, runId } = useLastReport(projectId);
@@ -85,9 +83,9 @@ export default function ProjectOverview() {
           <Button
             variant="primary"
             icon={<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="white" strokeWidth="2"><path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" /></svg>}
-            onClick={() => setAnalysisOpen(true)}
+            onClick={() => navigate(`/projects/${projectId}/agents`)}
           >
-            Analyze Repository
+            Choose an agent
           </Button>
         </div>
       </div>
@@ -199,9 +197,7 @@ export default function ProjectOverview() {
         </div>
       </div>
 
-      {analysisOpen && (
-        <AnalysisModal projectName={project.name} projectId={project.id} onClose={() => setAnalysisOpen(false)} />
-      )}
+
     </div>
   );
 }

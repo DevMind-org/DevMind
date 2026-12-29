@@ -10,6 +10,7 @@ from redis.asyncio import Redis
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from backend.agents.prompt_options import selected_prompt
 from backend.agents.orchestrator.graph import build_resumable_graph, build_target_graph
 from backend.agents.runtime import (
     clear_event_callback,
@@ -36,6 +37,9 @@ async def create_run(
     project_id: UUID,
     *,
     target_agent: str | None = None,
+    context_run_id: UUID | None = None,
+    select_context: bool = False,
+    prompt_option: str = "default",
 ) -> AnalysisRun | None:
     """Create a pending run only for a project owned by the caller."""
     project = await session.scalar(
@@ -47,6 +51,9 @@ async def create_run(
     options: dict[str, object] = {}
     if target_agent is not None:
         options["target_agent"] = target_agent
+        options["prompt_option"] = prompt_option
+        if select_context:
+            options["context_run_id"] = str(context_run_id) if context_run_id else None
     run = AnalysisRun(project_id=project.id, status="pending", options=options)
     session.add(run)
     await session.commit()
@@ -98,9 +105,7 @@ async def list_run_steps(
     if run is None:
         return None
     result = await session.scalars(
-        select(AgentStep)
-        .where(AgentStep.run_id == run_id)
-        .order_by(AgentStep.created_at.asc())
+        select(AgentStep).where(AgentStep.run_id == run_id).order_by(AgentStep.created_at.asc())
     )
     return list(result.all())
 
@@ -267,6 +272,7 @@ async def _latest_completed_report(
     project_id: UUID,
     *,
     exclude_run_id: UUID,
+    selected_id: str | None = None,
 ) -> tuple[UUID, dict] | None:
     """Latest completed report of a project (context for targeted runs)."""
     async with session_factory() as session:
@@ -276,6 +282,7 @@ async def _latest_completed_report(
                 AnalysisRun.project_id == project_id,
                 AnalysisRun.status == "completed",
                 AnalysisRun.id != exclude_run_id,
+                *([AnalysisRun.id == UUID(selected_id)] if selected_id else []),
                 AnalysisRun.report.is_not(None),
             )
             .order_by(AnalysisRun.created_at.desc())
@@ -340,9 +347,16 @@ async def execute_run(
     }
 
     context_run_id: UUID | None = None
-    if target_agent is not None and not resume:
+    if (
+        target_agent is not None
+        and not resume
+        and ("context_run_id" not in options or options["context_run_id"])
+    ):
         found = await _latest_completed_report(
-            session_factory, project_id, exclude_run_id=run_id
+            session_factory,
+            project_id,
+            exclude_run_id=run_id,
+            selected_id=options.get("context_run_id"),
         )
         if found is not None:
             context_run_id, previous_report = found
@@ -356,7 +370,8 @@ async def execute_run(
                     await session.commit()
 
     try:
-        result = await graph.ainvoke(None if resume else initial_state, config)
+        with selected_prompt(target_agent, options.get("prompt_option", "default")):
+            result = await graph.ainvoke(None if resume else initial_state, config)
         report = result.get("final_report")
         if not isinstance(report, dict):
             raise RuntimeError("Orchestrator didn't produce a final report")
@@ -399,6 +414,14 @@ async def execute_run(
         return
 
     report = dict(report)
+    if target_agent:
+        report["invocation"] = {
+            "agent": target_agent,
+            "prompt": options.get("prompt_option", "default"),
+            "context_run_id": str(context_run_id)
+            if context_run_id
+            else options.get("context_run_id"),
+        }
     report["audit_summary"] = await _audit_summary(session_factory, run_id)
     async with session_factory() as session:
         run = await session.get(AnalysisRun, run_id)
