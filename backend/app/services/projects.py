@@ -43,3 +43,21 @@ async def get_project(
     return await session.scalar(
         select(Project).where(Project.id == project_id, Project.owner_id == owner.id)
     )
+
+
+async def delete_project(
+    session: AsyncSession,
+    owner: User,
+    project_id: UUID,
+) -> bool:
+    """Delete an owned project; FK cascades remove its runs/steps/approvals.
+
+    Audit rows keep a null run_id (SET NULL) so the trail survives.
+    Returns False when the project does not exist or belongs to another user.
+    """
+    project = await get_project(session, owner, project_id)
+    if project is None:
+        return False
+    await session.delete(project)
+    await session.commit()
+    return True

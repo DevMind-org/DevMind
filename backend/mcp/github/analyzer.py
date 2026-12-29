@@ -1,9 +1,11 @@
 import argparse
 import asyncio
+import base64
 import json
 import logging
 import re
 from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from urllib.parse import quote
 
 from .client import GitHubMCPClient, GitHubMCPError
 from .config import GITHUB_CONFIG, GitHubConfig
@@ -274,6 +276,79 @@ def _important_paths(paths: Iterable[Tuple[str, str]]) -> List[str]:
 	)[:MAX_IMPORTANT_FILES]
 
 
+_DOWNLOAD_NOTICE_RE = re.compile(
+	r"^successfully downloaded (?:text |binary )?file \(SHA: [0-9a-fA-F]{7,64}\)\s*$",
+	re.IGNORECASE,
+)
+
+
+def _is_download_notice(payload: Any) -> bool:
+	"""True when the MCP file tool returned only a download receipt, not content."""
+	if isinstance(payload, str):
+		return bool(_DOWNLOAD_NOTICE_RE.match(payload.strip()))
+	if isinstance(payload, list) and len(payload) == 1:
+		return _is_download_notice(payload[0])
+	if isinstance(payload, dict):
+		for key in ("content", "text"):
+			value = payload.get(key)
+			if isinstance(value, str) and _DOWNLOAD_NOTICE_RE.match(value.strip()):
+				return True
+	return False
+
+
+async def _fetch_file_via_rest(
+	owner: str,
+	repo: str,
+	path: str,
+	branch: Optional[str],
+	config: GitHubConfig,
+) -> Optional[str]:
+	"""Fallback: fetch real file text via the GitHub REST Contents API."""
+	import urllib.error
+	import urllib.request
+
+	token = config.require_token()
+	url = (
+		"https://api.github.com/repos/"
+		+ quote(owner, safe="")
+		+ "/"
+		+ quote(repo, safe="")
+		+ "/contents/"
+		+ quote(path, safe="/")
+	)
+	if branch:
+		url += "?ref=" + quote(branch, safe="")
+	request = urllib.request.Request(
+		url,
+		headers={
+			"Authorization": f"Bearer {token}",
+			"Accept": "application/vnd.github+json",
+			"User-Agent": "efficient-slm-se-assistant",
+		},
+	)
+	try:
+		with urllib.request.urlopen(request, timeout=20) as response:
+			payload = json.loads(response.read().decode("utf-8", errors="replace"))
+	except Exception as exc:  # noqa: BLE001 - fallback failure must not break ingestion
+		logger.warning(
+			"REST fallback for %s/%s:%s failed: %s",
+			owner, repo, path, str(exc).replace(token, "[REDACTED]"),
+		)
+		return None
+	if not isinstance(payload, dict) or payload.get("type") not in (None, "file"):
+		return None
+	content = payload.get("content")
+	encoding = str(payload.get("encoding") or "").lower()
+	if not isinstance(content, str):
+		return None
+	if encoding == "base64":
+		try:
+			return base64.b64decode(content, validate=False).decode("utf-8", errors="replace")
+		except Exception:  # noqa: BLE001
+			return None
+	return content
+
+
 def _limit_file_payload(payload: Any, max_chars: int) -> Tuple[Any, bool]:
 	if isinstance(payload, str):
 		if len(payload) > max_chars:
@@ -492,8 +567,16 @@ async def analyze_repository(
 				)
 				if not file_section["available"]:
 					continue
+				data = file_section["data"]
+				written_by_placeholder = _is_download_notice(data)
+				if written_by_placeholder:
+					rest_text = await _fetch_file_via_rest(
+						owner, repo, file_path, default_branch, config
+					)
+					if rest_text is not None:
+						data = rest_text
 				important_file_contents[file_path], _ = _limit_file_payload(
-					file_section["data"], config.max_file_chars
+					data, config.max_file_chars
 				)
 
 		branches = await _call_section(

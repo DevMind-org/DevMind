@@ -332,6 +332,31 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/github/repos": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Github Repos
+         * @description List repositories visible to the backend GitHub token via MCP.
+         *
+         *     Uses the secured runtime (`github.search_repositories`, allow-listed for
+         *     `code_analysis`) so policy and audit apply as for agent tool calls.
+         *     The MCP payload is normalized to the response schema; a missing or
+         *     failing MCP server surfaces as 502, never as fabricated data.
+         */
+        get: operations["list_github_repos_github_repos_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -549,6 +574,31 @@ export interface components {
             generated_at: string;
         } & {
             [key: string]: unknown;
+        };
+        /**
+         * GitHubRepoResponse
+         * @description One repository accessible to the configured GitHub token.
+         */
+        GitHubRepoResponse: {
+            /** Full Name */
+            full_name: string;
+            /** Name */
+            name: string;
+            /** Html Url */
+            html_url?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Language */
+            language?: string | null;
+            /**
+             * Private
+             * @default false
+             */
+            private: boolean;
+            /** Default Branch */
+            default_branch?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1246,6 +1296,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditLogResponse"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_github_repos_github_repos_get: {
+        parameters: {
+            query?: {
+                query?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubRepoResponse"][];
                 };
             };
             /** @description Validation Error */

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams } from 'react-router';
-import { mockIssues } from '../../data/mock/issues';
+// (mock issues removed during audit: real findings only)
 import { useLastReport } from '../../api/hooks';
 import { reportToIssues } from '../../api/adapters';
 import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
@@ -11,8 +11,8 @@ export default function Security() {
   const { projectId } = useParams();
   const [expanded, setExpanded] = useState<string | null>(null);
   const { report } = useLastReport(projectId);
-  const allIssues = report ? reportToIssues(report, projectId ?? '') : mockIssues.filter(i => i.projectId === projectId || i.projectId === 'proj-1').map(i => ({ ...i, projectId: projectId ?? i.projectId }));
-  const secIssues = report ? allIssues.filter(i => i.severity === 'high' || i.severity === 'critical') : allIssues.filter(i => i.category === 'security');
+  const allIssues = report ? reportToIssues(report, projectId ?? '') : [];
+  const secIssues = allIssues.filter(i => i.severity === 'high' || i.severity === 'critical');
 
   const summary = [
     { label: 'Critical', count: 0, color: 'text-slate-400' },

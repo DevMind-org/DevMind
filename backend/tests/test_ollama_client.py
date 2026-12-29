@@ -208,6 +208,13 @@ async def test_llm_test_endpoint_calls_both_allow_listed_models(
     monkeypatch.setattr(llm_router, "generate", fake_generate)
 
     for model in (DEFAULT_MODEL, PHI4_MINI_MODEL):
+        # OpenAI-compatible probe used by some clients against the API port.
+        models = await client.get("/llm/v1/models")
+        assert models.status_code == 200
+        payload = models.json()
+        assert payload["object"] == "list"
+        assert all(item["id"] for item in payload["data"])
+
         response = await client.post("/llm/test", json={"prompt": "hello", "model": model})
         assert response.status_code == 200
         assert response.json()["model"] == model

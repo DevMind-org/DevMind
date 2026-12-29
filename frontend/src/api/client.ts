@@ -11,6 +11,7 @@ export type Approval = Schemas["ApprovalResponse"];
 export type AuditLog = Schemas["AuditLogResponse"];
 export type FinalReport = Schemas["FinalReport"];
 export type AgentStep = Schemas["AgentStepResponse"];
+export type GitHubRepo = Schemas["GitHubRepoResponse"];
 
 /** Token storage shared by the app shell, pages and hooks. */
 export const TOKEN_KEY = "access_token";
@@ -120,6 +121,23 @@ export class ApiClient {
       method: "POST",
       body: JSON.stringify({ name, repo_url: repoUrl || null }),
     });
+  }
+
+  async deleteProject(projectId: string): Promise<void> {
+    const headers = new Headers();
+    if (this.#token) headers.set("Authorization", `Bearer ${this.#token}`);
+    const response = await fetch(`${API_BASE_URL}/projects/${projectId}`, {
+      method: "DELETE",
+      headers,
+    });
+    if (!response.ok) {
+      throw new ApiError(response.status, await parseError(response));
+    }
+  }
+
+  // -- GitHub (MCP, read-only) --------------------------------------------
+  listGithubRepos(query = "user:@me"): Promise<GitHubRepo[]> {
+    return this.#request<GitHubRepo[]>(`/github/repos?query=${encodeURIComponent(query)}`);
   }
 
   // -- Runs ---------------------------------------------------------------

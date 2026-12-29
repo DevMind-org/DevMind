@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { api, type AnalysisRun as ApiRun, type FinalReport } from "./client";
 import { adaptProject, isRealProjectId } from "./adapters";
-import { mockProjects } from "../data/mock/projects";
+// (mock projects removed during audit wave 2: API-only, honest empties)
 import type { Project as MockProject } from "../types";
 
 export interface ProjectsState {
@@ -15,7 +15,7 @@ export interface ProjectsState {
 /** Real projects (adapted) when the API answers, mock projects otherwise. */
 export function useProjects(): ProjectsState {
   const [state, setState] = useState<ProjectsState>({
-    projects: mockProjects,
+    projects: [],
     isReal: false,
     loading: true,
   });
@@ -44,7 +44,7 @@ export function useProjects(): ProjectsState {
           loading: false,
         });
       } catch {
-        if (!cancelled) setState({ projects: mockProjects, isReal: false, loading: false });
+        if (!cancelled) setState({ projects: [], isReal: false, loading: false });
       }
     })();
     return () => {
@@ -58,10 +58,7 @@ export function useProjects(): ProjectsState {
 /** Find one project (real or mock) by id from the hybrid list. */
 export function findProject(projects: MockProject[], projectId: string | undefined): MockProject | undefined {
   if (!projectId) return undefined;
-  return (
-    projects.find((p) => p.id === projectId) ??
-    mockProjects.find((p) => p.id === projectId)
-  );
+  return projects.find((p) => p.id === projectId);
 }
 
 export interface LastReportState {

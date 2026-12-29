@@ -34,6 +34,18 @@ async def list_projects(
     return await project_service.list_projects(session, current_user)
 
 
+@router.delete("/{project_id}", status_code=status.HTTP_204_NO_CONTENT)
+async def delete_project(
+    project_id: UUID,
+    session: Annotated[AsyncSession, Depends(get_db)],
+    current_user: Annotated[User, Depends(get_current_user)],
+) -> None:
+    """Delete an owned project and its runs (404 for foreign/missing ids)."""
+    deleted = await project_service.delete_project(session, current_user, project_id)
+    if not deleted:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
+
+
 @router.get("/{project_id}", response_model=ProjectResponse)
 async def read_project(
     project_id: UUID,

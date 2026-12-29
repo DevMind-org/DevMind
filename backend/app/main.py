@@ -9,7 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from backend.app.config import get_settings
 from backend.app.db import SessionLocal, create_tables, engine
 from backend.app.redis_client import create_redis_client
-from backend.app.routers import approvals, audit, auth, health, llm, projects, runs
+from backend.app.routers import approvals, audit, auth, github, health, llm, projects, runs
 from backend.mcp.client import close_mcp_manager
 from backend.security.approval import configure_approval_session_factory
 from backend.security.audit import configure_audit_session_factory
@@ -56,6 +56,12 @@ def create_app() -> FastAPI:
     application.include_router(runs.router)
     application.include_router(approvals.router)
     application.include_router(audit.router)
+    application.include_router(github.router)
+
+    # OpenAI-compatible probe some clients send to the API port root.
+    from backend.app.routers.llm import list_models as _list_models_root
+
+    application.get("/v1/models")(_list_models_root)
     return application
 
 

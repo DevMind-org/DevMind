@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
-import { mockNotifications } from '../../data/mock/notifications';
+// mock notifications removed (audit wave 2): activity derived from real runs below
 import { useProjects } from '../../api/hooks';
+import { api, type AnalysisRun } from '../../api/client';
 import DemoBadge from '../../components/DemoBadge';
 import { MetricCard, StatusBadge, Button } from '../../components/common';
 import AnalysisModal from '../../components/common/AnalysisModal';
@@ -16,36 +17,46 @@ export default function Dashboard() {
   const navigate = useNavigate();
   const [analysisModalOpen, setAnalysisModalOpen] = useState(false);
   const { projects, isReal } = useProjects();
+  const [allRuns, setAllRuns] = useState<AnalysisRun[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    api().listRuns().then((r) => { if (!cancelled) setAllRuns(r); }).catch(() => { if (!cancelled) setAllRuns([]); });
+    return () => { cancelled = true; };
+  }, []);
+  const recentRuns = allRuns.slice(0, 6);
+  const activeRuns = allRuns.filter((r) => r.status === 'running' || r.status === 'pending');
+  const completedRuns = allRuns.filter((r) => r.status === 'completed');
+  const pendingApprovals = allRuns.filter((r) => r.status === 'approval_required').length;
+  const runCount = allRuns.length;
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   const stats = [
-    { label: 'Projects', value: projects.length, sub: isReal ? 'From the backend' : 'Demo data', icon: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' },
-    { label: 'Analyses', value: 24, sub: 'This month', icon: 'M22 12h-4l-3 9L9 3l-3 9H2' },
-    { label: 'Open Issues', value: 37, sub: '5 high severity', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
-    { label: 'Avg Coverage', value: '78%', sub: '+3% from last week', icon: 'M9 11l3 3L22 4' },
-    { label: 'Security Findings', value: 12, sub: '1 critical', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
-    { label: 'AI Agent Runs', value: 184, sub: 'Last 30 days', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' },
+    { label: 'Projects', value: projects.length, sub: isReal ? 'From the backend' : 'Backend unreachable', icon: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' },
+    { label: 'Analyses', value: runCount, sub: isReal ? 'Real runs in DB' : 'Backend unreachable', icon: 'M22 12h-4l-3 9L9 3l-3 9H2' },
+    { label: 'In progress', value: activeRuns.length, sub: activeRuns.length ? 'Running now' : 'Nothing running', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
+    { label: 'Completed', value: completedRuns.length, sub: 'Finished pipelines', icon: 'M9 11l3 3L22 4' },
+    { label: 'Approvals waiting', value: pendingApprovals, sub: pendingApprovals ? 'Needs your decision' : 'Nothing pending', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
+    { label: 'Recent runs', value: recentRuns.length, sub: 'Latest activity', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' },
   ];
 
-  const recentActivity = [
-    { icon: '🔍', text: 'E-commerce API analyzed', sub: '12 minutes ago', color: 'text-blue-primary' },
-    { icon: '✅', text: 'Code review completed on Payment Platform', sub: '1 hour ago', color: 'text-emerald-600' },
-    { icon: '🧪', text: '12 tests generated for UserService', sub: '1 hour ago', color: 'text-cyan-hover' },
-    { icon: '🛡', text: 'Security scan completed — 3 findings', sub: '2 hours ago', color: 'text-amber-600' },
-    { icon: '🔀', text: 'Pull request #42 created', sub: '2 hours ago', color: 'text-purple-600' },
-    { icon: '🚀', text: 'CI pipeline #182 completed', sub: '3 hours ago', color: 'text-emerald-600' },
-  ];
+  const recentActivity = recentRuns.length
+    ? recentRuns.map((r) => ({
+        icon: r.status === 'completed' ? '✅' : r.status === 'failed' ? '✗' : '⟳',
+        text: `Run ${r.id.slice(0, 8)} — ${r.status}`,
+        sub: new Date(r.created_at).toLocaleString(),
+        color: 'text-blue-primary',
+      }))
+    : [{ icon: '—', text: 'No runs yet', sub: 'Launch a pipeline from AI Agents', color: 'text-slate-400' }];
 
-  const aiTimeline = [
-    { time: '14:02', agent: 'Code Analysis Agent', project: 'E-commerce API', tokens: '3,774', status: 'success' },
-    { time: '14:05', agent: 'Test Generation Agent', project: 'E-commerce API', tokens: '6,267', status: 'success' },
-    { time: '14:08', agent: 'Debugging Agent', project: 'E-commerce API', tokens: '3,000', status: 'success' },
-    { time: '14:11', agent: 'Code Review Agent', project: 'E-commerce API', tokens: '5,314', status: 'success' },
-    { time: '13:30', agent: 'Code Analysis Agent', project: 'Payment Platform', tokens: '4,680', status: 'success' },
-    { time: '12:00', agent: 'Test Generation Agent', project: 'Recommendation Engine', tokens: '5,120', status: 'failed' },
-  ];
+  const aiTimeline = recentRuns.map((r) => ({
+    time: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
+    agent: 'Full Pipeline',
+    project: projects.find((p) => p.id === r.project_id)?.name ?? r.project_id.slice(0, 8),
+    tokens: r.report ? 'in report' : '—',
+    status: r.status === 'completed' ? 'success' : r.status === 'failed' ? 'failed' : 'running',
+  }));
 
   return (
     <div className="p-6 max-w-[1400px] mx-auto">

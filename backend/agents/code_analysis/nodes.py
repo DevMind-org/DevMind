@@ -65,8 +65,28 @@ def _github_repository(repo_url: str | None) -> tuple[str, str] | None:
     return owner, repo
 
 
+_DOWNLOAD_NOTICE_RE = re.compile(
+    r"^successfully downloaded (?:text |binary )?file \(SHA: [0-9a-fA-F]{7,64}\)\s*$",
+    re.IGNORECASE,
+)
+
+
+def _is_download_notice_text(value: Any) -> bool:
+    """True when a file payload is only the MCP download receipt, not content."""
+    if isinstance(value, str):
+        return bool(_DOWNLOAD_NOTICE_RE.match(value.strip()))
+    if isinstance(value, dict):
+        for key in ("content", "text"):
+            inner = value.get(key)
+            if isinstance(inner, str) and _DOWNLOAD_NOTICE_RE.match(inner.strip()):
+                return True
+    return False
+
+
 def _file_text(value: Any) -> str | None:
     """Extract bounded text returned by the GitHub MCP file-content tool."""
+    if _is_download_notice_text(value):
+        return None
     if isinstance(value, str):
         return value
     if not isinstance(value, dict):

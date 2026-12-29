@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { mockAgentRun } from '../../data/mock/agents';
+// (mock agent run removed in audit wave 2: real runs only)
 import { PageHeader, StatusBadge } from '../../components/common';
 import DemoBadge from '../../components/DemoBadge';
 import { api, type AgentStep, type AnalysisRun, type Approval } from '../../api/client';
@@ -13,52 +13,22 @@ const nodeColor = (type: string) =>
     ? 'bg-slate-800 text-white border-slate-700'
     : 'bg-blue-primary text-white border-blue-hover';
 
-function MockAgentRunView() {
-  const run = mockAgentRun;
-  const [selectedNode, setSelectedNode] = useState<AgentNode | null>(null);
-  const pipelineNodes = run.nodes.filter((n) => n.type !== 'control');
-
+function EmptyRunView() {
+  const { projectId } = useParams();
+  const navigate = useNavigate();
   return (
-    <div className="p-6 max-w-[1200px] mx-auto">
-      <PageHeader
-        title={`Agent Run #${run.id}`}
-        badge={<StatusBadge status={run.status} size="md" />}
-        subtitle={`${run.agentType} · ${run.timestamp}`}
-      />
-      <DemoBadge isReal={false} />
-      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6 mt-3">
-        {[
-          { label: 'Total Tokens', value: (run.inputTokens + run.outputTokens).toLocaleString() },
-          { label: 'Total Latency', value: `${run.latency}s` },
-          { label: 'Tool Calls', value: run.toolCalls },
-          { label: 'Model', value: run.model },
-        ].map((m) => (
-          <div key={m.label} className="bg-white border border-slate-200 rounded-lg p-3">
-            <div className="text-xs text-slate-500">{m.label}</div>
-            <div className="text-sm font-bold text-slate-800 mt-0.5">{m.value}</div>
-          </div>
-        ))}
-      </div>
-      <div className="bg-white border border-slate-200 rounded-lg p-5">
-        <h3 className="text-sm font-semibold text-slate-700 mb-4">Execution Timeline (demo)</h3>
-        <div className="space-y-3">
-          {pipelineNodes.map((node) => (
-            <button
-              key={node.id}
-              onClick={() => setSelectedNode(selectedNode?.id === node.id ? null : node)}
-              className="w-full flex items-center gap-3 text-sm text-left"
-            >
-              <span className="text-slate-700 flex-1">{node.name}</span>
-              {node.latency && <span className="text-xs text-slate-400 font-mono">{node.latency}s</span>}
-              <StatusBadge status={node.status} />
-            </button>
-          ))}
-        </div>
-        {selectedNode?.output && (
-          <p className="mt-4 text-xs font-mono bg-emerald-50 border border-emerald-200 rounded p-3 whitespace-pre-wrap">
-            {selectedNode.output}
-          </p>
-        )}
+    <div className="p-6 max-w-[800px] mx-auto">
+      <div className="bg-white border border-slate-200 rounded-lg p-8 text-center">
+        <h2 className="text-lg font-semibold text-slate-800 mb-2">Run not found (demo data removed)</h2>
+        <p className="text-sm text-slate-500 mb-4">
+          This link pointed to a mock run. Launch a real pipeline from the AI Agents page to see live execution.
+        </p>
+        <button
+          onClick={() => navigate(`/projects/${projectId}/agents`)}
+          className="px-4 py-2 rounded-md bg-blue-primary text-white text-sm font-semibold"
+        >
+          Go to AI Agents
+        </button>
       </div>
     </div>
   );
@@ -157,7 +127,7 @@ export default function AgentRun() {
     return [...byAgent.values()];
   }, [steps, events]);
 
-  if (!isReal) return <MockAgentRunView />;
+  if (!isReal) return <EmptyRunView />;
 
   const report = record(run?.report ?? null);
   const usage = Array.isArray(report.step_usage) ? (report.step_usage as Record<string, unknown>[]) : [];

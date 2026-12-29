@@ -109,11 +109,18 @@ class MCPClientManager:
         return await client.call_tool(tool, arguments)
 
     async def close(self) -> None:
-        """Close all persistent server connections."""
+        """Close all persistent server connections (best-effort per client)."""
         clients, self._clients = self._clients, {}
         self._tools.clear()
-        for client in clients.values():
-            await client.close()
+        for server, client in clients.items():
+            try:
+                await client.close()
+            except Exception:  # noqa: BLE001 - shutdown must never fail on one MCP client
+                import logging
+
+                logging.getLogger(__name__).exception(
+                    "MCP %s client failed to close cleanly; continuing shutdown", server
+                )
 
 
 class RuntimeMCPClient:

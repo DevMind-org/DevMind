@@ -171,7 +171,10 @@ class SonarQubeMCPClient:
             exit_stack, self._exit_stack = self._exit_stack, None
             self._session = None
             self._tools = None
-            await exit_stack.aclose()
+            try:
+                await asyncio.wait_for(exit_stack.aclose(), timeout=10)
+            except Exception:  # noqa: BLE001 - stdio cancel-scope cleanup can race on shutdown
+                logger.exception("SonarQube MCP stdio cleanup raised; continuing shutdown")
             logger.info("SonarQube MCP disconnected")
 
 

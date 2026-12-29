@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { useParams } from 'react-router';
-import { mockIssues } from '../../data/mock/issues';
+// (mock issues removed during audit: real findings only)
 import { useLastReport } from '../../api/hooks';
 import { reportToIssues } from '../../api/adapters';
 import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
@@ -23,7 +23,7 @@ export default function Issues() {
   };
 
   const { report } = useLastReport(projectId);
-  const allIssues = report ? reportToIssues(report, projectId ?? '') : mockIssues.filter(i => i.projectId === projectId || i.projectId === 'proj-1').map(i => ({ ...i, projectId: projectId ?? i.projectId }));
+  const allIssues = report ? reportToIssues(report, projectId ?? '') : [];
   const filtered = allIssues.filter(i => {
     if (category !== 'All' && i.category !== categoryMap[category]) return false;
     if (severity !== 'All' && i.severity !== severity.toLowerCase()) return false;

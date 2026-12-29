@@ -1,5 +1,5 @@
 import { useParams, useNavigate } from 'react-router';
-import { mockTestRuns } from '../../data/mock/tests';
+// (mock test runs removed during audit: report-to-tests only)
 import { useLastReport } from '../../api/hooks';
 import { reportToTestRuns, isRealProjectId } from '../../api/adapters';
 import { PageHeader, StatusBadge, Button } from '../../components/common';
@@ -8,7 +8,7 @@ export default function TestRun() {
   const { projectId, testRunId } = useParams();
   const navigate = useNavigate();
   const { report } = useLastReport(projectId);
-  const hybridRuns = report ? reportToTestRuns(report, projectId ?? '') : mockTestRuns.filter(r => r.projectId === projectId || r.projectId === 'proj-1').map(r => ({ ...r, projectId: projectId ?? r.projectId }));
+  const hybridRuns = report ? reportToTestRuns(report, projectId ?? '') : [];
   const run = hybridRuns.find(r => r.id === testRunId) ?? hybridRuns[0];
 
   if (!run) return <div className="p-6 text-slate-500">Test run not found</div>;

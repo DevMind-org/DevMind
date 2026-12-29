@@ -1,5 +1,5 @@
 import { PageHeader, MetricCard, StatusBadge } from '../../components/common';
-import { mockLLMOpsRuns, mockTokenUsageOverTime, mockLatencyOverTime } from '../../data/mock/llmops';
+import { mockTokenUsageOverTime, mockLatencyOverTime } from '../../data/mock/llmops'; // demo series (chart placeholders)
 import { useLatestReportAny } from '../../api/hooks';
 import { reportToLLMOpsRuns } from '../../api/adapters';
 import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
@@ -7,7 +7,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 
 export default function LLMOps() {
   const { report } = useLatestReportAny();
-  const runs = report ? reportToLLMOpsRuns(report) : mockLLMOpsRuns;
+  const runs = report ? reportToLLMOpsRuns(report) : [];
   const totalTokens = runs.reduce((s, r) => s + r.inputTokens + r.outputTokens, 0);
   const avgLatency = runs.length ? (runs.reduce((s, r) => s + r.latency, 0) / runs.length).toFixed(2) : '0.00';
   const successRate = runs.length ? Math.round((runs.filter(r => r.status === 'success').length / runs.length) * 100) : 0;

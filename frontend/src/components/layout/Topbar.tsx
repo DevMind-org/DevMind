@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router';
-import { mockNotifications } from '../../data/mock/notifications';
+// (mock notifications removed in audit wave 2: no notification backend yet)
 import { findProject, useProjects } from '../../api/hooks';
 import { clearStoredToken } from '../../api/client';
 import type { Project } from '../../types';
@@ -76,7 +76,7 @@ export default function Topbar({ onSearchOpen }: TopbarProps) {
   const userRef = useRef<HTMLDivElement>(null);
 
   const { projects } = useProjects();
-  const unread = mockNotifications.filter(n => !n.read).length;
+  const unread = 0;
   const crumbs = getBreadcrumbs(location.pathname, projectId, projects);
 
   useEffect(() => {
@@ -156,21 +156,8 @@ export default function Topbar({ onSearchOpen }: TopbarProps) {
                   <Icon d={icons.x} size={14} />
                 </button>
               </div>
-              <div className="max-h-80 overflow-y-auto">
-                {mockNotifications.map(n => (
-                  <div key={n.id} className={`px-4 py-3 border-b border-slate-50 hover:bg-slate-50 transition-colors ${!n.read ? 'bg-blue-50/40' : ''}`}>
-                    <div className="flex items-start gap-2">
-                      <span className={`mt-0.5 px-1.5 py-0.5 rounded text-xs font-medium flex-shrink-0 ${typeColor(n.type)}`}>
-                        {n.type}
-                      </span>
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-slate-800 leading-tight">{n.title}</div>
-                        <div className="text-xs text-slate-500 mt-0.5 leading-relaxed">{n.message}</div>
-                        <div className="text-xs text-slate-400 mt-1">{n.timestamp}</div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+              <div className="px-4 py-6 text-center text-sm text-slate-400">
+                No notifications yet — run completions and pending approvals will appear here once a backend feed exists.
               </div>
             </div>
           )}

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
+import { api } from '../../api/client';
+import { isRealProjectId } from '../../api/adapters';
 import { useProjects } from '../../api/hooks';
 import DemoBadge from '../../components/DemoBadge';
 import { Button, PageHeader, StatusBadge } from '../../components/common';
@@ -17,6 +19,22 @@ export default function Projects() {
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('All');
   const { projects: allProjects, isReal, loading } = useProjects();
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDelete = async (projectId: string, projectName: string) => {
+    if (!window.confirm(`Delete "${projectName}" and all its runs? This cannot be undone.`)) return;
+    setDeletingId(projectId);
+    setDeleteError(null);
+    try {
+      await api().deleteProject(projectId);
+      window.location.reload();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Delete failed');
+    } finally {
+      setDeletingId(null);
+    }
+  };
 
   const filtered = allProjects.filter(p => {
     const matchesSearch = p.name.toLowerCase().includes(search.toLowerCase()) ||
@@ -59,6 +77,7 @@ export default function Projects() {
       />
 
       <div className="mb-3"><DemoBadge isReal={isReal} />{loading && <span className="text-xs text-slate-400">Loading projects…</span>}</div>
+      {deleteError && <p className="mb-3 text-sm text-red-600" role="alert">{deleteError}</p>}
 
       {/* Filters */}
       <div className="flex items-center gap-3 mb-5 flex-wrap">
@@ -105,7 +124,27 @@ export default function Projects() {
                   <span className="text-xs text-slate-500 font-mono">{p.repo}</span>
                 </div>
               </div>
-              <StatusBadge status={p.status} />
+              <div className="flex items-center gap-2">
+                <StatusBadge status={p.status} />
+                {isRealProjectId(p.id) ? (
+                  <button
+                    type="button"
+                    disabled={deletingId === p.id}
+                    onClick={(e) => { e.stopPropagation(); void handleDelete(p.id, p.name); }}
+                    className="text-xs px-2 py-1 rounded border border-red-300 text-red-600 hover:bg-red-50 disabled:opacity-50"
+                    title="Delete this project and all its runs"
+                  >
+                    {deletingId === p.id ? 'Deleting…' : 'Delete'}
+                  </button>
+                ) : (
+                  <span
+                    className="text-xs px-2 py-1 rounded border border-slate-200 text-slate-400"
+                    title="Demo project — delete is disabled. Create a real project (local or GitHub URL) to get a Delete button."
+                  >
+                    Demo · no delete
+                  </span>
+                )}
+              </div>
             </div>
 
             <p className="text-xs text-slate-500 mb-4 leading-relaxed">{p.description}</p>

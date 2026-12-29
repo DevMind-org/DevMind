@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { mockAgents } from '../../data/mock/agents';
+import type { Agent } from '../../types';
+// Audit wave 2: local static agent sheets (names/descriptions only, no fake metrics, data/mock/agents.ts untouched)
 import { api, type AnalysisRun } from '../../api/client';
 import { isRealProjectId } from '../../api/adapters';
 import { PageHeader, StatusBadge } from '../../components/common';
@@ -9,10 +10,17 @@ export default function Agents() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const isReal = isRealProjectId(projectId);
-  const agents = isReal ? mockAgents : mockAgents.filter(a => a.projectId === projectId);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState<string | null>(null);
   const [realRuns, setRealRuns] = useState<AnalysisRun[]>([]);
+  const agents: Agent[] = [
+    { id: 'code-analysis', projectId: projectId ?? '', name: 'Code Analysis Agent', description: 'Analyzes source code and repository structure to identify quality issues.', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
+    { id: 'test-generation', projectId: projectId ?? '', name: 'Test Generation Agent', description: 'Generates tests and runs them in the Docker sandbox (pytest).', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
+    { id: 'debugging', projectId: projectId ?? '', name: 'Debugging Agent', description: 'Analyzes failing tests and suggests targeted fixes (verified in sandbox).', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
+    { id: 'code-review', projectId: projectId ?? '', name: 'Code Review Agent', description: 'Reviews findings, correctness, security and maintainability.', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
+    { id: 'documentation', projectId: projectId ?? '', name: 'Documentation Agent', description: 'Generates README sections, docstring and API notes.', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
+    { id: 'devops', projectId: projectId ?? '', name: 'DevOps Agent', description: 'Assesses CI/CD, Dockerfile and deployment readiness.', status: 'ready', model: 'backend SLM', lastRun: '—', toolCalls: 0, avgLatency: 0, totalRuns: realRuns.length },
+  ];
 
   useEffect(() => {
     if (!isReal) return;
@@ -102,10 +110,10 @@ export default function Agents() {
               </div>
             </div>
             <button
-              onClick={() => navigate(`/projects/${projectId}/agents/${realRuns[0]?.id ?? 'run-9281'}`)}
+              onClick={() => { if (realRuns[0]) navigate(`/projects/${projectId}/agents/${realRuns[0].id}`); }}
               className="w-full text-xs py-2 border border-blue-primary/30 text-blue-primary rounded-md hover:bg-blue-50 transition-colors font-medium"
             >
-              {isReal && realRuns[0] ? 'View Last Execution (real) →' : 'View Last Execution →'}
+              {realRuns[0] ? 'View Last Execution →' : 'No runs yet — use Run Full Pipeline above'}
             </button>
           </div>
         ))}

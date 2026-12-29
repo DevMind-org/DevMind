@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
-import { mockTestRuns } from '../../data/mock/tests';
+// (mock test runs removed during audit: report-to-tests only)
 import { useLastReport } from '../../api/hooks';
 import { reportToTestRuns } from '../../api/adapters';
 import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
@@ -13,9 +13,9 @@ export default function Tests() {
   const [tab, setTab] = useState('all');
 
   const { report } = useLastReport(projectId);
-  const allRuns = report ? reportToTestRuns(report, projectId ?? '') : mockTestRuns.filter(r => r.projectId === projectId || r.projectId === 'proj-1').map(r => ({ ...r, projectId: projectId ?? r.projectId }));
+  const allRuns = report ? reportToTestRuns(report, projectId ?? '') : [];
   const aiRuns = allRuns.filter(r => r.aiGenerated);
-  const latestRun = allRuns[0];
+  const latestRun = allRuns[0] ?? { passed: 0, failed: 0, skipped: 0, totalTests: 0, coverage: 0, name: '', status: 'pending', duration: '', environment: '', command: '', timestamp: '', aiGenerated: false, logs: [], failedTests: [] };
 
   const pieData = [
     { name: 'Passed', value: latestRun.passed, color: '#059669' },
