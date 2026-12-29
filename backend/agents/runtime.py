@@ -186,7 +186,7 @@ async def call_tool(
     # Semgrep must scan the files as-is: redacting assignment lines
     # (e.g. SECRET_KEY = "...") before the scan would destroy the very
     # patterns it is meant to detect. Audit/preflight still log redacted args.
-    _scan_raw_args = name == "semgrep.scan_files"
+    _scan_raw_args = name in {"semgrep.scan_files", "sandbox.run_tests"}
     tool_arguments = (arguments or {}) if _scan_raw_args else redact_object(arguments or {})
     logger = create_audit_logger()
     await logger.log_event(

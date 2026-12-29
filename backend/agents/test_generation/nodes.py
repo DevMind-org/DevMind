@@ -122,9 +122,25 @@ async def generate_tests(state: RunState) -> dict[str, Any]:
             generated = _parse_generated_tests(response.text)
         if not generated:
             generated = _fallback_tests(state)
-    except Exception:
-        await _emit(state, "generate_tests", "failed")
-        raise
+    except Exception as exc:
+        # SLM timeout/failure must not lose the whole step: fall back to a
+        # deterministic smoke test so the sandbox still proves importability.
+        fallback = _fallback_tests(state)
+        if not fallback:
+            await _emit(state, "generate_tests", "failed")
+            raise
+        errors: list[StepError] = list(state.get("errors", []))
+        errors.append(
+            {
+                "step": "generate_tests",
+                "message": f"SLM test generation failed, using deterministic fallback: {exc}",
+            }
+        )
+        await _emit(state, "generate_tests", "completed")
+        return {
+            "generated_test_files": fallback,
+            "errors": errors,
+        }
     await _emit(state, "generate_tests", "completed")
     return {
         "generated_test_files": generated,
