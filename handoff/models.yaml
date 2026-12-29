@@ -1,0 +1,35 @@
+# Reconstructed from the two adapter archives and the analysis handoff guide.
+# Null system prompts require the original training text before real inference.
+base_model: unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit
+rank: 16
+adapters:
+  stage1:
+    path: models/adapters/stage1
+    system_prompt: &analysis You are a code analysis agent. Reply with valid JSON only.
+  stage2:
+    path: models/adapters/stage2
+    system_prompt: *analysis
+  stage3:
+    path: models/adapters/stage3
+    system_prompt: "You are a security code analysis and patch assistant. Respond strictly with valid JSON matching keys: issue_id, problem, severity, blast_radius, patch, risk, needs_human."
+  stage4:
+    path: models/adapters/stage4
+    system_prompt: *analysis
+  t1:
+    path: models/adapters/t1
+    system_prompt: null
+  t2:
+    path: models/adapters/t2
+    system_prompt: null
+  t2_v4:
+    path: models/adapters/t2_v4
+    system_prompt: null
+  t3:
+    path: models/adapters/t3
+    system_prompt: null
+  t4:
+    path: models/adapters/t4
+    system_prompt: null
+  devops_v1:
+    path: models/adapters/devops_v1
+    system_prompt: null

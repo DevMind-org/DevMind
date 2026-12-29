@@ -45,6 +45,7 @@ evaluation/results/raw/
 
 # Local audit trail
 backend/security/audit/audit.log
+logs/inference.jsonl
 
 /data.md
 .ruff_cache

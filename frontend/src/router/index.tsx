@@ -24,6 +24,7 @@ import LLMOps from '../pages/LLMOps';
 import Settings from '../pages/Settings';
 
 export const router = createBrowserRouter([
+  { path: '/adapter-lab', lazy: async () => ({ Component: (await import('../pages/AdapterLab')).default }) },
   {
     path: '/login',
     Component: Login,

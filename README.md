@@ -1,5 +1,41 @@
 # Efficient SLMs for Intelligent Software Engineering, Testing, and DevOps
 
+## Run the adapter lab
+
+Use Python 3.13 and Node.js 22.12+ or 24. On Linux, macOS or WSL, clone the branch with `git clone --branch feat/adapter-lab --single-branch https://github.com/mohamediliasskaddar/DevMind.git`.
+
+For a fresh native Windows checkout, the upstream tree contains a document whose filename ends in a space. This PowerShell sequence checks out the lab directories and keeps Git’s normal path protection for subsequent commands.
+
+```powershell
+git clone --branch feat/adapter-lab --single-branch --no-checkout https://github.com/mohamediliasskaddar/DevMind.git DevMind-lab
+cd DevMind-lab
+git sparse-checkout set backend frontend handoff models orchestrator slm_server
+git -c core.protectNTFS=false read-tree -mu HEAD
+```
+
+From the repository root, activate a virtual environment and start the demo. On Linux, macOS or WSL, use `source .venv/bin/activate` and `export MOCK_SLM=1` for the corresponding PowerShell commands.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+npm ci --prefix frontend
+$env:MOCK_SLM = "1"
+python -m backend.demo
+```
+
+Open [the local adapter lab](http://127.0.0.1:5174/adapter-lab). Run the prefilled FastAPI snippet, inspect the generated tests and proposed debug-mode diff, then approve or reject the run. The Benchmarks & limits view reads the Markdown and JSON files in `handoff/evals/` on request. The reported Kaggle results come from the supplied guide. To exercise T3, add a Python traceback under the source editor. The first source file is focal. Additional files supply context. GitHub input supports small samples from public repositories.
+
+The launcher starts the SLM on port 8011, a dedicated FastAPI demo backend on 8010, and Vite on 5174. Run state and LangGraph approval checkpoints live in one backend process and expire on restart. Approval records the decision. Inference metrics are appended to `logs/inference.jsonl`. Mock runs use deterministic fixtures and record zero model tokens and VRAM. Run `python -m pytest -q slm_server/tests orchestrator/tests` with `MOCK_SLM=1` for the adapter lab suite.
+
+### Model handoff
+
+`handoff/models.yaml` configures the shared base, adapter paths and system prompts. This checkout reconstructs the registry from the available guide and adapter configs. The four analysis prompts are transcribed from the guide. Null prompts mark missing training text and block real inference for that adapter.
+
+On a CUDA host, install a compatible CUDA PyTorch build and `slm_server/requirements-gpu.txt`. Set `MOCK_SLM=0` in the environment or in `slm_server/.env`. The SLM loads a single Transformers base and adds PEFT adapters on demand. Run it with one worker. CPU input screening tries Meta Prompt Guard 2 and falls back to Protect AI on a model access error. Allow time for the first model download. The real path requires model access and a GPU smoke test.
+
+For real inference, copy each final adapter’s own `adapter_config.json` and `adapter_model.safetensors` into its configured directory. The supplied `adapters_v1.zip` contains stage1–4 and `results(1).zip` contains t1–4. The checkpoint and cache directories are training artifacts. The `t2_v4` variant and `devops_v1` have reserved paths. The original manifest, testing system prompts, evaluation JSON and those two weight sets were absent from the supplied archives. The local weights stay outside Git.
+
 ## 1. Objective
 
 The project aims to design and implement an AI-powered software engineering assistant based on Small Language Models (SLMs) such as **Qwen** and **Phi**, with a particular focus on:
