@@ -47,15 +47,18 @@ interface SidebarProps {
 export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const { projectId } = useParams();
   const location = useLocation();
-  const { projects } = useProjects();
+  const { projects, loading: projectsLoading } = useProjects();
   const currentProject = findProject(projects, projectId) ?? null;
+  // Always show project tabs on a project route (even while the list loads
+  // or if the project belongs to another account) — never silently hide them.
+  const showProjectNav = !!projectId;
 
   const globalNav: NavItem[] = [
     { label: 'Overview', path: '/dashboard', icon: <Icon d={icons.grid} /> },
     { label: 'Projects', path: '/projects', icon: <Icon d={icons.folder} /> },
   ];
 
-  const projectNav: NavItem[] = currentProject ? [
+  const projectNav: NavItem[] = showProjectNav ? [
     { label: 'Overview', path: `/projects/${projectId}`, icon: <Icon d={icons.home} /> },
     { label: 'Repository', path: `/projects/${projectId}/repository`, icon: <Icon d={icons.code} /> },
     { label: 'Code Analysis', path: `/projects/${projectId}/analysis`, icon: <Icon d={icons.activity} /> },
@@ -146,9 +149,15 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
           </NavLink>
         ))}
 
-        {currentProject && (
+        {showProjectNav && (
           <>
-            <SectionLabel label={collapsed ? '' : currentProject.name.length > 14 ? currentProject.name.substring(0, 14) + '…' : currentProject.name} />
+            <SectionLabel label={collapsed ? '' : currentProject ? (currentProject.name.length > 14 ? currentProject.name.substring(0, 14) + '…' : currentProject.name) : (projectsLoading ? 'Loading…' : 'This project')} />
+            {projectsLoading && <div className="px-3 py-1 text-xs text-sidebar-muted">Loading project…</div>}
+            {!projectsLoading && !currentProject && (
+              <div className="px-3 py-1 text-xs text-sidebar-muted">
+                Project not in your list (check you’re signed in with the owner account).
+              </div>
+            )}
             {projectNav.map(item => (
               <NavLink
                 key={item.path}

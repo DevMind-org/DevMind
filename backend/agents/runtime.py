@@ -183,7 +183,11 @@ async def call_tool(
                 request_id=request.request_id,
             )
 
-    tool_arguments = redact_object(arguments or {})
+    # Semgrep must scan the files as-is: redacting assignment lines
+    # (e.g. SECRET_KEY = "...") before the scan would destroy the very
+    # patterns it is meant to detect. Audit/preflight still log redacted args.
+    _scan_raw_args = name == "semgrep.scan_files"
+    tool_arguments = (arguments or {}) if _scan_raw_args else redact_object(arguments or {})
     logger = create_audit_logger()
     await logger.log_event(
         run_id=run_id,
@@ -191,7 +195,7 @@ async def call_tool(
         action="tool_call",
         decision="allowed",
         status="preflight",
-        args={"tool": name, "arguments": tool_arguments},
+        args={"tool": name, "arguments": redact_object(arguments or {})},
     )
 
     try:
@@ -241,6 +245,11 @@ async def call_tool(
         raise
 
     safe_result = redact_object(result)
+    # Fixture files are internal state that later feeds the Semgrep scan;
+    # redacting them here would erase secret-assignment lines before
+    # detection. Audit below still uses the redacted copy. LLM prompts
+    # are redacted separately in call_llm.
+    return_result = result if name == "load_fixture_files" else safe_result
     audit_result = _bounded_audit_result(safe_result)
     await logger.log_event(
         run_id=run_id,
@@ -251,7 +260,7 @@ async def call_tool(
         args={"tool": name},
         result=audit_result,
     )
-    return safe_result
+    return return_result
 
 
 def _bounded_audit_result(result: Any, max_chars: int = 20_000) -> Any:
