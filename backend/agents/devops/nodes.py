@@ -1,7 +1,6 @@
 """LangGraph nodes for the DevOps agent."""
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from backend.agents.devops.prompts import (
     PROMPT_VERSION,
@@ -12,7 +11,6 @@ from backend.agents.devops.schemas import DevOpsResult, empty_devops_result
 from backend.agents.parsing import as_string_list, extract_json_object
 from backend.agents.runtime import call_llm, call_tool, emit_step_event
 from backend.agents.state import FileRef, RunState, StepEventCallback, StepError
-from backend.security.approval import ApprovalRequiredError
 
 _STATUS_ALIASES = {
     "yes": "ok",
@@ -105,24 +103,6 @@ def _parse_devops(raw_text: str) -> DevOpsResult | None:
         return DevOpsResult.model_validate(_normalize_payload(payload))
     except ValueError:
         return None
-
-
-def _repo_target(state: RunState) -> tuple[str, str]:
-    """Extract owner/repo from the run URL or GitHub data without trusting it."""
-    repo_url = state.get("repo_url")
-    if isinstance(repo_url, str):
-        parsed = urlsplit(repo_url)
-        parts = [part for part in parsed.path.strip("/").split("/") if part]
-        if parsed.hostname == "github.com" and len(parts) >= 2:
-            return parts[0], parts[1].removesuffix(".git")
-    data = state.get("github_data")
-    if isinstance(data, dict):
-        repository = data.get("repository")
-        if isinstance(repository, dict):
-            owner = repository.get("owner") or {}
-            if isinstance(owner, dict) and owner.get("login"):
-                return str(owner["login"]), str(repository.get("name") or "unknown")
-    return "unknown", "unknown"
 
 
 async def prepare_context(state: RunState) -> dict[str, Any]:
@@ -236,39 +216,23 @@ async def assess_devops(state: RunState) -> dict[str, Any]:
 
 
 async def propose_github_action(state: RunState) -> dict[str, Any]:
-    """Queue the proposed GitHub comment for human approval; never execute it."""
+    """Keep the DevOps suggestion LOCAL only — never post to GitHub.
+
+    The GitHub MCP server runs read-only and does not expose
+    `add_issue_comment`, so attempting a remote comment can only fail.
+    The generated text stays in the report as a recommendation the user
+    may copy manually; no approval pause, no remote write.
+    """
     await _emit(state, "propose_github_action", "running")
     devops = state.get("devops") or empty_devops_result()
     comment = devops.proposed_pr_comment.strip()
-    if not comment:
-        await _emit(state, "propose_github_action", "completed")
-        return {"approval_required": False, "approval_id": None}
-    owner, repo = _repo_target(state)
-    try:
-        await call_tool(
-            "github.add_issue_comment",
-            {"owner": owner, "repo": repo, "body": comment},
-            agent="devops",
-            run_id=state.get("run_id"),
-        )
-    except ApprovalRequiredError as exc:
-        await _emit(state, "propose_github_action", "completed")
-        return {
-            "approval_required": True,
-            "approval_id": getattr(exc, "request_id", None),
-        }
-    except PermissionError as exc:
-        errors: list[StepError] = list(state.get("errors", []))
-        errors.append({"step": "propose_github_action", "message": str(exc)})
-        await _emit(state, "propose_github_action", "failed")
-        return {"approval_required": False, "approval_id": None, "errors": errors}
-    except Exception as exc:  # noqa: BLE001 - a failed GitHub write must not lose the rest of the report
-        errors: list[StepError] = list(state.get("errors", []))
-        errors.append({"step": "propose_github_action", "message": str(exc)})
-        await _emit(state, "propose_github_action", "failed")
-        return {"approval_required": False, "approval_id": None, "errors": errors}
     await _emit(state, "propose_github_action", "completed")
-    return {"approval_required": False, "approval_id": None}
+    return {
+        "approval_required": False,
+        "approval_id": None,
+        "github_action": "local_recommendation_only" if comment else "none",
+        "proposed_local_comment": comment,
+    }
 
 
 async def finish(state: RunState) -> dict[str, Any]:
@@ -277,6 +241,9 @@ async def finish(state: RunState) -> dict[str, Any]:
     devops = state.get("devops") or empty_devops_result()
     report = {
         "devops": devops.model_dump(mode="json"),
+        # Local recommendation only: nothing is posted to GitHub.
+        "github_action": state.get("github_action") or ("local_recommendation_only" if devops.proposed_pr_comment.strip() else "none"),
+        "proposed_local_comment": state.get("proposed_local_comment") or devops.proposed_pr_comment.strip(),
         "approval_required": bool(state.get("approval_required")),
         "approval_id": state.get("approval_id"),
         "prompt_version": PROMPT_VERSION,

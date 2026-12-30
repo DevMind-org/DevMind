@@ -192,10 +192,10 @@ async def test_passing_tests_skip_debug_agent(client: AsyncClient, monkeypatch) 
     assert report_response.json()["debug_report"] is None
 
 
-async def test_approval_pauses_run_and_approval_resumes_it(
+async def test_devops_proposal_stays_local_and_run_completes(
     client: AsyncClient, monkeypatch
 ) -> None:
-    """A DevOps GitHub-write proposal pauses the run; approving resumes it."""
+    """DevOps comment text stays local: no approval pause, run completes."""
     patch_pipeline(monkeypatch)
     from backend.agents.devops import nodes as devops
 
@@ -206,112 +206,18 @@ async def test_approval_pauses_run_and_approval_resumes_it(
         )
 
     monkeypatch.setattr(devops, "call_llm", devops_llm)
-
-    class FakeManager:
-        async def invoke(self, *_args: Any, **_kwargs: Any) -> dict[str, Any]:
-            return {"commented": True}
-
-    monkeypatch.setattr(
-        "backend.mcp.client.get_mcp_manager", lambda: FakeManager()
-    )
 
     headers, project_id = await _auth_and_project(client, "resume-owner@example.com")
     run = await _start_run(client, headers, project_id)
 
     read = await client.get(f"/runs/{run['id']}", headers=headers)
-    assert read.json()["status"] == "approval_required"
-
-    approvals = await client.get("/approvals", headers=headers)
-    assert approvals.status_code == 200
-    pending = approvals.json()
-    assert len(pending) == 1
-    assert pending[0]["action"] == "github.add_issue_comment"
-    assert pending[0]["run_id"] == run["id"]
-    approval_id = pending[0]["id"]
-
-    approved = await client.post(f"/approvals/{approval_id}/approve", headers=headers)
-    assert approved.status_code == 200
-    assert approved.json()["status"] == "approved"
-
-    resumed = await client.get(f"/runs/{run['id']}", headers=headers)
-    assert resumed.json()["status"] == "completed"
-    report = resumed.json()["report"]
-    assert report["status"] == "completed"
+    assert read.json()["status"] == "completed"
+    report = read.json()["report"]
+    assert report["status"] in ("completed", "partial")
     assert report["devops"]["proposed_pr_comment"] == "Please review CI."
-
-    async with app.state.session_factory() as session:
-        approval = await session.get(Approval, UUID(approval_id))
-    assert approval is not None
-    assert approval.status == "consumed"
-
-
-async def test_failed_github_write_after_approval_keeps_rest_of_report(
-    client: AsyncClient, monkeypatch
-) -> None:
-    """An approved GitHub write failing at execution does not abort the pipeline."""
-    patch_pipeline(monkeypatch)
-    from backend.agents.devops import nodes as devops
-
-    async def devops_llm(_prompt: str, **_kwargs: Any):
-        return model_response(
-            '{"ci_workflow_suggestions":["Add pytest workflow"],'
-            '"dockerfile_observations":[],"deployment_readiness":[],'
-            '"proposed_pr_comment":"Please review CI."}'
-        )
-
-    monkeypatch.setattr(devops, "call_llm", devops_llm)
-
-    class FailingManager:
-        async def invoke(self, *_args: Any, **_kwargs: Any) -> dict[str, Any]:
-            raise RuntimeError("Set GITHUB_TOKEN before connecting")
-
-    monkeypatch.setattr("backend.mcp.client.get_mcp_manager", lambda: FailingManager())
-
-    headers, project_id = await _auth_and_project(client, "write-fail@example.com")
-    run = await _start_run(client, headers, project_id)
-
+    # No remote approval was created for a local-only recommendation.
     approvals = await client.get("/approvals", headers=headers)
-    approval_id = approvals.json()[0]["id"]
-    approved = await client.post(f"/approvals/{approval_id}/approve", headers=headers)
-    assert approved.status_code == 200
-
-    report_response = await client.get(f"/runs/{run['id']}/report", headers=headers)
-    assert report_response.status_code == 200
-    report = report_response.json()
-    # The pipeline continued past the failed write: DevOps and documentation exist.
-    assert report["devops"]["ci_workflow_suggestions"] == ["Add pytest workflow"]
-    assert report["documentation"]["readme_sections"]
-    assert any(
-        error["step"] == "propose_github_action" for error in report["errors"]
-    )
-
-
-async def test_rejecting_approval_cancels_paused_run(
-    client: AsyncClient, monkeypatch
-) -> None:
-    """Rejecting the pending action cancels the paused run."""
-    patch_pipeline(monkeypatch)
-    from backend.agents.devops import nodes as devops
-
-    async def devops_llm(_prompt: str, **_kwargs: Any):
-        return model_response(
-            '{"ci_workflow_suggestions":[],"dockerfile_observations":[],'
-            '"deployment_readiness":[],"proposed_pr_comment":"Please review CI."}'
-        )
-
-    monkeypatch.setattr(devops, "call_llm", devops_llm)
-
-    headers, project_id = await _auth_and_project(client, "reject-owner@example.com")
-    run = await _start_run(client, headers, project_id)
-
-    approvals = await client.get("/approvals", headers=headers)
-    approval_id = approvals.json()[0]["id"]
-
-    rejected = await client.post(f"/approvals/{approval_id}/reject", headers=headers)
-    assert rejected.status_code == 200
-
-    read = await client.get(f"/runs/{run['id']}", headers=headers)
-    assert read.json()["status"] == "cancelled"
+    assert approvals.json() == []
 
 
 async def test_step_events_are_published_to_redis(

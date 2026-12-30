@@ -491,12 +491,14 @@ async def parse_result(state: RunState) -> dict[str, Any]:
     if semgrep_findings:
         result = _merge_findings(list(semgrep_findings), result)
     # Deterministic technology detection (evidence-backed, no LLM).
+    from backend.agents.code_analysis.schemas import DetectedTechnology
     from backend.agents.tech_detection import detect_technologies
 
     paths = [str(f.get("path")) for f in state.get("files", []) if isinstance(f, dict)]
     detected = detect_technologies(paths)
     if detected:
-        result = result.model_copy(update={"technologies_detected": detected})
+        validated = [DetectedTechnology.model_validate(d) for d in detected]
+        result = result.model_copy(update={"technologies_detected": validated})
     await _emit(state, "parse_result", "completed")
     return {
         "analysis": result,

@@ -38,25 +38,11 @@ _DEFAULT_POLICIES: dict[str, Any] = {
             "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
             "requires_approval": [],
         },
+        # DevOps is LOCAL-ONLY: no remote GitHub writes (see policies.yaml).
         "devops": {
-            "tools": [
-                "load_fixture_files",
-                "github.push",
-                "github.push_files",
-                "github.add_issue_comment",
-                "github.add_reply_to_pull_request_comment",
-                "github.merge",
-                "github.create_pull_request",
-            ],
+            "tools": ["load_fixture_files"],
             "llm_models": ["qwen2.5-coder:7b", "phi4-mini:latest"],
-            "requires_approval": [
-                "github.push",
-                "github.push_files",
-                "github.add_issue_comment",
-                "github.add_reply_to_pull_request_comment",
-                "github.merge",
-                "github.create_pull_request",
-            ],
+            "requires_approval": [],
         },
         "documentation": {
             "tools": ["load_fixture_files"],

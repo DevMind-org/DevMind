@@ -235,20 +235,14 @@ async def assess_quality(state: RunState) -> dict[str, Any]:
 
 
 async def run_devops(state: RunState) -> dict[str, Any]:
-    """Assess DevOps readiness; pause the run when a GitHub write needs approval."""
+    """Assess DevOps readiness locally; never pause for a remote GitHub write."""
 
     async def runner(current: RunState) -> dict[str, Any]:
-        result = await _run_sequence(
+        return await _run_sequence(
             current,
             "devops",
             [devops_prepare, assess_devops, propose_github_action, devops_finish],
         )
-        if result.get("approval_required"):
-            raise ApprovalRequiredError(
-                "Approval required before executing a GitHub write",
-                request_id=result.get("approval_id"),
-            )
-        return result
 
     return await _guarded(state, "devops", runner)
 
