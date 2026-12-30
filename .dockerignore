@@ -1,0 +1,10 @@
+**
+!requirements.txt
+!backend/
+!backend/__init__.py
+!backend/app/
+!backend/app/**
+!models/
+!models/__init__.py
+!models/serving/
+!models/serving/**

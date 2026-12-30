@@ -1,0 +1,135 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import 'tailwindcss';
+
+@theme {
+  --color-navy: #2b6fab;
+  /* --color-navy: #03045E;CAF0F8 */
+  --color-navy-800: #03045E;
+  --color-navy-700: #050880;
+  --color-blue-primary: #0077B6;
+   /* --color-blue-primary: #0077B6; active side bare  */
+   --color-blue-hov: #14c4e3  ; 
+  --color-blue-hover: #005f94;
+  --color-cyan-accent: #00B4D8;
+  --color-cyan-hover: #0090ae;
+  --color-blue-light: #90E0EF;
+  --color-cyan-pale: #CAF0F8;
+  --color-sidebar-text: rgba(255,255,255,0.85);
+  --color-sidebar-muted: rgba(255,255,255,0.45);
+  --font-sans: 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body, #root {
+  height: 100%;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: 'Inter', system-ui, sans-serif;
+  background: #f8fafc;
+  color: #0f172a;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+code, pre, .mono {
+  font-family: 'JetBrains Mono', 'Fira Code', monospace;
+}
+
+/* Scrollbar styling */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: #cbd5e1;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8;
+}
+
+/* Sidebar scrollbar */
+.sidebar-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,0.15);
+}
+
+/* Code viewer */
+.code-line {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12.5px;
+  line-height: 1.65;
+  white-space: pre;
+}
+
+/* Terminal log */
+.terminal {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 12px;
+  line-height: 1.7;
+  background: #0d1117;
+  color: #e6edf3;
+}
+
+/* Diff viewer */
+.diff-add {
+  background: rgba(46, 160, 67, 0.15);
+  border-left: 3px solid #2ea043;
+}
+.diff-remove {
+  background: rgba(248, 81, 73, 0.12);
+  border-left: 3px solid #f85149;
+}
+
+/* Pipeline node */
+.pipeline-node {
+  transition: all 0.15s ease;
+}
+.pipeline-node:hover {
+  transform: translateY(-1px);
+}
+
+/* Animated progress */
+@keyframes progress-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.6; }
+}
+.animate-progress {
+  animation: progress-pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.animate-spin-slow {
+  animation: spin-slow 2s linear infinite;
+}
+
+/* Agent graph */
+.agent-node {
+  transition: all 0.2s ease;
+  cursor: pointer;
+}
+.agent-node:hover {
+  filter: brightness(1.05);
+}
+
+/* Transition utilities */
+.transition-sidebar {
+  transition: width 0.2s ease, transform 0.2s ease;
+}
+
+
+
+

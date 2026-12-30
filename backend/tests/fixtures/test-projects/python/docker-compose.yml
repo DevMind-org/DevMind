@@ -1,0 +1,4 @@
+services:
+  python-demo:
+    build: .
+    command: ["python", "-m", "pytest", "-q"]

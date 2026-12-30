@@ -1,21 +1,50 @@
-node_modules/
-dist/
-build/
-.cache/
-.env*
-.vite/
-vite.config.*.timestamp-*
-*.tsbuildinfo
-*-debug.log*
-logs/
-*.log
-.claude-replay.*
-.tmp-*
-/.figma/design-context/
+.venv/
 
-# Platform-managed agentplat state, not project source. In the
-# client-initiated single-repo workspace layout (make's `Path: "."` spec) the
-# repo root IS the workspace root, so these land inside this repo rather than
-# beside it.
-/.plugins/
-/.opencode-skills/
+/backend/mcp/sonarqube/.env
+/z-private-archive/*
+
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.ipynb_checkpoints/
+
+# Node
+node_modules/
+frontend/dist/
+frontend-legacy/dist/
+*.tsbuildinfo
+
+# Secrets
+.env
+.env.*
+!.env.example
+backend/mcp/sonarqube/.env
+
+
+# Sonar scanner
+.scannerwork/
+
+# Models, adapters, large artifacts (store on HF Hub / Drive, not git)
+models/adapters/*
+!models/adapters/README.md
+*.safetensors
+*.gguf
+*.bin
+*.pt
+*.pth
+*.ckpt
+
+# Experiment outputs
+wandb/
+mlruns/
+outputs/
+evaluation/results/raw/
+
+
+
+# Local audit trail
+backend/security/audit/audit.log
+
+/data.md
+.ruff_cache

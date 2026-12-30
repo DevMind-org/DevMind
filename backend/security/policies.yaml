@@ -1,0 +1,106 @@
+agents:
+  default:
+    tools:
+      - load_fixture_files
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  code_analysis:
+    tools:
+      - load_fixture_files
+      - github.get_repository
+      - github.search_repositories
+      - github.get_repository_tree
+      - github.get_file_contents
+      - github.list_branches
+      - github.list_commits
+      - github.list_issues
+      - github.search_issues
+      - github.issue_read
+      - github.list_pull_requests
+      - github.search_pull_requests
+      - github.pull_request_read
+      - github.list_workflows
+      - github.actions_list
+      - github.list_workflow_runs
+      - github.list_code_scanning_alerts
+      - github.code_scanning_alerts
+      - github.list_dependabot_alerts
+      - github.dependabot_alerts
+      - sonarqube.get_project_quality_gate_status
+      - sonarqube.get_component_measures
+      - sonarqube.search_sonar_issues_in_projects
+      - sonarqube.search_security_hotspots
+      - sonarqube.search_duplicated_files
+      # Semgrep is the PRIMARY detector (local MCP container, read-only scan).
+      - semgrep.scan_files
+      - semgrep.scan_path
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  test_generation:
+    tools:
+      - sandbox.run_tests
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  review:
+    tools:
+      - load_fixture_files
+      - github.get_repository
+      - github.get_repository_tree
+      - github.get_file_contents
+      - github.list_pull_requests
+      - github.pull_request_read
+      - sonarqube.get_project_quality_gate_status
+      - sonarqube.search_sonar_issues_in_projects
+      - sonarqube.search_security_hotspots
+      - semgrep.scan_files
+      - semgrep.scan_path
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  debug:
+    tools:
+      - load_fixture_files
+      - sandbox.run_tests
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  devops:
+    # LOCAL ONLY: read/inspect the repo, never write to GitHub.
+    # Write tools were removed on purpose (MCP server is read-only and
+    # remote actions are out of scope); suggestions stay in the report.
+    tools:
+      - load_fixture_files
+      - github.get_repository
+      - github.get_repository_tree
+      - github.get_file_contents
+      - github.list_workflows
+      - github.actions_list
+      - github.list_workflow_runs
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []
+
+  documentation:
+    tools:
+      - load_fixture_files
+      - github.get_repository
+      - github.get_repository_tree
+      - github.get_file_contents
+    llm_models:
+      - qwen2.5-coder:7b
+      - phi4-mini:latest
+    requires_approval: []

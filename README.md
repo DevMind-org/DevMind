@@ -1,3 +1,278 @@
-# DevMind
+# Efficient SLMs for Intelligent Software Engineering, Testing, and DevOps
 
-Med Iliass Kaddar
+## 1. Objective
+
+The project aims to design and implement an AI-powered software engineering assistant based on Small Language Models (SLMs) such as **Qwen** and **Phi**, with a particular focus on:
+
+- Parameter-efficient fine-tuning
+- Low-resource inference
+- Token optimization
+- Software quality
+- Automated testing and DevOps
+
+The system will investigate how compact models can be specialized for software engineering tasks while reducing GPU memory consumption, inference latency, computational cost, and token usage compared with larger general-purpose LLMs.
+
+## 2. Main Research and Development Components
+
+- **SLM Benchmarking:** Compare Qwen, Phi, and other SLMs on software engineering tasks such as code generation, code completion, bug detection, code explanation, refactoring, and test generation.
+- **Efficient Fine-Tuning:** Use **Unsloth** with **LoRA**/**QLoRA** and other Parameter-Efficient Fine-Tuning (PEFT) techniques to specialize SLMs for software engineering using limited computational resources.
+- **Performance Optimization:** Investigate **quantization** *(storing numbers in smaller units)* (4/8-bit), KV cache, efficient attention, batching, context compression, prompt optimization, and token reduction, measuring latency, throughput, memory consumption, and cost.()
+- **Software Quality:** Automatically analyze code quality, maintainability, complexity, vulnerabilities, coding standards, and technical debt, with integration into static-analysis tools.
+- **Automated Testing:** Generate unit, integration, and API tests; analyze test coverage; generate regression tests; detect failing tests and propose fixes.
+- **Agentic Software Engineering:** Implement specialized agents using **LangGraph**, such as:
+    - Code Analysis
+    - Test Generation
+    - Debugging
+    - Documentation
+    - Code Review
+    - DevOps agents
+- **MCP Integration:** Use the **Model Context Protocol (MCP)** to provide controlled access to development tools, repositories, documentation, databases, issue trackers, testing frameworks, and DevOps infrastructure.
+- **DevOps/CI-CD:** Integrate the AI assistant into Git/GitHub and CI/CD pipelines for automated code review, test execution, quality assessment, documentation, and deployment assistance.
+- **LLMOps:** Monitor model versions, prompts, datasets, inference performance, token consumption, agent trajectories, and evaluation results.
+- **React Web Application:** Develop a web-based interface using **React/TypeScript** with a **FastAPI** backend, allowing developers to interact with AI agents and visualize code-quality and DevOps results.
+
+## 3. LLM Security
+
+Security will be a dedicated component of the project. The project will investigate and mitigate:
+
+- **Prompt Injection:** Direct and indirect prompt injection through source code, repositories, issues, and external documents.
+- **Jailbreaking:** Attempts to bypass model safety restrictions and guardrails.
+- **Data Leakage:** Unintended exposure of source code, credentials, API keys, and confidential project information.(exposing confidential data)
+- **Malicious Code Generation:** Generation of unsafe code or dangerous shell commands.
+- **MCP/Tool Security:** Excessive permissions and unauthorized tool execution.
+- **Supply-Chain Attacks:** Repository poisoning and compromised third-party dependencies.
+- **Insecure Output Handling:** Vulnerabilities present in generated code.
+- **Excessive Agent Autonomy:** Uncontrolled action execution without human oversight.
+
+> **Security Safeguards:** The system must enforce least-privilege access, sandboxed execution, tool allow-lists, input/output validation, secret filtering, human approval for sensitive operations, and complete audit logging.
+> 
+
+## 4. Experimental Evaluation
+
+The project will establish a reproducible benchmark covering the full lifecycle:
+
+`SLM` → `Fine-tuning` → `Quantization` → `Token Optimization` → `Agentic Workflow` → `Software Engineering Tasks`
+
+### Metrics
+
+| **Category** | **Evaluation Focus** |
+| --- | --- |
+| **Quality & Accuracy** | Code correctness, pass@k, unit-test pass rate, test coverage, bug-detection precision/recall/F1, code-quality metrics, vulnerability detection, compilation/execution success, hallucination/error rate |
+| **Performance & Cost** | Inference latency, Time-to-First-Token (TTFT), tokens/second, GPU/CPU memory, input/output token counts, cost per task, energy consumption (where measurable) |
+
+### Ablation Studies
+
+Ablation studies will systematically compare:
+
+1. **Base SLM** vs. **Fine-tuned SLM**
+2. **FP16** vs. **INT8 / INT4**
+3. **Standard** vs. **Optimized Prompting**
+4. **Full** vs. **Reduced Context**
+5. **Single-agent** vs. **Multi-agent**
+
+## 5. Expected Deliverables & Project Constraints
+
+### Platform Pipeline
+
+The final platform must provide an end-to-end workflow:
+
+`Repository` → `Code Analysis` → `AI Review` → `Test Generation` → `Automated Testing` → `Bug/Fix Suggestions` → `Quality Assessment` → `CI/CD` → `Deployment Assistance` → `Monitoring/Audit`
+
+
+```
+efficient-slm-se-assistant/
+├── docker-compose.yml
+├── models/
+│   ├── serving/              # Ollama client and model configuration
+│   └── adapters/             # LoRA/QLoRA artifacts and metadata
+├── backend/
+│   ├── app/                  # FastAPI routes, schemas, and auth
+│   ├── agents/               # Specialized LangGraph agents
+│   ├── mcp_servers/          # Domain-specific MCP tools
+│   └── security/             # Guardrails, sandbox, and audit middleware
+├── frontend/
+├── research/
+│   ├── finetuning/
+│   └── quantization/
+├── evaluation/
+│   ├── benchmarks/           # Includes sample-project fixtures
+│   ├── metrics/
+│   └── llmops/
+├── devops/
+└── docs/
+```
+
+## How to run
+
+Create a local environment file and replace the password placeholders. Set
+`POSTGRES_PASSWORD` and the password in `DATABASE_URL` to the same value, and
+generate a private JWT signing key (for example, `openssl rand -hex 32`):
+
+```bash
+cp .env.example .env
+```
+
+Install the pinned Python dependencies, then start the API, PostgreSQL, and
+Redis:
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+make up
+curl http://localhost:8000/health
+```
+
+The API is available at `http://localhost:8000` and its interactive docs at
+`http://localhost:8000/docs`. Ollama remains on the host; set
+`OLLAMA_BASE_URL` in `.env` if it is not listening at the default host address.
+Use `make down` to stop the services without deleting database data, and
+`make reset-db` to drop and recreate application tables.
+
+### Running MCP-backed analysis
+
+GitHub and SonarQube MCP servers are launched with the host Docker CLI. For
+this workflow, run the backend on the host (do not mount the Docker socket into
+the backend container) and use Compose only for PostgreSQL and Redis:
+
+```bash
+docker compose up -d postgres redis
+```
+
+Compose publishes PostgreSQL on `127.0.0.1:5432` and Redis on
+`127.0.0.1:6379`, so the host backend can reach both services with `localhost`.
+If `make up` already started the Compose backend, stop that service before
+starting the host backend. Configure `GITHUB_TOKEN` with a read-only GitHub token,
+`SONARQUBE_TOKEN` with a read-only SonarQube token, and
+`SONARQUBE_PROJECT_KEY` with the key of an already-analyzed SonarQube project.
+If the project key is unset, the workflow looks for `<owner>:<repo>`. No
+SonarQube project is created and no scan is triggered by an analysis run.
+
+Start the backend from the host with:
+
+```bash
+DATABASE_URL=postgresql+asyncpg://assistant:<password>@localhost:5432/assistant \
+REDIS_URL=redis://localhost:6379/0 \
+.venv/bin/uvicorn backend.app.main:app --reload
+```
+
+If GitHub credentials or a GitHub URL are unavailable, code analysis uses the
+fixed local sample fixture and reports that fallback in its result. SonarQube
+results are optional when no read-only token is configured. To run the live
+MCP checks, start the services and set `RUN_MCP_INTEGRATION=1`,
+`GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO`, `SONARQUBE_TOKEN`, and
+`SONARQUBE_PROJECT_KEY` as appropriate before running:
+
+```bash
+RUN_MCP_INTEGRATION=1 .venv/bin/python -m pytest \
+  backend/mcp/github/test_github.py \
+  backend/mcp/sonarqube/test_sonarqube.py -m integration
+```
+
+The GitHub and SonarQube checks each skip unless their required settings exist.
+
+Run the backend tests with `make test`; they use an isolated SQLite database and
+do not require running Docker services.
+
+### Sandbox and approvals
+
+Build the sandbox image once before running generated tests:
+
+```bash
+make sandbox-image
+```
+
+`SANDBOX_IMAGE`, `SANDBOX_TIMEOUT_S`, and `SANDBOX_MEM_MB` are read from the
+environment. The recommended mode is to run the backend on the host, because
+the backend container deliberately does not mount the Docker socket.
+
+Sensitive actions (`github.push`, `github.create_pull_request`, `github.merge`,
+and similar) are queued instead of executed. Authenticated users can inspect and
+decide them with:
+
+```bash
+curl http://localhost:8000/approvals -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:8000/approvals/<id>/approve -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:8000/approvals/<id>/reject -H "Authorization: Bearer $TOKEN"
+```
+
+Approving a pending action resumes the paused run from its checkpoint;
+rejecting it cancels the run. A run that hits a fatal step error still produces
+a partial final report instead of failing silently.
+
+### Full pipeline, final report, and cancellation
+
+`POST /runs` now executes the whole pipeline (ingestion, code analysis, review,
+test generation in the sandbox, debug on failure, quality assessment, DevOps,
+documentation) and stores one aggregated report:
+
+```bash
+curl http://localhost:8000/runs/$RUN_ID/report -H "Authorization: Bearer $TOKEN"
+curl http://localhost:8000/runs/$RUN_ID/report.md -H "Authorization: Bearer $TOKEN"
+curl -X POST http://localhost:8000/runs/$RUN_ID/cancel -H "Authorization: Bearer $TOKEN"
+```
+
+`/report` returns the `FinalReport` JSON (summary, findings, review, tests,
+fixes, quality gate, DevOps, documentation, audit summary, and per-step token
+counts/latency) and answers `409` while the run has not produced one yet.
+Cancelling a run that already finished answers `409`. Step events
+(`step_started`, `step_completed`, `step_failed`, `approval_required`,
+`run_completed`, `run_cancelled`) are published on Redis channel
+`run:{id}:events` and relayed to browsers over `WS /runs/{id}/events`
+(token as bearer header or `access_token` query parameter).
+
+### Dashboard (Phase 9)
+
+```bash
+# Development (Vite dev server on http://localhost:5173)
+cd frontend && npm install && npm run dev
+
+# Or the production build via Docker (nginx on http://localhost:5173)
+docker compose up -d frontend
+```
+
+The dashboard covers login/registration, projects and run history, starting
+runs, live pipeline progress (WebSocket with polling fallback), the final
+report (all sections plus Markdown export), the approvals queue
+(approve/reject), and the audit log. Its typed API client is generated from
+the backend OpenAPI schema (`npm run gen:api` in `frontend/`).
+
+In development, test either configured Ollama model through the API:
+
+```bash
+curl -X POST http://localhost:8000/llm/test \
+  -H 'Content-Type: application/json' \
+  -d '{"prompt":"Reply with a short greeting.","model":"qwen2.5-coder:7b"}'
+```
+
+Set `"model":"phi4-mini:latest"` to test Phi instead. This endpoint is disabled
+when `APP_ENV` is not `development`; set `APP_ENV=production` before deploying.
+After pulling both models locally, run the optional Ollama integration tests
+from the host with `OLLAMA_BASE_URL=http://localhost:11434 pytest -m integration`.
+
+### Running the code-analysis demo
+
+Ollama runs on the Ubuntu host, not in Docker. Start or verify the host Ollama
+service and make sure the configured models are available. Model names are
+defined in `models/serving/model_config.py`; the current models are
+`qwen2.5-coder:7b` and `phi4-mini:latest`.
+
+```bash
+python -m backend.agents.code_analysis.main
+```
+
+### Running the other agent demos
+
+Each agent can run standalone on the fixed sample project. They use the same
+Ollama client, security runtime, and typed result pattern:
+
+```bash
+python -m backend.agents.review.main
+python -m backend.agents.test_generation.main
+python -m backend.agents.debug.main
+python -m backend.agents.devops.main
+python -m backend.agents.documentation.main
+```
+
+`devops.main` proposes a GitHub comment, which is queued as an approval instead
+of being executed. The other demos never write to the host repository.
