@@ -139,9 +139,41 @@ async def prepare_context(state: RunState) -> dict[str, Any]:
     return {"files": files, "source": state.get("source") or "fixture"}
 
 
+def _static_devops_payload(state: RunState) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Run local deterministic checks; never raises."""
+    from backend.agents.devops.static_checks import static_devops_checks
+
+    try:
+        outcome = static_devops_checks(list(state.get("files", [])))
+    except Exception:  # noqa: BLE001 - static checks must degrade, not crash
+        return [], {}
+    return list(outcome.get("findings") or []), dict(outcome.get("inventory") or {})
+
+
+def _merge_static_into_result(
+    result: DevOpsResult, static_findings: list[dict[str, Any]], inventory: dict[str, Any]
+) -> DevOpsResult:
+    """Static inventory/findings win; SLM text is explanation only."""
+    from backend.agents.devops.schemas import StaticFinding
+
+    validated: list[StaticFinding] = []
+    for item in static_findings or []:
+        try:
+            validated.append(StaticFinding.model_validate(item))
+        except Exception:  # noqa: BLE001 - skip malformed static rows
+            continue
+    updates: dict[str, Any] = {}
+    if inventory:
+        updates["inventory"] = inventory
+    if validated:
+        updates["static_findings"] = validated
+    return result.model_copy(update=updates) if updates else result
+
+
 async def assess_devops(state: RunState) -> dict[str, Any]:
-    """Ask the model for a structured DevOps assessment."""
+    """Static local checks first; SLM only explains proven observations."""
     await _emit(state, "assess", "running")
+    static_findings, inventory = _static_devops_payload(state)
     prompt = build_devops_prompt(
         state.get("files", []),
         _analysis_summary(state.get("analysis")),
@@ -176,7 +208,16 @@ async def assess_devops(state: RunState) -> dict[str, Any]:
                     "message": "Model output could not be parsed as a DevOps result.",
                 }
             )
+        result = _merge_static_into_result(result, static_findings, inventory)
     except Exception as exc:
+        # Static local proofs must survive an SLM timeout (same pattern as Semgrep).
+        if static_findings or inventory:
+            errors.append({"step": "assess", "message": f"SLM explanation failed, keeping static DevOps checks: {exc}"})
+            fallback = _merge_static_into_result(
+                empty_devops_result(), static_findings, inventory
+            )
+            await _emit(state, "assess", "completed")
+            return {"devops": fallback, "errors": errors}
         await _emit(state, "assess", "failed")
         errors.append({"step": "assess", "message": str(exc)})
         return {
