@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
-import { api } from '../../api/client';
-import { isRealProjectId } from '../../api/adapters';
+import { api, type AnalysisRun, type FinalReport } from '../../api/client';
+import { isRealProjectId, reportPassRate, reportReview, reportSemgrepMetrics } from '../../api/adapters';
 import { useProjects } from '../../api/hooks';
 import DemoBadge from '../../components/DemoBadge';
 import { Button, PageHeader, StatusBadge } from '../../components/common';
@@ -14,6 +14,14 @@ const Icon = ({ d, size = 14 }: { d: string; size?: number }) => (
 
 const filters = ['All', 'Active', 'Analyzing', 'Needs Attention'];
 
+interface ProjectCardData {
+  semgrepTotal: number | null;
+  semgrepHigh: number | null;
+  passRate: number | null;
+  reviewVerdict: string | null;
+  gateStatus: string | null;
+}
+
 export default function Projects() {
   const navigate = useNavigate();
   const [search, setSearch] = useState('');
@@ -21,8 +29,62 @@ export default function Projects() {
   const { projects: allProjects, isReal, loading } = useProjects();
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
-
   const [removedIds, setRemovedIds] = useState<Set<string>>(new Set());
+  // Latest-report summaries per project (real agent data for the cards).
+  const [cardData, setCardData] = useState<Record<string, ProjectCardData>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const runs = await api().listRuns();
+        const latestByProject = new Map<string, AnalysisRun>();
+        for (const run of runs) {
+          if (run.status === 'completed' && run.report && !latestByProject.has(run.project_id)) {
+            latestByProject.set(run.project_id, run);
+          }
+        }
+        const entries: [string, ProjectCardData][] = [];
+        await Promise.all(
+          [...latestByProject.entries()].map(async ([projectId, run]) => {
+            try {
+              const report: FinalReport = await api().getReport(run.id);
+              const semgrep = reportSemgrepMetrics(report);
+              const review = report.review ? reportReview(report) : null;
+              const gate =
+                report.quality_gate &&
+                typeof report.quality_gate === 'object' &&
+                !Array.isArray(report.quality_gate)
+                  ? (report.quality_gate as Record<string, unknown>)
+                  : {};
+              const gateStatus =
+                gate && typeof gate === 'object' && 'status' in gate && typeof gate.status === 'string'
+                  ? gate.status
+                  : gate && typeof gate === 'object' && 'quality_gate' in gate
+                    ? String((gate.quality_gate as Record<string, unknown> | undefined)?.status ?? '')
+                    : '';
+              entries.push([
+                projectId,
+                {
+                  semgrepTotal: semgrep ? semgrep.total : null,
+                  semgrepHigh: semgrep ? semgrep.highCritical : null,
+                  passRate: reportPassRate(report),
+                  reviewVerdict: review?.verdict ?? null,
+                  gateStatus: gateStatus || null,
+                },
+              ]);
+            } catch {
+              // Card simply shows N/A for this project.
+            }
+          }),
+        );
+        if (!cancelled) setCardData(Object.fromEntries(entries));
+      } catch {
+        if (!cancelled) setCardData({});
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const handleDelete = async (projectId: string, projectName: string) => {
     if (!window.confirm(`Delete "${projectName}" and all its runs? This cannot be undone.`)) return;
@@ -114,7 +176,9 @@ export default function Projects() {
 
       {/* Project cards */}
       <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {filtered.map(p => (
+        {filtered.map(p => {
+          const data = cardData[p.id];
+          return (
           <div
             key={p.id}
             className="bg-white border border-slate-200 rounded-lg p-5 hover:border-blue-primary/40 hover:shadow-md transition-all cursor-pointer flex flex-col"
@@ -125,7 +189,7 @@ export default function Projects() {
                 <h3 className="text-base font-semibold text-slate-900">{p.name}</h3>
                 <div className="flex items-center gap-1.5 mt-1">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor" className="text-slate-500">
-                    <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23.957-.266 1.983-.399 3.003-.404 1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222v3.293c0 .319.192.694.801.576 4.765-1.589 8.199-6.086 8.199-11.386 0-6.627-5.373-12-12-12z" />
+                    <path d="M12 0c-6.626 0-12 5.373-12 12 0 5.302 3.438 9.8 8.207 11.387.599.111.793-.261.793-.577v-2.234c-3.338.726-4.033-1.416-4.033-1.416-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.729.083-.729 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.107-.775.418-1.305.762-1.604-2.665-.305-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176.77.84 1.235 1.911 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823.81 1.064 1.156 2.164.116 1.807.777 3.904 1.214 6.5.437 1.169.6.772 1.053.286.386.776.312 1.116.261 1.517.06 1.013.014 2.135.014 3.258 0 1.124-.015 2.249-.014 3.258.001.381.066.717.261 1.116.452.904 1.049 1.56 2.004 2.052" transform="scale(0.6) translate(4,4)" />
                   </svg>
                   <span className="text-xs text-slate-500 font-mono">{p.repo}</span>
                 </div>
@@ -162,19 +226,30 @@ export default function Projects() {
               ))}
             </div>
 
-            {/* Metrics */}
-            <div className="grid grid-cols-3 gap-2 mb-4">
-              <div className="text-center">
-                <div className={`text-lg font-bold ${p.quality >= 80 ? 'text-emerald-600' : p.quality >= 60 ? 'text-amber-600' : 'text-red-600'}`}>{p.quality}</div>
-                <div className="text-xs text-slate-400">Quality</div>
+            {/* Agent results — real data only, N/A instead of invented zeroes */}
+            <div className="grid grid-cols-3 gap-2 mb-4 text-center">
+              <div>
+                <div className="text-lg font-bold text-slate-800">
+                  {data?.semgrepTotal != null ? data.semgrepTotal : 'N/A'}
+                </div>
+                <div className="text-xs text-slate-400">Semgrep findings</div>
+                <div className="text-[11px] text-slate-400">
+                  {data?.semgrepHigh != null ? `${data.semgrepHigh} high/critical` : 'no analysis yet'}
+                </div>
               </div>
-              <div className="text-center">
-                <div className="text-lg font-bold text-slate-700">{p.coverage}%</div>
-                <div className="text-xs text-slate-400">Coverage</div>
+              <div>
+                <div className="text-lg font-bold text-slate-700">
+                  {data?.passRate != null ? `${data.passRate}%` : 'N/A'}
+                </div>
+                <div className="text-xs text-slate-400">Test pass rate</div>
+                <div className="text-[11px] text-slate-400">{data?.passRate != null ? 'passed / total' : 'no tests yet'}</div>
               </div>
-              <div className="text-center">
-                <div className={`text-lg font-bold ${p.securityFindings === 0 ? 'text-emerald-600' : p.securityFindings <= 2 ? 'text-amber-600' : 'text-red-600'}`}>{p.securityFindings}</div>
-                <div className="text-xs text-slate-400">Security</div>
+              <div>
+                <div className="text-lg font-bold text-slate-700 truncate" title={data?.reviewVerdict ?? ''}>
+                  {data?.reviewVerdict ?? 'N/A'}
+                </div>
+                <div className="text-xs text-slate-400">Review verdict</div>
+                <div className="text-[11px] text-slate-400">{data?.gateStatus ? `Gate ${data.gateStatus}` : 'no review yet'}</div>
               </div>
             </div>
 
@@ -187,7 +262,8 @@ export default function Projects() {
               </span>
             </div>
           </div>
-        ))}
+          );
+        })}
       </div>
     </div>
   );
