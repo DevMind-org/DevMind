@@ -202,6 +202,7 @@ async def verify_fixes(state: RunState) -> dict[str, Any]:
             "stdout": str(output.get("stdout") or ""),
             "stderr": str(output.get("stderr") or ""),
             "coverage_percent": None,
+            "pass_rate_percent": 100.0 if output.get("passed") else 0.0,
         }
     }
     await _emit(state, "verify_fixes", "completed")

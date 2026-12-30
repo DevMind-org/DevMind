@@ -220,6 +220,8 @@ async def collect_results(state: RunState) -> dict[str, Any]:
         else (1 if output.get("passed") and generated_files else 0)
     )
 
+    total = passed + failed
+    pass_rate = (round(passed / total * 100, 1) if total > 0 else None)
     result = TestRunResult(
         generated_test_files=generated_files,
         passed=passed,
@@ -227,6 +229,7 @@ async def collect_results(state: RunState) -> dict[str, Any]:
         failing_test_names=failed_names,
         stdout=stdout,
         stderr=stderr,
+        pass_rate_percent=pass_rate,
     )
     report = {
         "test_generation": result.model_dump(mode="json"),

@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 // (mock test runs removed during audit: report-to-tests only)
 import { useLastReport } from '../../api/hooks';
-import { reportToTestRuns } from '../../api/adapters';
+import { reportPassRate, reportToTestRuns } from '../../api/adapters';
+import { record, numberOr } from '../../api/types';
 import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
 import { MetricCard, Tabs, PageHeader, StatusBadge, Button } from '../../components/common';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
@@ -13,6 +14,9 @@ export default function Tests() {
   const [tab, setTab] = useState('all');
 
   const { report } = useLastReport(projectId);
+  const passRate = reportPassRate(report);
+  const realCoverage = report ? record(report.tests).coverage_percent : null;
+  const coverageLabel = typeof realCoverage === 'number' ? `${realCoverage}%` : 'N/A';
   const allRuns = report ? reportToTestRuns(report, projectId ?? '') : [];
   const aiRuns = allRuns.filter(r => r.aiGenerated);
   const latestRun = allRuns[0] ?? { passed: 0, failed: 0, skipped: 0, totalTests: 0, coverage: 0, name: '', status: 'pending', duration: '', environment: '', command: '', timestamp: '', aiGenerated: false, logs: [], failedTests: [] };
@@ -44,7 +48,8 @@ export default function Tests() {
         <MetricCard label="Passed" value={latestRun.passed} color="text-emerald-600" />
         <MetricCard label="Failed" value={latestRun.failed} color="text-red-600" />
         <MetricCard label="Skipped" value={latestRun.skipped} />
-        <MetricCard label="Coverage" value={`${latestRun.coverage}%`} />
+        <MetricCard label="Test pass rate" value={passRate != null ? `${passRate}%` : 'N/A'} sub={passRate != null ? 'passed / (passed + failed)' : 'No tests counted yet'} />
+        <MetricCard label="Coverage" value={coverageLabel} sub={coverageLabel === 'N/A' ? 'Not measured' : 'coverage.py'} />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-6">
@@ -72,12 +77,15 @@ export default function Tests() {
           </div>
           <div className="mt-4">
             <div className="flex justify-between text-xs text-slate-500 mb-1">
-              <span>Coverage</span>
-              <span className="font-medium">{latestRun.coverage}%</span>
+              <span>Pass rate</span>
+              <span className="font-medium">{passRate != null ? `${passRate}%` : 'N/A'}</span>
             </div>
             <div className="h-2 bg-slate-100 rounded-full overflow-hidden">
-              <div className="h-full rounded-full bg-blue-primary" style={{ width: `${latestRun.coverage}%` }} />
+              <div className="h-full rounded-full bg-blue-primary" style={{ width: `${passRate ?? 0}%` }} />
             </div>
+            <p className="text-[11px] text-slate-400 mt-1">
+              Coverage: {coverageLabel} {coverageLabel === 'N/A' ? '(not measured — pass rate is not coverage)' : ''}
+            </p>
           </div>
         </div>
 

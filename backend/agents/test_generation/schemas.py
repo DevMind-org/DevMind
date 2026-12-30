@@ -18,7 +18,11 @@ class TestRunResult(BaseModel):
     failing_test_names: list[str] = Field(default_factory=list)
     stdout: str = ""
     stderr: str = ""
+    # Real line coverage from coverage.py when available; None otherwise.
+    # Never reuse this field for pass rate (see pass_rate_percent).
     coverage_percent: float | None = None
+    # passed / (passed + failed) * 100; None when no test ran. NOT coverage.
+    pass_rate_percent: float | None = None
 
 
 def empty_test_run_result() -> TestRunResult:
