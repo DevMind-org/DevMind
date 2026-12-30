@@ -1,0 +1,4 @@
+services:
+  java-demo:
+    build: .
+    command: ["mvn", "-q", "test"]
