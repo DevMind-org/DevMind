@@ -40,8 +40,14 @@ def render(adapter: str, data: Inputs) -> str:
     if adapter == "base_review":
         return f"Review the following source files.\n{data.context}"
     if adapter in {"devops_v1", "base_dockerfile"}:
-        return f"[TASK] {data.devops_task}\n[CONTEXT]\n{data.context}"
-    stage = "t2" if adapter == "t2_v4" else adapter
+        if (
+            adapter == "devops_v1"
+            and data.devops_task == "diagnose"
+            and not data.context.startswith("Workflow:")
+        ):
+            return f"Workflow: (unknown)\nFailed job: (unknown)\nLog excerpt:\n{data.context}"
+        return data.context
+    stage = "t2" if adapter in {"t2_ft", "t2_v4"} else adapter
     header = TEST_SPEC["header_template"].format_map(
         {
             "STAGE": stage.upper(),

@@ -20,6 +20,7 @@ AGENTS = {
         "t2": "Generate unit tests",
         "t1": "Plan test scenarios",
         "t4": "Add a coverage-gap test",
+        "t2_ft": "Generate tests using T2 LoRA (experimental)",
         "t2_v4": "Generate context-only tests (experimental)",
     },
     "debug": {"t3": "Diagnose a failing Python test"},
@@ -54,7 +55,7 @@ async def invoke_agent(client: httpx.AsyncClient, agent, option, source, previou
     tests = [
         r["output"]
         for r in previous
-        if r["option"] in {"t2", "t2_v4", "t4"} and isinstance(r["output"], str)
+        if r["option"] in {"t2", "t2_ft", "t2_v4", "t4"} and isinstance(r["output"], str)
     ]
     data["existing_tests"] = "\n".join(filter(None, [data["existing_tests"], *tests]))
     data["test"] = data["existing_tests"]

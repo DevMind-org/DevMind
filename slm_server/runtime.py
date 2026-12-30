@@ -5,7 +5,7 @@ import json
 import os
 import time
 
-from .config import ADAPTERS, REGISTRY, TEST_SPEC, weights
+from .config import ADAPTERS, BASE_ROUTES, REGISTRY, TEST_SPEC, adapter_key, weights
 
 
 class Guard:
@@ -53,14 +53,15 @@ class Runtime:
     def __init__(self):
         self.model = None
 
-    def generate(self, adapter, prompt, metrics):
+    def generate(self, adapter, prompt, metrics, *, devops_task=None):
         import torch
         from peft import PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
         base = REGISTRY["base_model"]
         defaults = TEST_SPEC["inference_defaults"]
-        use_adapter = adapter not in {"base_dockerfile", "base_review"}
+        use_adapter = adapter not in BASE_ROUTES
+        key = adapter_key(adapter)
         # Keep the backbone usable before the first LoRA load and during base-only calls.
         if self.model is None:
             self.tokenizer = AutoTokenizer.from_pretrained(base)
@@ -68,9 +69,9 @@ class Runtime:
                 base, device_map=defaults["single_gpu_device_map"]
             ).eval()
         if use_adapter:
-            spec = ADAPTERS[adapter]
-            if not isinstance(self.model, PeftModel) or adapter not in self.model.peft_config:
-                directory = weights(adapter)
+            spec = ADAPTERS[key]
+            if not isinstance(self.model, PeftModel) or key not in self.model.peft_config:
+                directory = weights(key)
                 config = json.loads((directory / "adapter_config.json").read_text())
                 if (
                     config["r"] != spec["r"]
@@ -80,27 +81,37 @@ class Runtime:
                 ):
                     raise RuntimeError(f"Incompatible adapter config for {adapter}")
                 if isinstance(self.model, PeftModel):
-                    self.model.load_adapter(directory, adapter_name=adapter)
+                    self.model.load_adapter(directory, adapter_name=key)
                 else:
                     self.model = PeftModel.from_pretrained(
-                        self.model, directory, adapter_name=adapter
+                        self.model, directory, adapter_name=key
                     ).eval()
-            self.model.set_adapter(adapter)
-            system_prompt = spec["system_prompt"]
-        else:
-            system_prompt = "Repair the Dockerfile using the supplied context. Return only the complete Dockerfile."
-        if adapter == "base_review":
+            self.model.set_adapter(key)
+            system_prompt = (
+                spec["system_prompts"][devops_task]
+                if adapter == "devops_v1"
+                else spec["system_prompt"]
+            )
+        elif adapter == "t2":
+            system_prompt = ADAPTERS[key]["system_prompt"]
+        elif adapter == "base_review":
             system_prompt = "Review this code. Return concise findings with locations and suggested improvements in plain text."
+        else:
+            system_prompt = ADAPTERS["devops_v1"]["system_prompts"]["dockerfile"]
         messages = [
             {"role": "system", "content": system_prompt},
             {"role": "user", "content": prompt},
         ]
         ids = self.tokenizer.apply_chat_template(
-            messages, tokenize=True, add_generation_prompt=True, return_tensors="pt"
+            messages,
+            tokenize=True,
+            add_generation_prompt=True,
+            return_tensors="pt",
+            return_dict=False,
         ).to(self.model.device)
         metrics["tokens_in"] = ids.shape[1]
         limit = defaults["max_new_tokens"].get(
-            "t2" if adapter == "t2_v4" else adapter, 512 if adapter.startswith("stage") else 1024
+            "t2" if adapter == "t2_v4" else key, 512 if adapter.startswith("stage") else 1024
         )
         if ids.shape[1] + limit > self.model.config.max_position_embeddings:
             raise ValueError("Input exceeds the model context window")
@@ -119,7 +130,7 @@ class Runtime:
                 pass
 
         penalty = (
-            float(os.getenv("T2_REPETITION_PENALTY", "1.08")) if adapter in {"t2", "t2_v4"} else 1.0
+            float(os.getenv("T2_REPETITION_PENALTY", "1.08")) if key in {"t2", "t2_v4"} else 1.0
         )
         mode = (
             self.model.disable_adapter()

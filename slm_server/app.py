@@ -10,7 +10,7 @@ from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 
 from . import mock
-from .config import ADAPTERS, ROOT, mock_enabled, weights
+from .config import ADAPTERS, BASE_ROUTES, ROOT, adapter_key, mock_enabled, weights
 from .contracts import JSON_CONTRACTS, validate_output
 from .prompts import Inputs, render
 from .runtime import Guard, Runtime
@@ -30,7 +30,8 @@ def blocked(prompt):
 
 
 def process(adapter, data, metrics):
-    if adapter not in {"guardrail", "base_dockerfile", "base_review"} and adapter not in ADAPTERS:
+    key = adapter_key(adapter)
+    if adapter != "guardrail" and adapter not in BASE_ROUTES and key not in ADAPTERS:
         raise HTTPException(404, "Unknown adapter")
     prompt = data.model_dump_json() if adapter == "guardrail" else render(adapter, data)
     if data.prior_results and adapter != "guardrail":
@@ -44,17 +45,28 @@ def process(adapter, data, metrics):
         return {"allowed": True}
     if adapter == "t3" and data.language.strip().lower() != "python":
         return {"warning": "T3 supports Python only."}
-    if adapter == "devops_v1" and not (weights(adapter) / "adapter_model.safetensors").is_file():
+    if (
+        not mock_enabled()
+        and adapter == "devops_v1"
+        and not (weights(key) / "adapter_model.safetensors").is_file()
+    ):
         return {"warning": "DevOps adapter weights pending."}
     simulated = mock_enabled()
-    if not simulated and adapter in ADAPTERS:
-        if not ADAPTERS[adapter]["system_prompt"]:
+    if not simulated and adapter not in BASE_ROUTES:
+        if not (
+            ADAPTERS[key].get("system_prompt")
+            or ADAPTERS[key].get("system_prompts", {}).get(data.devops_task)
+        ):
             raise HTTPException(503, f"Training system prompt missing for {adapter}")
-        if not (weights(adapter) / "adapter_model.safetensors").is_file():
+        if not (weights(key) / "adapter_model.safetensors").is_file():
             raise HTTPException(503, f"Adapter weights missing for {adapter}")
-    raw = mock.generate(adapter, data) if simulated else runtime.generate(adapter, prompt, metrics)
+    raw = (
+        mock.generate(key, data)
+        if simulated
+        else runtime.generate(adapter, prompt, metrics, devops_task=data.devops_task)
+    )
     try:
-        return validate_output(adapter, raw)
+        return validate_output(adapter, raw, data.language, data.devops_task)
     except ValueError:
         contract = JSON_CONTRACTS.get(adapter)
         schema = contract.json_schema() if contract else {}
@@ -73,7 +85,12 @@ def process(adapter, data, metrics):
 
 @app.get("/health")
 def health():
-    return {"mode": "mock" if mock_enabled() else "peft", "adapters": list(ADAPTERS)}
+    return {
+        "mode": "mock" if mock_enabled() else "peft",
+        "adapters": list(ADAPTERS),
+        "base_routes": sorted(BASE_ROUTES),
+        "t2_ft_route": "t2_ft",
+    }
 
 
 def new_metrics(adapter):

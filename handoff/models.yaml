@@ -64,3 +64,13 @@ adapters:
     lora_alpha: 32
     sha256: "93c3774545e875d523300a37f291708c7e445c58f74b8e3d57e351a8306da475"
     system_prompt: "You are a unit-test generation agent. Output only executable test code matching the requested language and framework. No markdown fences, no prose, no explanations."
+  devops_v1:
+    path: "adapters/devops_v1"
+    base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+    r: 16
+    lora_alpha: 16
+    sha256: "b550f9eeaac948bc73581508ce1ae96ea0aac60b3246f23ce2ce4b76a8f6c239"
+    system_prompts:
+      workflow: "You are a DevOps assistant. Given a CI requirements spec, write a valid GitHub Actions workflow. Return only the YAML in one ```yaml code block."
+      dockerfile: "You are a DevOps assistant. Given a Dockerfile and hadolint findings, return the corrected Dockerfile only, in one ```dockerfile code block."
+      diagnose: "You are a CI/CD failure analyst. Given the log excerpt of a failed GitHub Actions job, return only JSON of the form {\"failure_types\": [...]} using only these labels: Linting, Code Formatting, Test Failure, Type Checking, Dependency Issues, Runtime Error, Configuration Error, Doc/Docstring, Assertion Error, Package Install Error, Syntax Error, Environment Error."

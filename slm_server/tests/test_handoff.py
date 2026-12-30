@@ -135,10 +135,20 @@ def test_shared_runtime_routes_and_decoding(monkeypatch, tmp_path):
         ),
     )
     runtime = Runtime()
-    for name in ["base_dockerfile", "t1", "t2", "t3", "t4", "t2_v4", "base_dockerfile", "t1"]:
+    for name in [
+        "base_dockerfile",
+        "t1",
+        "t2",
+        "t3",
+        "t4",
+        "t2_v4",
+        "base_dockerfile",
+        "t2_ft",
+        "t1",
+    ]:
         runtime.generate(name, "prompt", {})
     assert loads == [(REGISTRY["base_model"], {"": 0})]
-    assert [name for name, _ in calls] == [None, "t1", "t2", "t3", "t4", "t2_v4", None, "t1"]
+    assert [name for name, _ in calls] == [None, "t1", None, "t3", "t4", "t2_v4", None, "t2", "t1"]
     assert [kw["max_new_tokens"] for _, kw in calls[1:6]] == [512, 1024, 384, 512, 1024]
     assert all(kw["eos_token_id"] == [151643, 151645] and not kw["do_sample"] for _, kw in calls)
     assert calls[2][1]["repetition_penalty"] == calls[5][1]["repetition_penalty"] == 1.08

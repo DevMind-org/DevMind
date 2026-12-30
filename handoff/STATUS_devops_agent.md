@@ -1,5 +1,7 @@
 # Status: Fine-tuned DevOps agent (SLM project)
 
+**Integration update, 2026-12-29.** Imane delivered both adapters and the task-specific prompts in `Livrable.zip`. The lab serves v1 (rank 16, alpha 16) for workflow and diagnosis. The rank-32 v2 is experimental. The updated diagnosis baseline with the twelve labels reached 0.28 micro-F1, compared with 0.40 for the frequency baseline and 0.54 for v1. The dated training notes below describe the earlier handoff. For installation and routing see the [lab README](../README.md#model-handoff).
+
 - **Project:** Efficient SLMs for Intelligent Software Engineering, Testing and DevOps
 - **Part covered here:** dataset, QLoRA fine-tuning, evaluation, LangGraph DevOps agent
 - **Branch used:** `feat/devops-dataset` (benchmarking / fine-tuning work was on `feat/benchmarking-FT`)

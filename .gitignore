@@ -54,3 +54,4 @@ logs/inference.jsonl
 /handoff/evals/raw/
 
 /.devmind/
+/models/adapters/devops_v1/

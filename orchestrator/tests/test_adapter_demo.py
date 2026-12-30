@@ -153,17 +153,15 @@ async def test_workflow_and_debug_proposals(lab, tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("task", ["workflow", "diagnose"])
-async def test_devops_contract_weights_pending(lab, task, tmp_path, monkeypatch):
+async def test_devops_mock_works_without_weights(lab, task, tmp_path, monkeypatch):
     monkeypatch.setenv("SLM_MODEL_ROOT", str(tmp_path))
     response = await lab.post("http://lab/agents/devops", json={"task": task, "context": "example"})
     assert response.status_code == 200
-    assert response.json() == {
-        "ok": False,
-        "result": None,
-        "validation": {},
-        "attempts": 0,
-        "error": "DevOps adapter weights pending.",
-    }
+    report = response.json()
+    assert report["ok"] and report["attempts"] == 1
+    assert report["validation"]["passed"]
+    if task == "diagnose":
+        assert report["result"]["failure_types"] == ["Test Failure"]
 
 
 @pytest.mark.parametrize("available,passes", [(False, False), (True, True), (True, False)])

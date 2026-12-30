@@ -129,7 +129,7 @@ def generate(adapter, data):
         return 'FROM python:3.13-slim\nWORKDIR /app\nCOPY . .\nCMD ["python", "app.py"]'
     elif adapter == "devops_v1":
         if data.devops_task == "diagnose":
-            return json.dumps({"failure_types": ["test_failure"]})
+            return json.dumps({"failure_types": ["Test Failure"]})
         return "name: Unit tests\non: [push]\njobs:\n  tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - run: python -m pip install -r requirements.txt\n      - run: python -m pytest"
     else:
         code = test_code(data, adapter == "t4")
