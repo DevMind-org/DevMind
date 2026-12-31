@@ -11,6 +11,7 @@ parser = argparse.ArgumentParser()
 parser.add_argument(
     "action",
     choices=[
+        "demo",
         "smoke",
         "full",
         "single",
@@ -60,6 +61,11 @@ if not project:
         "/projects",
         json={"name": name, "repo_url": "https://github.com/pypa/sampleproject" if real else None},
     )
+if args.action == "demo":
+    if not any(p["name"] == "Shipping boundary" for p in get("/projects")):
+        request("POST", "/projects", json={"name": "Shipping boundary", "repo_url": None})
+    print("Demo project ready")
+    raise SystemExit(0)
 idfile = folder / ("github.id" if real else "live.id")
 if args.action in ("smoke", "single", "full", "github", "cancel", "review"):
     payload = dict(project_id=project["id"], engine="adapter")
@@ -100,7 +106,17 @@ if report.get("analysis"):
     assert typed["step_usage"] == report["step_usage"]
     for call in report["step_usage"]:
         assert call["input_sha256"] in md
-    print("export matches", len(report["step_usage"]))
+    trace = get(f"/runs/{rid}/trace")
+    for agent in {c["agent"] for c in report["step_usage"]}:
+        step = next(x for x in trace if x["agent"] == agent)
+        for k in ("prompt_tokens", "completion_tokens", "latency_ms"):
+            values = [
+                c[k] for c in report["step_usage"] if c["agent"] == agent and c[k] is not None
+            ]
+            if values:
+                assert sum(values) == step[k], (agent, k)
+    (folder / (args.action + "-trace.json")).write_text(json.dumps(trace, indent=2))
+    print("trace and export match", len(report["step_usage"]))
     (folder / (args.action + ".json")).write_text(json.dumps(report, indent=2))
 if args.action == "restart":
     assert report == json.loads((folder / "approve.json").read_text())

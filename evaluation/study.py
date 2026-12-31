@@ -20,7 +20,8 @@ REVS = {
     SMALL: "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
     LARGE: "84f4805873850233fe5b2b156d3e3435425b4098",
 }
-OUT = Path("evaluation/results")
+OUT = Path(os.getenv("DEVMIND_STUDY_OUT", "evaluation/results"))
+CALIBRATION = Path(os.getenv("DEVMIND_STUDY_ADAPTER", ".devmind/calibration"))
 URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434") + "/api"
 SUB = ["generate", "complete", "refactor", "tests"]
 LIMIT = 104
@@ -114,7 +115,7 @@ def hf(model, bits, meter):
         nonlocal net, adapter
         from slm_server.config import weights, ADAPTERS
 
-        path = Path(".devmind/calibration") if name == "calibration" else weights(name)
+        path = CALIBRATION if name == "calibration" else weights(name)
         expected = (
             json.loads((OUT / "training.json").read_text())
             if name == "calibration"

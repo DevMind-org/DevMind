@@ -172,3 +172,17 @@ def test_instrumented_contract_and_fix():
     verified = verify(files)
     assert verified["passed"] == 8 and verified["status"] == "pass"
     assert files["rates.py"] != example()["rates.py"]
+
+
+def test_debug_focus_preserves_the_failure():
+    from backend.agents.workspace import failure_context
+
+    snippet, trace = failure_context(
+        {
+            "generated": {"test_dm_contract.py": contract_tests()},
+            "log": "test_dm_contract.py:29: in test_regression_0\n    assert postage(50) == 0\nE   assert 5 == 0\nE    +  where 5 = postage(50)\nUnrelated log entry",
+        }
+    )
+    assert "postage(50)" in snippet and "test_unit" not in snippet
+    assert "5 == 0" in trace and "Unrelated" not in trace
+    assert failure_context({"log": "collection failed"}) == ("", "collection failed")

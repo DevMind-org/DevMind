@@ -5,13 +5,14 @@ import ast
 import collections
 import hashlib
 import json
+import os
 from pathlib import Path
 import re
 import statistics as stats
 
 from evaluation.tasks import LABELS, CHECKS
 
-ROOT = Path("evaluation/results")
+ROOT = Path(os.getenv("DEVMIND_STUDY_OUT", "evaluation/results"))
 
 
 def candidate(text):
@@ -190,7 +191,7 @@ def main(replay):
     (ROOT / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
     import yaml
 
-    public = Path("frontend/public")
+    public = Path("frontend/public") if ROOT == Path("evaluation/results") else ROOT / "public"
     public.mkdir(exist_ok=True)
     (public / "study.json").write_bytes((ROOT / "summary.json").read_bytes())
     registry = yaml.safe_load(Path("handoff/models.yaml").read_text(encoding="utf8"))["adapters"]

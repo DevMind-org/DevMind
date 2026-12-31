@@ -2,10 +2,9 @@
 
 import hashlib
 import json
-from pathlib import Path
 import random
 
-from evaluation.study import SMALL, REVS, OUT
+from evaluation.study import SMALL, REVS, OUT, CALIBRATION
 from evaluation.tasks import SYSTEM, TASKS
 
 EXAMPLES = [
@@ -41,7 +40,7 @@ EXAMPLES = [
     ("Does this mishandle zero for nonpositive values?\ndef nonpos(n): return n<0", "YES"),
     ("Is this implementation missing the last item?\ndef copy(xs): return xs[:]", "NO"),
 ]
-DEST = Path(".devmind/calibration")
+DEST = CALIBRATION
 
 
 def train():

@@ -28,6 +28,16 @@ jobs:
           python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
           python -m pip install transformers==5.20.2 psutil==7.2.2
           docker build -t efficient-slm-sandbox:local devops/sandbox
+      - name: Read this repository through the official GitHub MCP server
+        if: github.event_name == 'push' && github.ref == 'refs/heads/submission/verified'
+        env:
+          RUN_MCP_INTEGRATION: "1"
+          GITHUB_TOKEN: ${{ github.token }}
+          GITHUB_OWNER: ${{ github.repository_owner }}
+          GITHUB_REPO: ${{ github.event.repository.name }}
+          GITHUB_TOOLSETS: repos
+          GITHUB_MCP_IMAGE: ghcr.io/github/github-mcp-server@sha256:ee8e77d5aef64020a222d95900fc91064259dfd683b71db315c79a618d8eec97
+        run: python -m pytest -q -m integration backend/mcp/github/test_github.py -rs
       - name: Check project tests
         run: python -m pytest -q -m "not integration"
       - name: Review diff, test repair, assess quality and prepare deployment notes

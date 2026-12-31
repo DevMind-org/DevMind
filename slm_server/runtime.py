@@ -65,9 +65,11 @@ class Runtime:
         key = adapter_key(adapter)
         # Keep the backbone usable before the first LoRA load and during base-only calls.
         if self.model is None:
-            self.tokenizer = AutoTokenizer.from_pretrained(base)
+            self.tokenizer = AutoTokenizer.from_pretrained(base, revision=REGISTRY["base_revision"])
             self.model = AutoModelForCausalLM.from_pretrained(
-                base, device_map=defaults["single_gpu_device_map"]
+                base,
+                revision=REGISTRY["base_revision"],
+                device_map=defaults["single_gpu_device_map"],
             ).eval()
         if use_adapter:
             spec = ADAPTERS[key]
@@ -119,7 +121,7 @@ class Runtime:
             return_dict=False,
         ).to(self.model.device)
         metrics["model"] = base
-        metrics["revision"] = getattr(self.model.config, "_commit_hash", None)
+        metrics["revision"] = REGISTRY["base_revision"]
         metrics["adapter_sha256"] = ADAPTERS[key]["sha256"] if use_adapter else None
         metrics["prompt_sha256"] = hashlib.sha256(json.dumps(messages).encode()).hexdigest()
         metrics["tokens_in"] = ids.shape[1]

@@ -1,0 +1,835 @@
+{
+  "05f550880d5bcf1a308b733d73a34c51cfec3e15f61f99c881dd4326f9b0455d": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "071ef38c4eed50424c4e9929cf45bcfba66e4f6408195e9aac408aaba454550f": {
+    "branches": 2,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 13,
+    "ok": true,
+    "timeout": false
+  },
+  "092597391649bbd34c6a1c94599efd250e4888d248bc627ed254667dcbb84acc": {
+    "ok": true,
+    "order": true,
+    "unique": true
+  },
+  "0941eafdeed98fc08706c35b5bcfd9211abc39931850b5a6f9b3a3355cd6a12e": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 0.0,
+    "elapsed_ms": 2520,
+    "errors": 0,
+    "executed": false,
+    "exit_code": 1,
+    "failed": 2,
+    "lines": {
+      "clamp.py": [
+        0,
+        4
+      ]
+    },
+    "ok": false,
+    "passed": 0,
+    "skipped": 0,
+    "status": "fail",
+    "timeout": false
+  },
+  "1459ebea039d8ef13b202cfa0804ce94adb8b6a5445a3871889c995ad66c7277": {
+    "branches": 0,
+    "compiled": true,
+    "executed": false,
+    "exit_code": 1,
+    "lines": 2,
+    "ok": false,
+    "timeout": false
+  },
+  "1608e8e4c70178f49d7b94d2987d7c1594ae409330b100176a92ef31b7ae6beb": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "171a2a1431dea2038d952005c3425e6d928befd04ae529601c8135213e6930eb": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "1b277f73768a9c8653f389636d5efd94825940e1cd9782008410c9aca5df20e3": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "1c0a2409bebcb095473ac0c076448cde4f3aa1aa29ef13c2d744905f67b15633": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 3,
+    "ok": true,
+    "timeout": false
+  },
+  "1d2f38b0c73835e7fc81a360a61ba80cf858b8d592be64e82568c7d56044a228": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 3396,
+    "errors": 0,
+    "executed": true,
+    "exit_code": 0,
+    "failed": 0,
+    "lines": {
+      "clamp.py": [
+        4,
+        4
+      ]
+    },
+    "mutant_failures": 3,
+    "ok": true,
+    "passed": 6,
+    "skipped": 0,
+    "status": "pass",
+    "timeout": false
+  },
+  "1ed0a99fcb6535026ff140710cd0acd39a379a111be4b4c1200dcd9703536083": {
+    "ok": false,
+    "order": false,
+    "unique": false
+  },
+  "1fb4c6ef4975ede9bc6033007236ae0d67750beb9212cbe41416f8273a337f0d": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "273b0589857bc1e9f5b0f4909e0ddd94b33ba9641bdd4c90d1b1d27321803264": {
+    "ok": true,
+    "order": true,
+    "unique": true
+  },
+  "2d4e9eb0594c553dedf777cf8f8c653317acbaccf4241dd77b9c7a66c85b0ced": {
+    "branches": 2,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 13,
+    "ok": true,
+    "timeout": false
+  },
+  "2db3762c75e8b8464bf3e16afd34547446528db9cf8177726fe3ff566dc50811": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "2f556298512d10fdb0e3d53ee95289dca26e00fa85c960f6720de11643300c05": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "36f0f415c50f4ff166dab5bd9b857f13681b250c8836dcbd7d57b4d6d15e116f": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 13,
+    "ok": true,
+    "timeout": false
+  },
+  "387cd29bd42201bfc2e8f69026d81f58adcedc66a2df0bcba588f2c558d6d8e2": {
+    "ok": false,
+    "order": false,
+    "unique": false
+  },
+  "3903872e60df7546e67faa17f8c4a812e064375808b6e38813f96b32ba2427a3": {
+    "ok": true,
+    "predicted": true
+  },
+  "398d42e04b559bcc239994a8a6f3c8fbbee361cc2e973eace8d6d59057c2b5f2": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "3acf33d0a6b57181050765da1651a0883a1cf9d06e278b0471a0a1a2d0b1f5ff": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "3d43c3402c11f0c3d4352a9c0765329414e37368f1833a63be5cafba6752f755": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 2064,
+    "errors": 0,
+    "executed": false,
+    "exit_code": 1,
+    "failed": 1,
+    "lines": {
+      "fee.py": [
+        2,
+        2
+      ]
+    },
+    "ok": false,
+    "passed": 0,
+    "skipped": 0,
+    "status": "fail",
+    "timeout": false
+  },
+  "43e73fe2011f5486a0fe8bfe20257487637e6db8f064f4dadf3101601094e341": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "43f3c45b2fe239102628eb84f23702dfe8c812fe6085e2e3fa39138e7b75c167": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "43fe024c9f72a4d6c848b4bb930ec4fef7ef75d504415c86d9862c70a4c1fb5d": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "448221658c83f4002cbeba34ecae53d1d8f22dc45e105c11bcce113ac0bebce7": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "44dcb25f9bdc45dff110e2a9ee737ec1d40abc66c0fa8fb75fe56b7603a5fb7b": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "4855506e54b09cc9819d1e27667a7592c419d68a22ccd8de8f11fbea3765b54f": {
+    "ok": false,
+    "predicted": false
+  },
+  "4bcec425fac4fa253b92a8cb184d46486294e5a8cdc0cfc558c0c586adf4517e": {
+    "ok": true,
+    "order": true,
+    "unique": true
+  },
+  "4cad02b5d71ef3faeb9f65b9ae5a9d6906d024d919d77c06130b1accdfd94403": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 2012,
+    "errors": 0,
+    "executed": true,
+    "exit_code": 0,
+    "failed": 0,
+    "lines": {
+      "clamp.py": [
+        4,
+        4
+      ]
+    },
+    "mutant_failures": 1,
+    "ok": true,
+    "passed": 2,
+    "skipped": 0,
+    "status": "pass",
+    "timeout": false
+  },
+  "4ff42aa7c0d0d091dadcacb933e5f913094affa7cb83b67d8650df051935e790": {
+    "ok": true,
+    "order": true,
+    "unique": true
+  },
+  "544d908a6b2734d50c1f714a831aaa87295dd9486ddfe6d1e207cecdf9ed601a": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 13,
+    "ok": true,
+    "timeout": false
+  },
+  "55f63d1f12c1b0950bbe54c82901d37a3fe537e6766e466d31e5a939b51e6746": {
+    "ok": false,
+    "predicted": true
+  },
+  "5668f75c10351d697ed28c44a11abf3aa44ad0c3708aff1ba396b0d3e6ea954b": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "57bc7c18addf76ed9d5a03576f9159af46e0e0fe917ab84cb92339c26482183c": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "57e8f5272061643abdd8d7302448f8fc787b1b7d66fd4ce003f722a2889705fb": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "5873d7189faa6fec5e6c52c24640d47ea45a70749573fa4725f139e37c61d0f6": {
+    "branches": 0,
+    "compiled": true,
+    "executed": false,
+    "exit_code": 1,
+    "lines": 1,
+    "ok": false,
+    "timeout": false
+  },
+  "59b0e25b8faca07890520ac9a69a636a986e73e27e28eaf58c94ae9019d347b2": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 8,
+    "ok": true,
+    "timeout": false
+  },
+  "5f30bb8b3825c957555e113b0337b594e4db8788382fa4ebdf3d2d9ac3fcae76": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 2030,
+    "errors": 0,
+    "executed": true,
+    "exit_code": 0,
+    "failed": 0,
+    "lines": {
+      "clamp.py": [
+        4,
+        4
+      ]
+    },
+    "mutant_failures": 1,
+    "ok": true,
+    "passed": 2,
+    "skipped": 0,
+    "status": "pass",
+    "timeout": false
+  },
+  "60ab29bda203ffa5c0dc0503a73a06e71c694a001a145b4f7c0697a842d51aca": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 11,
+    "ok": true,
+    "timeout": false
+  },
+  "6356111fa411eff1738b140923abf1869d65903185b682d25fec3636390cd119": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "6561f29deafc242acf5a88581f34d5f0a732e931442aa3e83a04a517089026d8": {
+    "ok": false,
+    "order": false,
+    "unique": true
+  },
+  "658ae195460d4d7101df8b45cfebb48bd5a1e9eb10ca859f8ae8366ccfa1ec82": {
+    "ok": true,
+    "predicted": false
+  },
+  "661daf7596fc368e7cf7e0baa4e0d1605f9ec5d1f79e6a0eae912ecef3e5219b": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "68bf834c21664b7b0301038aff3eecee426f79af75c27bf38d212bbdfb7cdfae": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "7111089e0a8fb50c7ea3031b96ccf130a482fb64f47b457d5aa45a7758e2bbc3": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "7a6e3efc52e0a5530894c849e611a558efc28cc5e7e1e472a006a135c1258968": {
+    "branches": 2,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 13,
+    "ok": true,
+    "timeout": false
+  },
+  "7cec6b2e1441ddc64f737281458cf2be6e78cfbfd0e6642771aabfc6876aafd7": {
+    "ok": true,
+    "order": true,
+    "unique": true
+  },
+  "7d97ac57f5243044096ae6297d842c35d4f7994dd9ee30927bb49a76525f911a": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 2125,
+    "errors": 0,
+    "executed": true,
+    "exit_code": 0,
+    "failed": 0,
+    "lines": {
+      "clamp.py": [
+        4,
+        4
+      ]
+    },
+    "mutant_failures": 1,
+    "ok": true,
+    "passed": 2,
+    "skipped": 0,
+    "status": "pass",
+    "timeout": false
+  },
+  "7f488e24336cc90819a162985a2f3abdcb2c2d9587b3101252045d1eecd6a3ec": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 0.0,
+    "elapsed_ms": 2257,
+    "errors": 0,
+    "executed": false,
+    "exit_code": 1,
+    "failed": 2,
+    "lines": {
+      "clamp.py": [
+        0,
+        4
+      ]
+    },
+    "ok": false,
+    "passed": 0,
+    "skipped": 0,
+    "status": "fail",
+    "timeout": false
+  },
+  "8d0fe9383097ea7080ee3fc648b8c73e49c3c402412d5527b3155596cb88fead": {
+    "ok": false,
+    "predicted": true
+  },
+  "8d5eb14f82efaca4ac3f03055a7532300b0ef37afc4dec78413c2d65160968ae": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "96bc87a2285de2b326fd44e18d67f09c38356a21169c6f4a9d9abab9b315861d": {
+    "ok": false,
+    "order": false,
+    "unique": false
+  },
+  "97c12b62f7768bd9ef57c61e95842a28d6327e7e56150d65283e4e42ccfd04d8": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "990df2f2de8a3643319ba496ec98a01b3f8ede48bc95ae2d15f03e07e634b429": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 11,
+    "ok": true,
+    "timeout": false
+  },
+  "99a38b9b4a25832e04ab12f2c074d6effd49d1be6807e0b09daff6331cd74e09": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "9c9ddc84fc909fd57784c22d1a62c1d1ccadb3dc594ceb1e91e5f519b6c022fd": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "9d46c351c21ad91704d0f82991057fd74febc14c5ba431185ea03528f9e8664d": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 0.0,
+    "elapsed_ms": 2688,
+    "errors": 0,
+    "executed": false,
+    "exit_code": 1,
+    "failed": 1,
+    "lines": {
+      "fee.py": [
+        0,
+        2
+      ]
+    },
+    "ok": false,
+    "passed": 0,
+    "skipped": 0,
+    "status": "fail",
+    "timeout": false
+  },
+  "9dfe9fd87333d7aa8b77eb6c554ad98da02099e84e3a75b4afe1d81ebc1e6cc2": {
+    "ok": true,
+    "order": true,
+    "unique": true
+  },
+  "a192469aaaab0b5473224a626b5ca06e002028fc076db1abed6ca25fc92ebd3e": {
+    "branches": 0,
+    "compiled": true,
+    "executed": false,
+    "exit_code": 1,
+    "lines": 1,
+    "ok": false,
+    "timeout": false
+  },
+  "a19ac72ccc9d084851f9b1883d8222e36283bdc37ee8918599f41fcf350c55d9": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "a2c9092c39c7ceb6348174a583d67deba5b043d9dd47a7390579a417da1ae60d": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "a2cac1a6fc9a10c8cf73e0da53a952efe62746da16075afe47245fa6b3134363": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "a4998097527270c75cfe892da9ccdbd808b7d1d6b5264c7ff54bc705c67defae": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 3415,
+    "errors": 0,
+    "executed": false,
+    "exit_code": 1,
+    "failed": 2,
+    "lines": {
+      "fee.py": [
+        2,
+        2
+      ]
+    },
+    "ok": false,
+    "passed": 0,
+    "skipped": 0,
+    "status": "fail",
+    "timeout": false
+  },
+  "a69b15a24f40a3898cda0f63ceb0f79072af185d531488105c57972bb05001a4": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "a92c2806089eb191f76995673505cdce70de6d4f182216c468212538d61043a5": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "a9337a5eb12d4b96c97dfabfabb4851ea1390948b3e822926e8b0d4bac94fa24": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 0.0,
+    "elapsed_ms": 2711,
+    "errors": 0,
+    "executed": false,
+    "exit_code": 1,
+    "failed": 2,
+    "lines": {
+      "clamp.py": [
+        0,
+        4
+      ]
+    },
+    "ok": false,
+    "passed": 0,
+    "skipped": 0,
+    "status": "fail",
+    "timeout": false
+  },
+  "a96741735d3dbfcba8d6e2c66ebbdd91509bbfbac3a515f0e2a4801ff3508427": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 11,
+    "ok": true,
+    "timeout": false
+  },
+  "ac05742eb8c3ac2fce96109eda4b661ed52fe440f266cf507c2b0628a253bd6c": {
+    "ok": true,
+    "order": true,
+    "unique": true
+  },
+  "af42190376ae2aa855615d611fd9651b225fea5b04a609f9607b9e9ef8de3fea": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "b5f39d6f0bf4eaf67ab6c0f765d5a814b60cb9133ba0e2ad5941c6963356e69e": {
+    "branches": 0,
+    "compiled": true,
+    "executed": false,
+    "exit_code": 1,
+    "lines": 2,
+    "ok": false,
+    "timeout": false
+  },
+  "ba12d7769ee5495d4ac68bcb257abcda602821817591a1404871d3854836e1df": {
+    "ok": true,
+    "predicted": false
+  },
+  "bb66dea3e9e22fd937cb79f16c0b50ca24b87804cc44b82612cabb460fbfdc0a": {
+    "branches": 2,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 13,
+    "ok": true,
+    "timeout": false
+  },
+  "be98f1ce9c47510f392f7d01d346ff9a0f5350c0490456a790bc52456e1bf04c": {
+    "ok": false,
+    "order": false,
+    "unique": true
+  },
+  "bf8ca80d26836800aaec6040f7c10624084b2eb898858b1b04ad3f044aea0394": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 0.0,
+    "elapsed_ms": 3191,
+    "errors": 0,
+    "executed": false,
+    "exit_code": 1,
+    "failed": 2,
+    "lines": {
+      "clamp.py": [
+        0,
+        4
+      ]
+    },
+    "ok": false,
+    "passed": 0,
+    "skipped": 0,
+    "status": "fail",
+    "timeout": false
+  },
+  "c16bf52942085c61b33b0f43a0c81db922f19ac7686d010dcabc98f0f05f5265": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 1968,
+    "errors": 0,
+    "executed": true,
+    "exit_code": 0,
+    "failed": 0,
+    "lines": {
+      "clamp.py": [
+        4,
+        4
+      ]
+    },
+    "mutant_failures": 1,
+    "ok": true,
+    "passed": 2,
+    "skipped": 0,
+    "status": "pass",
+    "timeout": false
+  },
+  "c5fad5f3cd47b0615953ab2dae15de18b08be92fe428888917ab25cde859ec2e": {
+    "ok": false,
+    "predicted": false
+  },
+  "ca5044a8dfca414fad2848eb9ada13510d3518adc21fb3db0c9ff0e970aa8612": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "cea7a4e5099cddbc3c0a1b7e0c8053e77bc276e50b446e9220c02872b1e0fe1a": {
+    "ok": true,
+    "predicted": true
+  },
+  "cecc5bd60019ea5ccbbd453eda2ea1963ce7f56323e825b4327d6b011ed7a617": {
+    "branches": 0,
+    "compiled": true,
+    "executed": false,
+    "exit_code": 1,
+    "lines": 1,
+    "ok": false,
+    "timeout": false
+  },
+  "d1248e238339f5e611ea0a9d39bde023edd5277000a8a140d550a4a82cd7b2ed": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "d17874fc017a390af1c72bd24fb003125b28a1bc94685095aad640f01bee5ba6": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "d4d95b2eabfa83653b20af13da099b395a85ea32a2eaf995b480fae228937a55": {
+    "ok": true,
+    "predicted": false
+  },
+  "d68b8a8f2cc0845dd299743da45515999feebdf0577d7ede618bd08e3139f31d": {
+    "ok": false,
+    "predicted": true
+  },
+  "dfe9d076ab80fbf4365e93c073c51836b7fde5f269547ee320b5bf1a0e6b0157": {
+    "branches": 2,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 13,
+    "ok": true,
+    "timeout": false
+  },
+  "e206513e6c47275e8f05dcef3c4f7349ab9500eeb02f692e468e3bdb8b259a82": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "e535655e1ce0302ec86c8a2c16262174b8dc9d57885d1b48ab728ce8f92deed1": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 3,
+    "ok": true,
+    "timeout": false
+  },
+  "e71fd6fc499579852c8c7d3a111060cfea522a048fc112126735a83e97f0015e": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "ed8cdd3e4de75b35b98b84c5a8a211f2dbd9b15b85d38fe0118dd6ba877f3f4a": {
+    "branches": 0,
+    "compiled": true,
+    "executed": true,
+    "exit_code": 0,
+    "lines": 2,
+    "ok": true,
+    "timeout": false
+  },
+  "eea84d5de80012c32a164feb6e2a0406dc275a74266e11b3f4c75afd22e466ec": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  },
+  "f6be52a229ec160a73feefded3e15a5b9193019cb37523bcd76a97badbad9ede": {
+    "branches": 0,
+    "collection_errors": 0,
+    "compiled": true,
+    "coverage": 100.0,
+    "elapsed_ms": 2149,
+    "errors": 0,
+    "executed": true,
+    "exit_code": 0,
+    "failed": 0,
+    "lines": {
+      "clamp.py": [
+        4,
+        4
+      ]
+    },
+    "mutant_failures": 1,
+    "ok": true,
+    "passed": 1,
+    "skipped": 0,
+    "status": "pass",
+    "timeout": false
+  },
+  "fe9b202fe388ead8ab89158c5ed0bcf822863306a9984b410cb6f79e96139214": {
+    "compiled": false,
+    "executed": false,
+    "ok": false
+  }
+}

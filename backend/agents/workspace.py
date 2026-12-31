@@ -3,6 +3,7 @@
 import ast
 import hashlib
 import json
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -90,6 +91,24 @@ def inspect_python(files):
                 if not ast.get_docstring(node) and not node.name.startswith(("_", "test")):
                     flag(node.lineno, "DOC01", "Missing public function docstring")
     return scores, issues[:100]
+
+
+def failure_context(tests):
+    """Pass the first failing function and assertion, excluding unrelated test output."""
+    text = tests.get("log", "")
+    match = re.search(r"(?m)^([\w./-]+\.py):\d+: in (test_\w+)", text)
+    if match:
+        path, name = match.groups()
+        code = tests.get("generated", {}).get(path, "")
+        try:
+            for node in ast.parse(code).body:
+                if isinstance(node, ast.FunctionDef) and node.name == name:
+                    return (ast.get_source_segment(code, node) or "")[:900], "\n".join(
+                        text[match.start() :].splitlines()[:4]
+                    )[:650]
+        except (SyntaxError, ValueError, RecursionError):
+            pass
+    return "", text[:650]
 
 
 def proposal(report):
@@ -205,7 +224,13 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             report,
             "code_analysis",
             "stage1",
-            context_pack=json.dumps(files)[:3200] + "\n" + json.dumps(state["context"])[:700],
+            context_pack="Python repository\n"
+            + "\n".join(
+                f"{name}  " + ", ".join(s["function"] for s in scores if s["file"] == name)
+                for name in files
+            )[:1600]
+            + "\n"
+            + "\n".join(state["context"].get("documentation", []))[:500],
         )
         return state
 
@@ -237,7 +262,20 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             route,
             source_file=focal,
             focal_code=files[focal][:3200],
-            prior_results=prior_results(state),
+            prior_results=json.dumps(
+                {
+                    "source_file": focal,
+                    "functions": [
+                        s["function"]
+                        for s in (
+                            report["analysis"]
+                            or state["prior"].get("code_analysis", {}).get("value", {})
+                        ).get("functions", [])
+                        if s["file"] == focal
+                    ],
+                    "review_available": bool(report["review"] or state["prior"].get("review")),
+                }
+            )[:500],
         )
         if not code and report["step_usage"][-1].get("http") == 502:
             code = await infer(
@@ -278,13 +316,14 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             return state
         generated = tests.get("generated", {})
         fix = proposed_fix(state["files"]) if not url else None
+        snippet, failure = failure_context(tests)
         triage = await infer(
             report,
             "debug",
             "t3",
             focal_code=state["files"][state["focal"]][:2000],
-            test="\n".join(generated.values())[:2200],
-            traceback=tests.get("log", "")[:1400],
+            test=snippet,
+            traceback=failure,
         )
         report["fixes"] = {
             "triage": triage,
@@ -298,6 +337,14 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             report["fixes"]["rerun"] = await invoke(
                 "debug", "pytest_run", run_id, files=patched, revision=report["revision"]
             )
+            if "test_dm_model.py" in generated and not url:
+                report["fixes"]["contract_rerun"] = await invoke(
+                    "debug",
+                    "pytest_run",
+                    run_id,
+                    files={p: v for p, v in patched.items() if p != "test_dm_model.py"},
+                    revision=report["revision"],
+                )
         return state
 
     async def quality(state):
@@ -327,7 +374,19 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             "documentation",
             "base_docs",
             context=json.dumps(state["files"])[:2500],
-            prior_results=prior_results(state),
+            prior_results=json.dumps(
+                {
+                    "analysis": (
+                        report["analysis"]
+                        or state["prior"].get("code_analysis", {}).get("value", {})
+                    ).get("summary"),
+                    "tests": (
+                        report["tests"]
+                        or state["prior"].get("test_generation", {}).get("value", {})
+                    ).get("status"),
+                    "gate": (report["quality_gate"] or {}).get("status"),
+                }
+            ),
         )
         report["documentation"] = {"readme": text, "summary": text or "Documentation unavailable"}
         return state

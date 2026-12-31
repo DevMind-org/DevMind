@@ -1,4 +1,5 @@
 base_model: "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit"
+base_revision: "84f4805873850233fe5b2b156d3e3435425b4098"
 license: "Qwen Research (non-commercial) - Built with Qwen"
 adapters:
   stage1:
