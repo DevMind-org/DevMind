@@ -52,7 +52,7 @@ MOCK_SLM=0 SLM_OUTPUT_LIMIT=320 .venv/bin/python -m backend.demo
 ~~~
 
 1. Register at [localhost:5173](http://localhost:5173). Connect a project with no repository URL for the [postage fixture](examples/postage/). For a separate public project, use [pypa/sampleproject](https://github.com/pypa/sampleproject).
-2. Open [Repository verification](http://localhost:5173/verification). Choose the project, all seven agents and fine-tuned T2. Leave the isolated preview request enabled. Run the workflow. Inspect the trace and the three coverage panels. The original shipping defect should block release.
+2. Open [Repository verification](http://localhost:5173/verification). Choose the project, all seven agents and fine-tuned T2. Leave the isolated preview request enabled. Run the workflow. Inspect the trace and the coverage panels. The original shipping defect should block release.
 3. Reject or approve the compile-only preview. Reopen the run, export Markdown, expand the evidence and inspect LLMOps. For a separate run choose Analysis, then Review and select the analysis ID. Cancel an active run to stop subsequent steps.
 4. The [standalone lab](http://127.0.0.1:5174/adapter-lab) keeps its own local project store. Both interfaces use the model service. The authenticated verification page owns cross-agent history, security decisions and the downloadable report. The older AI Agents flow uses Ollama. The evaluation page reads the published study.
 
@@ -93,6 +93,17 @@ The AST score starts at one per function and adds one per if, loop, conditional 
 [The manifest](handoff/models.yaml) lists ranks, scaling, prompt contracts and weight hashes. The [adapter release](https://github.com/mohamediliasskaddar/DevMind/releases/tag/adapters-v1.0.0) downloaded and passed verification in a fresh model directory. Its ZIP SHA-256 was `1d7515ad7552c4314d901b685c9b3ff49a1d11c92fe34f9398bb57298d1efcd3`. The installer checks each pair before installation. It does not overwrite existing weights. Run `python scripts/fetch_adapters.py --model-root .devmind/release` followed by the same command with `--verify` to check all ten. Set `SLM_MODEL_ROOT` to that root if using a nondefault location.
 
 **Prior work.** The team's Unsloth 4-bit Qwen2.5-Coder 3B adapters cover architecture, dependency analysis, remediation, API descriptions, testing tasks and DevOps. [Archive evidence](handoff/provenance.json) includes Unsloth cards and T1–T4 trainer states ending at steps 112, 136, 78 and 80 after two epochs. Recounting supplied T3 flags gives 39/40 correct cause fields versus 0/40 for base. That measures the supplied flags. It does not establish patch correctness. See [analysis](handoff/evals/analysis.md), [tests](handoff/evals/test-generation.md) and [T2 variants](handoff/evals/comparison_t2.md).
+
+**Which checkpoints were served?** The [registry](handoff/models.yaml) and [archived trainer states](handoff/provenance.json) identify the release by SHA-256. All four use 4-bit Qwen, LoRA rank 16, alpha 16, zero dropout and a logged batch size of one. The target projections are Q, K, V, O, up, down and gate. The largest logged learning rates range from 0.000198 to 0.000200 when rounded to six decimals. Each published weight file matches an earlier checkpoint with lower recorded evaluation loss. The training logs do not establish why those checkpoints were chosen.
+
+|Adapter|Released step|Eval loss there|Final step|Final eval loss|
+|---|---:|---:|---:|---:|
+|T1|75|0.562295|112|0.562630|
+|T2|75|0.416594|136|0.418779|
+|T3|75|0.025189|78|0.025220|
+|T4|50|0.264560|80|0.264687|
+
+For holders of the original handoff, `python -m evaluation.provenance ARCHIVE_DIR RAW_EVAL_DIR` recounts eleven result files and reads the eight checkpoint states and weight digests without executing serialized training code. The [submission check](scripts/verify_submission.py) compares them to the registry and the T2 evaluation records. A separate [history check](evaluation/check_history.py) verified proportions and Wilson intervals for six earlier 164-problem HumanEval and HumanEval+ summaries. These aggregate checks cannot recover missing generations or establish equivalence to the new study. The private summaries are excluded from this repository.
 
 The [DevOps record](handoff/STATUS_devops_agent.md) reports repository-based splitting with 859 train, 152 validation and 109 test chats. V1 used rank 16, alpha 16, learning rate 0.0002, two epochs, 2,048-token sequences, packing and response-only loss. The team reports diagnosis micro-F1 of 0.54 versus 0.28 for a prompted baseline and 0.40 for the frequency baseline. Dockerfile repair did not improve, so the lab uses base for that route. V2 is experimental. Original private notebooks, complete splits and redistribution permissions were unavailable for independent reconstruction. Archive metadata and re-evaluation of released weights are distinct from retraining those original adapters.
 
@@ -209,7 +220,7 @@ We treated repository files, issue titles, documents and generated text as untru
 
 [The reviewer](scripts/review_ci.py) inspects up to eight changed Python files in the last commit, with a 2,000-character model input and a sample fallback. The repository test suite runs separately. Its deployment exercise uses the repaired fixture for a clean case and the original fixture for a regression. [Observed outcomes](docs/evidence/ci.json) were pass with eight tests, fail with seven passes and one failure, and unavailable with eight passes but no reviewer. All three reached 100% statement coverage. This is a controlled CI demonstration, with no release credentials or external deployment.
 
-[Hosted CI](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53005534442) and [targeted AI review](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53005534601) passed on application revision `228f7db`. The [GitHub MCP job](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53005534601/job/164122153704) passed one live repository test and 207 non-integration cases. The [separate SonarQube scan](docs/evidence/sonar.json) on the same postage fixture returned OK with complexity 6, 20 non-comment lines, zero reported bugs, vulnerabilities and smells. Its quality gate could not detect the contractual error.
+[Hosted CI](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53009216554) and [targeted AI review](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53009216474) passed on application revision `cff20d0`. The [GitHub MCP job](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53009216474/job/164134525196) passed one live repository test and 214 non-integration cases. The [separate SonarQube scan](docs/evidence/sonar.json) on the same postage fixture returned OK with complexity 6, 20 non-comment lines, zero reported bugs, vulnerabilities and smells. Its quality gate could not detect the contractual error.
 
 ~~~bash
 python -m pip check
@@ -227,7 +238,7 @@ OPENAPI_URL="$PWD/.devmind/openapi.json" npm --prefix frontend run gen:api
 git diff --exit-code -- frontend/src/api/schema.d.ts
 ~~~
 
-Live tests require the local services and sandbox. Configure `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO` and read-only `SONARQUBE_TOKEN`, `SONARQUBE_URL`, `SONARQUBE_PROJECT_KEY` for those integrations. Use a private environment. The local integration suite passed six tests with one GitHub skip for missing credentials. That test passed on GitHub as described above. The application suite passed 207 with seven integration tests deselected. Model server and orchestrator passed 46. The security and workflow subset overlaps those counts. Two deprecation warnings concern LangGraph serialization defaults and Starlette's AnyIO alias.
+Live tests require the local services and sandbox. Configure `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO` and read-only `SONARQUBE_TOKEN`, `SONARQUBE_URL`, `SONARQUBE_PROJECT_KEY` for those integrations. Use a private environment. The local integration suite passed six tests with one GitHub skip for missing credentials. That test passed on GitHub as described above. The application suite passed 214 with seven integration tests deselected. Model server and orchestrator passed 46. The security and workflow subset overlaps those counts. Two deprecation warnings concern LangGraph serialization defaults and Starlette's AnyIO alias.
 
 On Windows, a fresh clone with Python 3.13.14 and [the Windows lock](requirements.windows.lock) passed pip check, replay, startup with a fresh SQLite database and local Redis, health, registration (201), project creation (201) and run history (200). Python 3.14 failed to build asyncpg. Use supported Python 3.11–3.13. Frontend installation reported zero vulnerabilities at check time. Production build succeeded with a chunk size advisory. Schema regeneration produced no content diff. Compose validation, backend image import and frontend Nginx configuration checks passed. The live GPU path used the host application plus WSL2 model server. The clean-install test did not download the entire GPU environment again.
 
@@ -241,6 +252,7 @@ python scripts/browser_check.py check
 python scripts/browser_check.py launch
 python scripts/live_check.py check
 python scripts/browser_check.py tour
+python scripts/browser_handoffs.py
 python scripts/live_check.py single
 python scripts/live_check.py review
 python scripts/live_check.py github
@@ -261,11 +273,26 @@ The [film editor](scripts/film.py) uses the original local recordings and [scene
 
 The known contract, including the WSGI API response, supplies the oracle. All executions finished without timeout. The test model supplied three assertions but omitted the pytest import. The application logged the original text digest and added the import. No assertion changed. The [first run](docs/evidence/initial.json) targeted the wrong function and had two guard refusals. The [second run](docs/evidence/focused.json) targeted the right function but still failed after the isolated repair due to that import. Archived benchmark scores use the original uncorrected generations.
 
-**Model errors persisted.** The architecture output listed nonexistent files such as `postage.py`. The review claimed that `postage` lacked a docstring. Review and documentation reached the 320-token cap. The triage adapter suggested accepting 5 instead of 0. Its restricted cause taxonomy does not include an implementation bug. We kept that suggestion as a human-only proposal. The separate repair changes the exact known comparison in a temporary copy. It is not an autonomous patch engine for general repositories.
+**Model errors persisted.** In the [recorded export](docs/evidence/export.md), 3 of 5 distinct Python entry paths (60%) were absent from the complete fixture. The model converted the functions `postage`, `checkout` and `application` into filenames. This measures unsupported path claims within one response. It does not grade whether an existing file is a valid entry point or estimate a general hallucination rate. The review claimed that `postage` lacked a docstring. Review and documentation reached the 320-token cap. The triage adapter suggested accepting 5 instead of 0. Its restricted cause taxonomy does not include an implementation bug. We kept that suggestion as a human-only proposal. The separate repair changes the exact known comparison in a temporary copy. It is not an autonomous patch engine for general repositories.
 
 ![The approval screen identifies the operation and retains the failing gate](docs/demo/approval.png)
 
 The recorded approval authorized only a disposable compile of the original snapshot. It passed in 839 ms, published nothing and did not change the failed gate. A separate [rejection](docs/evidence/rejection.json) cancelled the request. The [trace](docs/demo/trace.png) and [export](docs/evidence/export.md) retain the attempt details. [Independent analysis](docs/evidence/analysis.json) and [a linked review](docs/evidence/review.json) exercise the single-agent path. The [public repository run](docs/evidence/repository.json) verifies GitHub ingestion. [Deliberate offline operation](docs/evidence/repository-offline.json) preserved five Python files' analysis and three static findings when the model endpoint was unavailable.
+
+### Independent agent runs
+
+The [second browser sequence](docs/evidence/individual.json) ran each role separately on the same fixture. Review took analysis as input. Tests took both. Debug received the generated suite. Quality used the latest compatible analysis and tests, and both documentation and DevOps used the four stored outputs. The [browser driver](scripts/browser_handoffs.py) compared selected IDs, hashes, revision and all seven Markdown downloads. The quality check also recorded a digest of the scan evidence. A completed agent can report failing tests.
+
+With the additional review context, T2 imported `src.service` on both attempts. This repository has a top-level `service.py`. The first browser check expected a successful rerun and failed that assertion. The repeat distinguished the same collection error from a behavioral failure. No model case ran on either version. The separate suite below includes the existing test and the seven contract cases.
+
+|Suite|Original|Isolated repair|
+|---|---|---|
+|Including the model module|1 collection error, 0 cases executed|1 collection error, 0 cases executed|
+|Existing and contract only|7 passed, 1 failed, 100% coverage|8 passed, 0 failed, 100% coverage|
+
+The original gate remained failed and DevOps retained it. This differs from the connected demonstration. The changed context and output illustrate sensitivity to the prompt. These observations alone cannot establish causation.
+
+In the [separate rejection run](docs/evidence/decision.json), all six requests retained identical token and timing totals across the approval pause and rejection. The audit grew from 25 to 26 events. Analysis had finished, the overall run was cancelled, the second decision returned HTTP 409 and no deployment ran.
 
 ![Evaluation panel backed by the benchmark summary](docs/demo/models.png)
 

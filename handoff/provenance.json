@@ -8,42 +8,354 @@
     "adapters/t1_run/checkpoint-112/trainer_state.json": {
       "epoch": 2.0,
       "global_step": 112,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 112,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0002,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.5968087315559387
+        },
+        {
+          "step": 50,
+          "loss": 0.5677483081817627
+        },
+        {
+          "step": 75,
+          "loss": 0.5622947216033936
+        },
+        {
+          "step": 100,
+          "loss": 0.5627627372741699
+        },
+        {
+          "step": 112,
+          "loss": 0.562629759311676
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "1e6ecfc8b4d7f6c5f05525b95d50b75f633b79b8a909a19c63f10d475b2af95a"
     },
     "adapters/t1_run/checkpoint-75/trainer_state.json": {
       "epoch": 1.3423423423423424,
       "global_step": 75,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 112,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0002,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.5968087315559387
+        },
+        {
+          "step": 50,
+          "loss": 0.5677483081817627
+        },
+        {
+          "step": 75,
+          "loss": 0.5622947216033936
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "6f70b7a7c72c4a9163f99dcc8f19a38334c7d155fe04aecfd8a0467ef50e4e70"
     },
     "adapters/t2_run/checkpoint-136/trainer_state.json": {
       "epoch": 2.0,
       "global_step": 136,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 136,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0001979855052384247,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.42325127124786377
+        },
+        {
+          "step": 50,
+          "loss": 0.41769325733184814
+        },
+        {
+          "step": 75,
+          "loss": 0.4165935516357422
+        },
+        {
+          "step": 100,
+          "loss": 0.41849878430366516
+        },
+        {
+          "step": 125,
+          "loss": 0.4187891185283661
+        },
+        {
+          "step": 136,
+          "loss": 0.4187786281108856
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "9e86a40599ca9b0ec67548e85c87184d15b0f66e23c0ed3d17dfe4d5b06752af"
     },
     "adapters/t2_run/checkpoint-75/trainer_state.json": {
       "epoch": 1.1036077705827938,
       "global_step": 75,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 136,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0001979855052384247,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.42325127124786377
+        },
+        {
+          "step": 50,
+          "loss": 0.41769325733184814
+        },
+        {
+          "step": 75,
+          "loss": 0.4165935516357422
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "8c11ce2a8a841237d9fc0a5e7f11818361fbb06db0d4b08af1440995012f8eb1"
     },
     "adapters/t3_run/checkpoint-75/trainer_state.json": {
       "epoch": 1.9245585874799358,
       "global_step": 75,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 78,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019960868220749448,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.03525742143392563
+        },
+        {
+          "step": 50,
+          "loss": 0.025966571643948555
+        },
+        {
+          "step": 75,
+          "loss": 0.025189030915498734
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "d68c6d518f2515f460e93d72ead6f5a48aa3abf30519e01a3f4b56a46eea5eed"
     },
     "adapters/t3_run/checkpoint-78/trainer_state.json": {
       "epoch": 2.0,
       "global_step": 78,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 78,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019960868220749448,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.03525742143392563
+        },
+        {
+          "step": 50,
+          "loss": 0.025966571643948555
+        },
+        {
+          "step": 75,
+          "loss": 0.025189030915498734
+        },
+        {
+          "step": 78,
+          "loss": 0.02521955408155918
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "c8b675c338eed1d31824a98f7c9dba566cde3e61bb687bd30a44444f4c86bc99"
     },
     "adapters/t4_run/checkpoint-50/trainer_state.json": {
       "epoch": 1.2511773940345368,
       "global_step": 50,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 80,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019962981749346078,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.2726687788963318
+        },
+        {
+          "step": 50,
+          "loss": 0.264560341835022
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "5eb985061b2de575c66722d82cd23146b99401d87f1d55f0d2060c0b611d6711"
     },
     "adapters/t4_run/checkpoint-80/trainer_state.json": {
       "epoch": 2.0,
       "global_step": 80,
-      "train_batch_size": 1
+      "train_batch_size": 1,
+      "max_steps": 80,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019962981749346078,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.2726687788963318
+        },
+        {
+          "step": 50,
+          "loss": 0.264560341835022
+        },
+        {
+          "step": 75,
+          "loss": 0.26468607783317566
+        },
+        {
+          "step": 80,
+          "loss": 0.26468706130981445
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "870e01b641313660637ba9e5bc50637a851598673013996a08c80ca7fa7b8bde"
     }
   },
   "evaluations": {
