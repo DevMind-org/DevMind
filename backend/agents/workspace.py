@@ -20,7 +20,7 @@ from backend.security.approval import (
 )
 from backend.security.audit import create_audit_logger
 from backend.security.lab_client import infer
-from backend.security.verification import contract_tests, proposed_fix, validated_test
+from backend.security.verification import contract_tests, proposed_fix, prepare_pytest
 
 ORDER = (
     "code_analysis",
@@ -291,7 +291,11 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         generated = {}
         if code:
             try:
-                generated["test_dm_model.py"] = validated_test(code)
+                module = prepare_pytest(code)
+                if code != module:
+                    section["normalization"] = "Added missing import pytest. Assertions unchanged."
+                    section["raw_model_sha256"] = hashlib.sha256(code.encode()).hexdigest()
+                generated["test_dm_model.py"] = module
             except (ValueError, SyntaxError, RecursionError):
                 report["errors"].append(
                     {

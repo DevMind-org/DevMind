@@ -50,10 +50,16 @@ class Scenario(Contract):
     expected_behavior: str
 
 
+class ProposedTestEdit(Contract):
+    line: int
+    old: str
+    new: str
+
+
 class Diagnosis(Contract):
     cause: Literal["test_bug", "env_issue"]
     explanation: str
-    fix: str
+    fix: str | ProposedTestEdit
     needs_human: bool
 
 

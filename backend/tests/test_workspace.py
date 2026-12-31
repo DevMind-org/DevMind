@@ -186,3 +186,31 @@ def test_debug_focus_preserves_the_failure():
     assert "postage(50)" in snippet and "test_unit" not in snippet
     assert "5 == 0" in trace and "Unrelated" not in trace
     assert failure_context({"log": "collection failed"}) == ("", "collection failed")
+
+
+def test_missing_pytest_import_is_explicit_and_idempotent():
+    from backend.security.verification import prepare_pytest
+
+    source = '"""tests"""\nfrom __future__ import annotations\ndef test_x():\n    with pytest.raises(ValueError):\n        assert int("x")'
+    ready = prepare_pytest(source)
+    assert ready.replace("import pytest\n", "") == source
+    assert prepare_pytest(ready) == ready
+    assert prepare_pytest("def test_x(): assert True") == "def test_x(): assert True"
+    with pytest.raises(ValueError):
+        prepare_pytest("def test_x(): assert open('x')")
+
+
+def test_triage_edits_remain_human_proposals():
+    from slm_server.contracts import validate_output
+    import json
+
+    proposed = {
+        "cause": "test_bug",
+        "explanation": "check the boundary",
+        "fix": {"line": 15, "old": "assert a", "new": "assert b"},
+        "needs_human": False,
+    }
+    assert validate_output("t3", json.dumps(proposed))["needs_human"] is True
+    proposed["fix"]["command"] = "arbitrary"
+    with pytest.raises(ValueError):
+        validate_output("t3", json.dumps(proposed))

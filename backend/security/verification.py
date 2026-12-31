@@ -110,6 +110,40 @@ def validated_test(text):
     return text
 
 
+def prepare_pytest(text):
+    """Resolve the common missing pytest import only after checking the original module."""
+    validated_test(text)
+    tree = ast.parse(text)
+    uses = any(
+        isinstance(n, ast.Name) and n.id == "pytest" and isinstance(n.ctx, ast.Load)
+        for n in ast.walk(tree)
+    )
+    bound = any(
+        (isinstance(n, ast.alias) and (n.asname or n.name) == "pytest")
+        or (isinstance(n, ast.Name) and n.id == "pytest" and isinstance(n.ctx, ast.Store))
+        or (isinstance(n, ast.arg) and n.arg == "pytest")
+        for n in ast.walk(tree)
+    )
+    if not uses or bound:
+        return text
+    index = 0
+    for i, statement in enumerate(tree.body):
+        if (
+            i == 0
+            and isinstance(statement, ast.Expr)
+            and isinstance(statement.value, ast.Constant)
+            and isinstance(statement.value.value, str)
+        ) or (isinstance(statement, ast.ImportFrom) and statement.module == "__future__"):
+            index = statement.end_lineno
+        else:
+            break
+    lines = text.splitlines(keepends=True)
+    lines.insert(index, "import pytest\n")
+    fixed = "".join(lines)
+    compile(fixed, "<pytest module>", "exec")
+    return validated_test(fixed)
+
+
 def verify(files):
     targets = [
         p
