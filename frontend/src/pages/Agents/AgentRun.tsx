@@ -1,3 +1,4 @@
+import {ResultView} from "../../components/ResultView";
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 // (mock agent run removed in audit wave 2: real runs only)
@@ -233,7 +234,7 @@ function RunDetails() {
       {run?.status === 'approval_required' && pendingApproval && (
         <div role="alert" className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-4">
           <p className="text-sm font-semibold text-amber-800">Approval required: {pendingApproval.action}</p>
-          <p className="text-xs text-amber-700 mt-1 font-mono">{JSON.stringify(pendingApproval.payload)}</p>
+          <ResultView value={pendingApproval.payload}/>
           <div className="flex gap-2 mt-3">
             <button
               disabled={busy}

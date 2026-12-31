@@ -3,7 +3,9 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 
 from backend.app.config import get_settings
@@ -42,6 +44,13 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 def create_app() -> FastAPI:
     """Create the API application and register its routers."""
     application = FastAPI(title="Efficient SLM Software Engineering Assistant", lifespan=lifespan)
+
+    @application.exception_handler(RequestValidationError)
+    async def invalid_input(request: Request, exc: RequestValidationError):
+        # FastAPI normally echoes the rejected body, including credentials or source.
+        errors = [{k: error[k] for k in ("loc", "msg", "type")} for error in exc.errors()]
+        return JSONResponse(status_code=422, content={"detail": errors})
+
     application.add_middleware(
         CORSMiddleware,
         allow_origins=[get_settings().frontend_origin],

@@ -76,22 +76,24 @@ export function reportPassRate(report: FinalReport | null): number | null {
 
 /** Only expose measurements provided by the backend. */
 export function adaptProject(project: ApiProject, lastRun?: ApiRun): Project {
-  const repo = project.repo_url ?? "local fixture";
+  const count = project.local_paths?.length ?? 0;
+  const languages = [...new Set(project.local_paths?.map(p => p.split(".").pop()?.toUpperCase() ?? ""))];
+  const repo = project.repo_url ?? (count ? `Local folder · ${count} files` : "local fixture");
   return {
     id: project.id,
     name: project.name,
     repo,
-    language: project.repo_url ? "Not detected" : "Python (fixture)",
-    framework: project.repo_url ? "—" : "Sample project",
+    language: count ? languages.join(", ") : project.repo_url ? "Not detected" : "Python (fixture)",
+    framework: count ? "—" : project.repo_url ? "—" : "Sample project",
     lastAnalysis: lastRun ? lastRun.created_at : "never",
     status:
       lastRun?.status === "running" || lastRun?.status === "pending"
         ? "analyzing"
         : "active",
-    description: project.repo_url
+    description: count ? repo : project.repo_url
       ? `Connected repository: ${project.repo_url}`
       : "Local fixture project (no repository URL configured).",
-    technologies: project.repo_url ? ["GitHub"] : ["Fixture", "Python"],
+    technologies: count ? languages : project.repo_url ? ["GitHub"] : ["Fixture", "Python"],
     lastCommit: "—",
     pipelineStatus: pipelineStatusOf(lastRun),
   };

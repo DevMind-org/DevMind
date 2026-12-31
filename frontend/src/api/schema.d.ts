@@ -463,6 +463,46 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** AdapterTask */
+        AdapterTask: {
+            /**
+             * Key
+             * @enum {string}
+             */
+            key: "stage1" | "stage2" | "stage3" | "stage4" | "t1" | "t2" | "t2_v4" | "t3" | "t4" | "devops_v1";
+            /**
+             * File
+             * @default
+             */
+            file: string;
+            /**
+             * Context
+             * @default
+             */
+            context: string;
+            /**
+             * Tests
+             * @default
+             */
+            tests: string;
+            /**
+             * Traceback
+             * @default
+             */
+            traceback: string;
+            /**
+             * Framework
+             * @default pytest
+             * @enum {string}
+             */
+            framework: "pytest" | "junit4" | "junit5";
+            /**
+             * Devops Task
+             * @default workflow
+             * @enum {string}
+             */
+            devops_task: "workflow" | "diagnose" | "dockerfile";
+        };
         /**
          * AgentStepResponse
          * @description Public persisted lifecycle of one pipeline step.
@@ -517,6 +557,7 @@ export interface components {
              * @enum {string}
              */
             engine: "ollama" | "adapter";
+            adapter_task?: components["schemas"]["AdapterTask"] | null;
             /**
              * Preview
              * @default false
@@ -567,6 +608,8 @@ export interface components {
             project_id: string;
             /** Target Agent */
             target_agent: ("code_analysis" | "review" | "test_generation" | "debug" | "quality" | "devops" | "documentation") | null;
+            /** Adapter Key */
+            adapter_key?: string | null;
             /** Prompt Option */
             prompt_option: string;
             /** Source Run Ids */
@@ -800,6 +843,16 @@ export interface components {
             latency_ms: number;
         };
         /**
+         * LocalFile
+         * @description Only relative paths under the chosen directory can enter the sandbox.
+         */
+        LocalFile: {
+            /** Path */
+            path: string;
+            /** Content */
+            content: string;
+        };
+        /**
          * ProjectCreate
          * @description Project creation payload.
          */
@@ -808,6 +861,8 @@ export interface components {
             name: string;
             /** Repo Url */
             repo_url?: string | null;
+            /** Local Files */
+            local_files?: components["schemas"]["LocalFile"][] | null;
         };
         /**
          * ProjectResponse
@@ -828,6 +883,8 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+            /** Local Paths */
+            local_paths?: string[] | null;
         };
         /**
          * StepUsage

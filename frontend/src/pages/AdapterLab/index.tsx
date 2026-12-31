@@ -1,3 +1,4 @@
+import {ResultView} from "../../components/ResultView";
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
 import Markdown from "react-markdown";
@@ -40,8 +41,7 @@ const agentNames: Record<string, string> = {
   documentation: "Documentation",
   devops: "DevOps",
 };
-const asText = (value: unknown) =>
-  typeof value === "string" ? value : JSON.stringify(value, null, 2);
+
 async function api<T>(path: string, body?: unknown): Promise<T> {
   const response = await fetch(
     "/api/lab/" + path,
@@ -58,7 +58,7 @@ async function api<T>(path: string, body?: unknown): Promise<T> {
   const data = await response.json();
   if (!response.ok)
     throw Error(
-      typeof data.detail === "string" ? data.detail : asText(data.detail),
+      typeof data.detail === "string" ? data.detail : "Check the inputs and retry.",
     );
   return data;
 }
@@ -476,7 +476,7 @@ function AgentWorkspace({
                 : "Project source only"}
             </p>
             {run.error && <aside role="alert">{run.error}</aside>}
-            {run.output != null && <pre>{asText(run.output)}</pre>}
+            {run.output != null && <ResultView value={run.output}/>}
             {run.status === "awaiting_approval" && (
               <div className="lab-review">
                 <button
@@ -588,7 +588,7 @@ export default function AdapterLab() {
                 {typeof b.content === "string" ? (
                   <Markdown remarkPlugins={[remarkGfm]}>{b.content}</Markdown>
                 ) : (
-                  <pre>{asText(b.content)}</pre>
+                  <ResultView value={b.content}/>
                 )}
               </article>
             ))}

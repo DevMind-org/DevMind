@@ -196,8 +196,8 @@ def inspect():
         move(1230, 470)
         mark(key)
         page.wait_for_timeout(3600)
-        pre = summary.locator("..").locator("pre")
-        if pre.evaluate("e=>e.scrollHeight>e.clientHeight+12"):
+        pre = summary.locator("..").locator("pre").first
+        if pre.count() and pre.evaluate("e=>e.scrollHeight>e.clientHeight+12"):
             pre.evaluate("e=>e.scrollTo({top:Math.min(305,e.scrollHeight),behavior:'smooth'})")
             page.wait_for_timeout(850)
             mark(key + "_more")

@@ -9,6 +9,8 @@ from pathlib import Path
 
 from langgraph.graph import StateGraph, START, END
 
+from backend.agents.adapter_tasks import AdapterTask, parameters, source_warnings
+from slm_server.config import ADAPTERS
 from backend.agents.code_analysis.nodes import _run_semgrep_detection
 from backend.agents.report.schemas import FinalReport
 from backend.agents.runtime import raise_if_cancelled
@@ -42,6 +44,8 @@ def inspect_python(files):
     scores = []
     issues = []
     for path, text in files.items():
+        if not path.endswith(".py"):
+            continue
 
         def flag(line, rule, message):
             issues.append(
@@ -123,7 +127,13 @@ def proposal(report):
     }
 
 
-async def run_workspace(run_id, project_id, url, options, event, history, paused=None):
+async def run_workspace(
+    run_id, project_id, url, options, event, history, paused=None, *, local_files=None
+):
+    fixture = not url and local_files is None
+    task = (
+        AdapterTask.model_validate(options["adapter_task"]) if options.get("adapter_task") else None
+    )
     target = options.get("target_agent")
     report = paused or FinalReport(
         run_id=run_id, project_id=project_id, generated_at=datetime.now(UTC)
@@ -131,7 +141,17 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
     report.update(engine="adapter", source_run_ids=options.get("source_run_ids", {}))
 
     async def read_snapshot():
-        snap = await invoke("ingest", "snapshot", run_id, url=url)
+        language = "python"
+        if task and url:
+            if task.key.startswith("t"):
+                language = "python" if task.framework == "pytest" else "java"
+            elif task.file.endswith(".java"):
+                language = "java"
+            elif task.file.endswith(".js"):
+                language = "javascript"
+        snap = await invoke(
+            "ingest", "snapshot", run_id, url=url, local_files=local_files, language=language
+        )
         files = snap["files"]
         sha = digest(files)
         return files, snap.get("revision", sha), sha
@@ -163,7 +183,7 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
     async def ingest(state):
         files, revision, sha = await read_snapshot()
         report.update(
-            source=url or "postage fixture",
+            source="local folder" if local_files is not None else url or "postage fixture",
             revision=revision,
             snapshot=sha,
             paths=list(files),
@@ -174,7 +194,11 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             if item["revision"] != revision or item["snapshot"] != sha:
                 raise ValueError("Stale source run. Repeat the producer on this revision.")
         context = {}
-        if not target or target in {"review", "code_analysis", "documentation"}:
+        if (
+            not task
+            and local_files is None
+            and (not target or target in {"review", "code_analysis", "documentation"})
+        ):
             for name in ("documentation", "issues"):
                 try:
                     context[name] = await invoke("ingest", name, run_id, url=url, revision=revision)
@@ -187,8 +211,14 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         report["inputs"].update({key: digest(data["value"]) for key, data in prior.items()})
         if target == "quality" and "code_analysis" in prior:
             report["inputs"]["semgrep"] = digest(prior["code_analysis"].get("scan"))
+        python_files = [path for path in files if path.endswith(".py")]
         focal = next(
-            (path for path in files if not Path(path).name.startswith("test")), next(iter(files))
+            (
+                path
+                for path in python_files
+                if not Path(path).name.startswith("test") and Path(path).name != "__init__.py"
+            ),
+            python_files[0] if python_files else next(iter(files)),
         )
         return {"files": files, "prior": prior, "context": context, "focal": focal}
 
@@ -217,6 +247,44 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             data["analysis"] = str(selected(state, "code_analysis").get("summary", ""))[:200]
         return data
 
+    async def run_task(state):
+        route = "t2_ft" if task.key == "t2" else task.key
+        detail = report["adapter_task"] = {
+            "key": task.key,
+            "route": route,
+            "status": "failed",
+            "output": None,
+            "parameters": task.model_dump(exclude={"key"}, exclude_defaults=True)
+            | (
+                {"framework": task.framework}
+                if task.key.startswith("t")
+                else {"operation": task.devops_task}
+                if task.key == "devops_v1"
+                else {}
+            ),
+        }
+        try:
+            path, data = parameters(state["files"], task)
+        except ValueError as exc:
+            report["errors"].append({"step": task.key, "message": str(exc)})
+            return state
+        if task.key not in {"stage1", "devops_v1"}:
+            detail["file"] = path
+        output = await infer(report, target, route, **data)
+        if output is not None:
+            telemetry = report["step_usage"][-1].get("telemetry", {})
+            if telemetry.get("adapter_sha256") != ADAPTERS[task.key]["sha256"]:
+                report["errors"].append(
+                    {"step": task.key, "message": "Adapter identity could not be verified"}
+                )
+            else:
+                detail.update(
+                    output=output,
+                    status="completed",
+                    warnings=source_warnings(task.key, output, state["files"]),
+                )
+        return state
+
     async def analyze(state):
         files = state["files"]
         scores, issues = inspect_python(files)
@@ -228,7 +296,9 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         if not scan or not scan.get("available"):
             report["errors"].append({"step": "semgrep", "message": "Semgrep unavailable"})
         report["analysis"] = {
-            "summary": f"{len(files)} Python files · {len(scores)} functions",
+            "summary": f"{len(files)} files · {len(scores)} Python functions"
+            if local_files is not None
+            else f"{len(files)} Python files · {len(scores)} functions",
             "findings": report["findings"],
             "functions": scores,
             "debt_count": len(issues),
@@ -242,7 +312,8 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             "stage1",
             context_pack="Describe the repository as one JSON object. Required fields are "
             "languages, frameworks, services and entry_points (arrays of strings), "
-            "architecture_style, business_domain and confidence (strings).\nPython repository\n"
+            "architecture_style, business_domain and confidence (strings).\n"
+            + ("Project files\n" if local_files is not None else "Python repository\n")
             + "\n".join(
                 f"{name}  " + ", ".join(s["function"] for s in scores if s["file"] == name)
                 for name in files
@@ -266,6 +337,12 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
     async def tests(state):
         files = state["files"]
         focal = state["focal"]
+        if not focal.endswith(".py"):
+            report["tests"] = {"status": "unavailable", "reason": "Pytest requires Python source."}
+            report["errors"].append(
+                {"step": "test_generation", "message": "No Python source for pytest."}
+            )
+            return state
 
         async def run(data):
             return await invoke(
@@ -324,7 +401,7 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
                         "message": "Rejected non-behavioral or unsafe module",
                     }
                 )
-        if not url:
+        if fixture:
             generated["test_dm_contract.py"] = contract_tests()
         if files.keys() & generated.keys():
             raise ValueError("Generated test filename collision")
@@ -333,7 +410,7 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         section.update(section["after"] or section["before"])
         section["model_submitted"] = "test_dm_model.py" in generated
         section["model_executed"] = any(section.get("model_cases", {}).values())
-        if not url and section["model_submitted"] and section.get("collection_errors"):
+        if fixture and section["model_submitted"] and section.get("collection_errors"):
             section["contract_original"] = await run(
                 {**files, "test_dm_contract.py": generated["test_dm_contract.py"]}
             )
@@ -347,7 +424,7 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             report["fixes"] = {"status": "no failing execution", "fixes": []}
             return state
         generated = tests.get("generated", {})
-        fix = proposed_fix(state["files"]) if not url else None
+        fix = proposed_fix(state["files"]) if fixture else None
         snippet, failure = failure_context(tests)
         triage = await infer(
             report,
@@ -369,7 +446,7 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             report["fixes"]["rerun"] = await invoke(
                 "debug", "pytest_run", run_id, files=patched, revision=report["revision"]
             )
-            if "test_dm_model.py" in generated and not url:
+            if "test_dm_model.py" in generated and fixture:
                 report["fixes"]["contract_rerun"] = await invoke(
                     "debug",
                     "pytest_run",
@@ -442,6 +519,11 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
                 "context": "Python 3.11 project. Run pytest on pull_request, read-only permissions.",
             }
         )
+        if not state["focal"].endswith(".py"):
+            data["context"] = (
+                "Provide CI checks for these files with read-only permissions: "
+                + ", ".join(state["files"])[:1200]
+            )
         if evidence := selected_context(state):
             data["prior_results"] = json.dumps(evidence)
         gate = (report["quality_gate"] or selected(state, "quality")).get("status", "unavailable")
@@ -463,6 +545,8 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         documentation=document,
         devops=devops,
     )
+    if task:
+        nodes[target] = run_task
     graph = StateGraph(dict)
     previous = START
 
@@ -507,6 +591,19 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         status="partial" if report["errors"] else "completed",
         summary=f"{len(report['paths'])} files · {len(report['findings'])} findings · {len(report['step_usage'])} inference attempts",
     )
+    if task:
+        report["status"] = "failed" if report["errors"] else "completed"
+        report["summary"] = f"{task.key} · {report['status']} · {len(report['paths'])} files"
+    if (
+        not target
+        and options.get("preview")
+        and not any(p.endswith(".py") for p in report["paths"])
+    ):
+        report.update(
+            approval_required=False,
+            deployment={"status": "unavailable", "mode": "Python compile only", "published": False},
+        )
+        return report
     if not target and options.get("preview"):
         request = await create_approval_request(
             action="release.preview", agent="deployment", run_id=run_id, payload=proposal(report)

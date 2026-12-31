@@ -7,6 +7,7 @@ from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from backend.agents.prompt_options import OPTIONS
+from backend.agents.adapter_tasks import AdapterTask, AGENTS
 
 
 TargetAgent = Literal[
@@ -45,6 +46,7 @@ class AnalysisRunCreate(BaseModel):
     """Request to start an analysis for an owned project."""
 
     engine: Literal["ollama", "adapter"] = "ollama"
+    adapter_task: AdapterTask | None = None
     preview: bool = False
     test_route: Literal["t2", "t2_ft"] = "t2"
     project_id: UUID
@@ -58,6 +60,19 @@ class AnalysisRunCreate(BaseModel):
 
     @model_validator(mode="after")
     def supported_option(self):
+        if self.adapter_task:
+            if (
+                self.engine != "adapter"
+                or self.preview
+                or self.context_run_id
+                or self.input_handoffs is not None
+                or self.prompt_option != "default"
+            ):
+                raise ValueError("A single adapter task only accepts its project and parameters")
+            agent = AGENTS[self.adapter_task.key]
+            if self.target_agent and self.target_agent != agent:
+                raise ValueError("Incompatible task and agent")
+            self.target_agent = agent
         if self.preview and (self.target_agent or self.engine != "adapter"):
             raise ValueError("Preview requires the full adapter workflow")
         if self.engine == "adapter" and (self.context_run_id or self.prompt_option != "default"):
@@ -85,6 +100,7 @@ class AnalysisRunResponse(BaseModel):
     id: UUID
     project_id: UUID
     target_agent: TargetAgent | None
+    adapter_key: str | None = None
     prompt_option: str
     source_run_ids: dict[str, UUID]
     status: Literal[

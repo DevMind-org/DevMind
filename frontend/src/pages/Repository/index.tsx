@@ -1,3 +1,4 @@
+import {ReportSections} from "../../components/ResultView";
 import { useEffect, useState } from 'react';
 import { useParams, useNavigate, useSearchParams } from 'react-router';
 import { findProject, useLastReport, useProjects } from '../../api/hooks';
@@ -106,7 +107,7 @@ function MarkdownView({ markdown }: { markdown: string }) {
 
 // Key this component by the exact row ID. A new selection cannot inherit
 // the previous report or its download button while the new request loads.
-function RunMarkdown({ runId }: { runId: string }) {
+function RunMarkdown({ runId, report }: { runId: string; report: Record<string, unknown> }) {
   const [markdown, setMarkdown] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -133,7 +134,7 @@ function RunMarkdown({ runId }: { runId: string }) {
           Download .md
         </Button>
       </div>
-      <MarkdownView markdown={markdown} />
+      {report.engine === 'adapter' ? <ReportSections report={report}/> : <MarkdownView markdown={markdown} />}
     </>
   );
 }
@@ -192,7 +193,7 @@ export default function Repository() {
           </div>
         ) : (
           <>
-            <RunMarkdown key={`${projectId}/${runId}`} runId={runId} />
+            <RunMarkdown report={report} key={`${projectId}/${runId}`} runId={runId} />
             <div className="flex gap-2 mt-8 pt-4 border-t border-slate-100 flex-wrap">
               <Button onClick={() => navigate(`${root}/agents/${runId}`)}>Open agent run</Button>
               {(!agent || agent === 'code_analysis') && Object.keys(record(report.analysis)).length > 0 && (

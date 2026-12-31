@@ -3,8 +3,8 @@
 from datetime import datetime
 from uuid import UUID, uuid4
 
-from sqlalchemy import DateTime, ForeignKey, String, Uuid, func
-from sqlalchemy.orm import Mapped, mapped_column
+from sqlalchemy import JSON, DateTime, ForeignKey, String, Uuid, func
+from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from backend.app.models.base import Base
 
@@ -28,3 +28,22 @@ class Project(Base):
         server_default=func.now(),
         nullable=False,
     )
+    local_source: Mapped["LocalSource | None"] = relationship(
+        lazy="selectin", cascade="all, delete-orphan", single_parent=True
+    )
+
+    @property
+    def local_paths(self) -> list[str] | None:
+        return self.local_source.paths if self.local_source else None
+
+
+class LocalSource(Base):
+    """A project-owned snapshot. Project lists load the manifest only."""
+
+    __tablename__ = "local_sources"
+
+    project_id: Mapped[UUID] = mapped_column(
+        Uuid(as_uuid=True), ForeignKey("projects.id", ondelete="CASCADE"), primary_key=True
+    )
+    paths: Mapped[list[str]] = mapped_column(JSON, nullable=False)
+    files: Mapped[dict[str, str]] = mapped_column(JSON, nullable=False, deferred=True)

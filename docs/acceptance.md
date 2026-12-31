@@ -29,6 +29,16 @@ Checked against the four pages of *Efficient Small Language Models for Intellige
 |4|Playable demonstration of at most five minutes|Verified|[Silent recording](demo/DevMind-silent.mp4), [French script](demo/lecture-fr.pdf), [run and test output](evidence/silent.json), [playback checks](evidence/verification.md)|
 |4|1 January 2027 deadline|Verified for repository delivery|Branch publication recorded on 31 December 2026. No university portal receipt is claimed.|
 
+## Additional project controls
+
+|Request|Verdict|Evidence|
+|---|---|---|
+|Select a local folder and confirm files|Verified|[Browser exercise](../scripts/browser_tasks.py), [validation and isolation tests](../backend/tests/test_local_tasks.py)|
+|Choose among ten independent tasks with parameters|Verified|[Catalog](../frontend/src/pages/Projects/AdapterTasks.tsx), [live routes](evidence/adapter-tasks.json)|
+|Persist and reopen each analysis|Verified|[Restart comparison](../scripts/live_tasks.py), [observations](evidence/adapter-tasks.json)|
+|Display structured proposals visually|Verified|[Result renderer](../frontend/src/components/ResultView.tsx), [browser check](../scripts/browser_tasks.py)|
+|Keep the full pipeline optional|Verified|[One-call tasks](../backend/agents/adapter_tasks.py), [multi-agent demonstration](demo/DevMind-silent.mp4)|
+
 ## Supplementary reproducibility limit
 
 **Independent replication of all historical team runs remains partial.** The assignment calls for efficient fine-tuning and a reproducible benchmark. The [new training run](../evaluation/train.py) and [study](../evaluation/reproduce.py) cover those requirements. For the earlier work, [eight checkpoint hashes and losses](../handoff/provenance.json) and the [public evaluation notebook and T3 rescoring](evidence/kaggle.json) are verified. Complete original training sets and private training notebooks remain unavailable. The historical runs cannot be recreated end to end from these artifacts alone.
