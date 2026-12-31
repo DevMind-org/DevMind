@@ -123,11 +123,13 @@ export class ApiClient {
     return this.#request<Project[]>("/projects");
   }
 
-  createProject(name: string, repoUrl: string | null): Promise<Project> {
-    return this.#request<Project>("/projects", {
+  async createProject(name: string, repoUrl: string | null): Promise<Project> {
+    const project = await this.#request<Project>("/projects", {
       method: "POST",
       body: JSON.stringify({ name, repo_url: repoUrl || null }),
     });
+    window.dispatchEvent(new Event("devmind:projects"));
+    return project;
   }
 
   async deleteProject(projectId: string): Promise<void> {
@@ -140,6 +142,7 @@ export class ApiClient {
     if (!response.ok) {
       throw new ApiError(response.status, await parseError(response));
     }
+    window.dispatchEvent(new Event("devmind:projects"));
   }
 
   // -- GitHub (MCP, read-only) --------------------------------------------

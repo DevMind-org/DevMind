@@ -1,63 +1,65 @@
 import { useEffect, useState } from "react";
 
 import { useSearchParams } from "react-router";
-import { api, type AnalysisRun as ApiRun, type FinalReport, type TargetAgent } from "./client";
+import { api, getStoredToken, type AnalysisRun as ApiRun, type FinalReport, type TargetAgent } from "./client";
 import { adaptProject, isRealProjectId } from "./adapters";
-// (mock projects removed during audit wave 2: API-only, honest empties)
-import type { Project as MockProject } from "../types";
+import type { Project } from "../types";
 
 export interface ProjectsState {
-  projects: MockProject[];
-  /** True when the list comes from the real API, false when mock data is used. */
+  projects: Project[];
+  runs: ApiRun[];
+  error: string | null;
   isReal: boolean;
   loading: boolean;
 }
 
-/** Real projects (adapted) when the API answers, mock projects otherwise. */
-export function useProjects(): ProjectsState {
-  const [state, setState] = useState<ProjectsState>({
-    projects: [],
-    isReal: false,
-    loading: true,
-  });
+// The sidebar, breadcrumbs and active page mount together. Share only in-flight requests.
+const initialProjects: ProjectsState = { projects: [], runs: [], isReal: false, loading: true, error: null };
+const requests = new Map<string, Promise<ProjectsState>>();
 
+function loadProjects() {
+  const key = getStoredToken() ?? "";
+  const current = requests.get(key);
+  if (current) return current;
+  const client = api();
+  const request = Promise.all([client.listProjects(), client.listRuns()]).then(([projects, runs]) => {
+    const latest = new Map<string, ApiRun>();
+    for (const run of runs) {
+      if (!latest.has(run.project_id)) latest.set(run.project_id, run);
+    }
+    return { projects: projects.map(p => adaptProject(p, latest.get(p.id))),
+      runs, isReal: true, loading: false, error: null };
+  }).finally(() => {
+    if (requests.get(key) === request) requests.delete(key);
+  });
+  requests.set(key, request);
+  return request;
+}
+
+export function useProjects(): ProjectsState {
+  const [state, setState] = useState<ProjectsState>(initialProjects);
+  const [version, refresh] = useState(0);
+  useEffect(() => {
+    const invalidate = () => {
+      requests.clear();
+      refresh(n => n + 1);
+    };
+    window.addEventListener("devmind:projects", invalidate);
+    return () => window.removeEventListener("devmind:projects", invalidate);
+  }, []);
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      try {
-        const client = api();
-        const [projects, runs] = await Promise.all([
-          client.listProjects(),
-          client.listRuns(),
-        ]);
-        if (cancelled) return;
-        if (projects.length === 0) {
-          setState({ projects: [], isReal: true, loading: false });
-          return;
-        }
-        const lastRunByProject = new Map<string, ApiRun>();
-        for (const run of runs) {
-          if (!lastRunByProject.has(run.project_id)) lastRunByProject.set(run.project_id, run);
-        }
-        setState({
-          projects: projects.map((p) => adaptProject(p, lastRunByProject.get(p.id))),
-          isReal: true,
-          loading: false,
-        });
-      } catch {
-        if (!cancelled) setState({ projects: [], isReal: false, loading: false });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
+    loadProjects().then(data => {
+      if (!cancelled) setState(data);
+    }).catch(() => {
+      if (!cancelled) setState({ ...initialProjects, loading: false, error: "Could not load projects and runs. Please retry." });
+    });
+    return () => { cancelled = true; };
+  }, [version]);
   return state;
 }
 
-/** Find one project (real or mock) by id from the hybrid list. */
-export function findProject(projects: MockProject[], projectId: string | undefined): MockProject | undefined {
+export function findProject(projects: Project[], projectId: string | undefined): Project | undefined {
   if (!projectId) return undefined;
   return projects.find((p) => p.id === projectId);
 }
