@@ -1,4 +1,14 @@
-# DevMind · Small language models for software engineering
+# DevMind · Efficient SLMs for Intelligent Software Engineering, Testing and DevOps
+![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=0B1F33)
+![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
+![LangGraph](https://img.shields.io/badge/LangGraph-Agent%20Orchestration-1C3C3C)
+![Ollama](https://img.shields.io/badge/Ollama-Local%20SLMs-000000)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)
+![Redis](https://img.shields.io/badge/Redis-Events-DC382D?logo=redis&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![DevOps](https://img.shields.io/badge/DevOps-CI%2FCD%20%26%20Sandbox-0A0A0A)
 
 **Built with Qwen** · LSI 2026 · Experimental report and submission · 31 December 2026
 
