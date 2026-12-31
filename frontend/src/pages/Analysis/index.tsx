@@ -1,12 +1,12 @@
 import { useState } from 'react';
-import { useParams } from 'react-router';
+import { useNavigate, useParams } from 'react-router';
 // Audit wave 2 (step 2): real report data only — no hardcoded metrics/charts.
 import { useLastReport } from '../../api/hooks';
 import { reportToIssues } from '../../api/adapters';
-import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
+import DemoBadge from '../../components/DemoBadge';
 import { record, stringOr } from '../../api/types';
 
-import { MetricCard, SeverityBadge, Tabs, PageHeader } from '../../components/common';
+import { Button, MetricCard, SeverityBadge, Tabs, PageHeader } from '../../components/common';
 
 function sonarMeasure(report: ReturnType<typeof useLastReport>['report'], metric: string): string | null {
   if (!report) return null;
@@ -27,16 +27,16 @@ function sonarMeasure(report: ReturnType<typeof useLastReport>['report'], metric
 
 export default function Analysis() {
   const { projectId } = useParams();
+  const navigate = useNavigate();
   const [tab, setTab] = useState('overview');
   const [expandedIssue, setExpandedIssue] = useState<string | null>(null);
 
-  const { report, runId } = useLastReport(projectId, "code_analysis");
+  const { report, runId, loading, error } = useLastReport(projectId, "code_analysis");
   const projectIssues = report ? reportToIssues(report, projectId ?? '') : [];
   const analysisSummary = report ? stringOr(record(report.analysis).summary, '') : '';
   const semgrep = report ? record(report.semgrep) : {};
   const semgrepAvailable = semgrep.available === true;
   const semgrepCount = Array.isArray(semgrep.findings) ? (semgrep.findings as unknown[]).length : null;
-  const codeIssues = projectIssues.filter(i => i.category === 'code_quality' || i.category === 'bug' || i.category === 'ai_finding');
   const highCount = projectIssues.filter(i => i.severity === 'high' || i.severity === 'critical').length;
 
   const qualityGate = report ? record(record(report.quality_gate).quality_gate) : {};
@@ -45,8 +45,22 @@ export default function Analysis() {
   const duplications = sonarMeasure(report, 'duplicated_lines_density');
   const violations = sonarMeasure(report, 'violations');
 
+  const agents = `/projects/${projectId}/agents`;
+  const newAnalysis = <Button onClick={() => navigate(`${agents}?agent=code_analysis`)}>Choose Code Analysis</Button>;
+  if (loading) return <p role="status" className="p-6 text-slate-500">Loading analysis…</p>;
+  if (!report) {
+    return (
+      <div className="p-6 max-w-[1200px] mx-auto">
+        <PageHeader title="Code Analysis" actions={newAnalysis} />
+        <p role={error ? 'alert' : 'status'} className="p-6 bg-white border border-slate-200 rounded-lg text-slate-600">
+          {error || 'No matching analysis report. Select Code Analysis and choose a prompt to get started.'}
+        </p>
+      </div>
+    );
+  }
+  const source = `&source=code_analysis&run=${runId}`;
   const metrics = [
-    { label: 'Findings', value: projectIssues.length, sub: report ? 'From latest report' : 'No report yet' },
+    { label: 'Findings', value: projectIssues.length, sub: 'From this analysis' },
     { label: 'High / Critical', value: highCount, sub: highCount ? 'Needs attention' : 'None reported' },
     { label: 'Quality Gate', value: gateStatus ? gateStatus.toUpperCase() : '—', sub: gateStatus ? 'SonarQube' : 'SonarQube unavailable' },
     { label: 'Coverage', value: coverage != null ? `${coverage}%` : '—', sub: 'SonarQube measure' },
@@ -56,8 +70,20 @@ export default function Analysis() {
 
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
-      <PageHeader title="Code Analysis" subtitle="Findings from the latest backend report (AI analysis + SonarQube when available)" />
-      <div className="mb-3"><LiveBadge isReal={!!report} /><DemoBadge isReal={!!report} /></div>
+      <PageHeader
+        title="Code Analysis"
+        subtitle={`Run #${runId?.slice(0, 8)} · Choose another agent to reuse this report`}
+        badge={<DemoBadge isReal={report.source !== 'fixture'} />}
+        actions={
+          <div className="flex flex-wrap gap-2">
+            {newAnalysis}
+            <Button onClick={() => navigate(`${agents}?agent=review${source}`)}>Review this analysis</Button>
+            <Button variant="primary" onClick={() => navigate(`${agents}?agent=test_generation${source}`)}>
+              Generate tests
+            </Button>
+          </div>
+        }
+      />
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         {metrics.map(m => <MetricCard key={m.label} {...m} />)}
@@ -77,18 +103,12 @@ export default function Analysis() {
         />
 
         <div className="p-5">
-          {!report && (
-            <p className="text-sm text-slate-500 py-4">
-              No completed run yet for this project. Launch the full pipeline from AI Agents to populate real findings.
-            </p>
-          )}
-
-          {tab === 'overview' && report && (
+          {tab === 'overview' && (
             <div className="space-y-6">
               <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
-                <h3 className="text-sm font-semibold text-slate-700 mb-1">Latest analysis summary</h3>
+                <h3 className="text-sm font-semibold text-slate-700 mb-1">Analysis summary</h3>
                 <p className="text-sm text-slate-600 leading-relaxed">
-                  {analysisSummary || 'No summary in the latest report.'}
+                  {analysisSummary || 'No summary in this report.'}
                 </p>
                 <p className="text-xs text-slate-400 mt-2 font-mono">
                   Run {runId ? `${runId.slice(0, 8)}…` : '—'} · Semgrep:{' '}
@@ -104,8 +124,8 @@ export default function Analysis() {
                 )}
               </div>
               <div>
-                <h3 className="text-sm font-semibold text-slate-700 mb-3">All Issues ({codeIssues.length})</h3>
-                <IssueList issues={codeIssues} expanded={expandedIssue} onToggle={setExpandedIssue} />
+                <h3 className="text-sm font-semibold text-slate-700 mb-3">All Issues ({projectIssues.length})</h3>
+                <IssueList issues={projectIssues} expanded={expandedIssue} onToggle={setExpandedIssue} />
               </div>
             </div>
           )}
@@ -128,7 +148,7 @@ export default function Analysis() {
             <p className="text-sm text-slate-500 py-4">
               {duplications != null
                 ? `Duplicated lines density (SonarQube): ${duplications}%. Per-file duplication pairs are not exposed by the backend yet.`
-                : 'Duplication data is not available for the latest run (SonarQube measures missing).'}
+                : 'Duplication data is not available for this run (SonarQube measures missing).'}
             </p>
           )}
         </div>
@@ -139,7 +159,7 @@ export default function Analysis() {
 
 function IssueList({ issues, expanded, onToggle }: { issues: any[]; expanded: string | null; onToggle: (id: string | null) => void }) {
   if (issues.length === 0) {
-    return <p className="text-sm text-slate-500 py-4">No issues in this category for the latest report.</p>;
+    return <p className="text-sm text-slate-500 py-4">No issues in this category for this report.</p>;
   }
   return (
     <div className="space-y-2">
@@ -179,7 +199,7 @@ function IssueList({ issues, expanded, onToggle }: { issues: any[]; expanded: st
                 </div>
               )}
               <div className="flex gap-2 flex-wrap">
-                <span className="text-xs text-slate-400 self-center">Fix suggestions appear in the Debug section of the latest report when tests fail.</span>
+                <span className="text-xs text-slate-400 self-center">To diagnose a failure, select a failed run on the Tests page.</span>
               </div>
             </div>
           )}

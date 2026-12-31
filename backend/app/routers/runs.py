@@ -30,7 +30,6 @@ from backend.app.db import SessionLocal, get_db
 from backend.app.dependencies import get_current_user
 from backend.app.models import AnalysisRun, Project, User
 from backend.app.redis_client import get_redis
-from backend.app.models import AgentStep
 from backend.app.schemas.runs import (
     AgentStepResponse,
     AnalysisRunCreate,
@@ -68,15 +67,19 @@ async def create_analysis_run(
             raise HTTPException(404, "Previous run unavailable in this project")
         if parent.status != "completed" or not parent.report:
             raise HTTPException(409, "Previous run must have a completed report")
-    run = await run_service.create_run(
-        session,
-        current_user,
-        request_data.project_id,
-        target_agent=request_data.target_agent,
-        context_run_id=request_data.context_run_id,
-        select_context="context_run_id" in request_data.model_fields_set,
-        prompt_option=request_data.prompt_option,
-    )
+    try:
+        run = await run_service.create_run(
+            session,
+            current_user,
+            request_data.project_id,
+            target_agent=request_data.target_agent,
+            context_run_id=request_data.context_run_id,
+            select_context="context_run_id" in request_data.model_fields_set,
+            prompt_option=request_data.prompt_option,
+            input_handoffs=request_data.input_handoffs,
+        )
+    except run_service.HandoffUnavailable as exc:
+        raise HTTPException(409, str(exc)) from exc
     if run is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Project not found")
 
@@ -133,7 +136,7 @@ async def read_analysis_trace(
     run_id: UUID,
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
-) -> list[AgentStep]:
+) -> list[AgentStepResponse]:
     """Return persisted per-step lifecycle rows for an owned run."""
     steps = await run_service.list_run_steps(session, current_user, run_id)
     if steps is None:

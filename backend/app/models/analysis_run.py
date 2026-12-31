@@ -31,3 +31,17 @@ class AnalysisRun(Base):
         nullable=False,
     )
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    @property
+    def target_agent(self) -> str | None:
+        invocation = (self.report or {}).get("invocation") or {}
+        return (self.options or {}).get("target_agent") or invocation.get("agent")
+
+    @property
+    def prompt_option(self) -> str:
+        invocation = (self.report or {}).get("invocation") or {}
+        return (self.options or {}).get("prompt_option") or invocation.get("prompt", "default")
+
+    @property
+    def source_run_ids(self) -> dict[str, str]:
+        return (self.options or {}).get("source_run_ids", {})

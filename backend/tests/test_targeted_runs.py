@@ -239,3 +239,129 @@ async def test_output_filter_respects_producer_project_and_owner(client: AsyncCl
     assert (await client.get(query, headers=owner)).json()[0]["id"] == original
     assert (await client.get(query.replace("test_generation", "devops"), headers=owner)).json()[0]["id"] == inherited
     assert (await client.get("/runs?output_agent=unknown", headers=owner)).status_code == 422
+
+
+async def test_handoffs_pin_latest_and_explicit_outputs_without_replaying_agents(
+    client: AsyncClient, monkeypatch,
+):
+    from backend.agents.devops import nodes
+    from backend.agents.runtime import call_llm
+    from backend.tests.agent_mocks import DEVOPS_JSON, model_response
+
+    patch_pipeline(monkeypatch)
+    prompts = []
+
+    async def generate(prompt, **kwargs):
+        prompts.append(prompt)
+        return model_response(DEVOPS_JSON)
+
+    monkeypatch.setattr(nodes, "call_llm", call_llm)
+    monkeypatch.setattr("backend.agents.runtime.generate", generate)
+    headers, project = await _setup(client, "handoff-devops@example.com")
+    analysis = await _seed_completed_run(project)
+    tests = await _seed_completed_run(project, tests_failed=1)
+    async with app.state.session_factory() as session:
+        parent = await session.get(AnalysisRun, UUID(tests))
+        parent.options = {"target_agent": "test_generation"}
+        parent.report = {**parent.report, "analysis": {"summary": "Unselected analysis"}}
+        await session.commit()
+    selected = {"code_analysis": analysis, "test_generation": tests}
+    request = {
+        "project_id": project,
+        "target_agent": "devops",
+        "prompt_option": "ci",
+        "input_handoffs": {"code_analysis": "latest", "test_generation": tests, "review": None},
+    }
+    response = await client.post("/runs", json=request, headers=headers)
+    assert response.status_code == 202
+    created = response.json()
+    assert created["target_agent"] == "devops"
+    assert created["prompt_option"] == "ci"
+    assert created["source_run_ids"] == selected
+    assert "options" not in created
+    path = "/runs/" + created["id"]
+    saved = (await client.get(path, headers=headers)).json()
+    assert saved["status"] == "completed"
+    assert saved["source_run_ids"] == selected
+    report = (await client.get(path + "/report", headers=headers)).json()
+    assert report["invocation"]["source_run_ids"] == selected
+    assert report["review"] == {} and report["fixes"] == {}
+    assert report["analysis"]["summary"] == "Previous analysis summary"
+    assert report["tests"]["failed"] == 1
+    assert len(prompts) == 1
+    assert "Focus on build and test" in prompts[0]
+    assert "Previous analysis summary" in prompts[0] and "failed=1" in prompts[0]
+    assert "Unselected analysis" not in prompts[0] and "verdict=approve" not in prompts[0]
+    trace = (await client.get(path + "/trace", headers=headers)).json()
+    assert trace and all(step["source_run_ids"] == selected for step in trace)
+    assert {step["agent"].split(".")[0] for step in trace} == {"code_analysis", "devops", "report"}
+    assert "code_analysis.analyze" not in {step["agent"] for step in trace}
+
+
+async def test_handoffs_only_include_requested_analysis_or_no_context(
+    client: AsyncClient, monkeypatch,
+):
+    from backend.agents.test_generation import nodes
+    from backend.tests.agent_mocks import TESTS_JSON, model_response
+
+    patch_pipeline(monkeypatch)
+    prompts = []
+
+    async def generate(prompt, **kwargs):
+        prompts.append(prompt)
+        return model_response(TESTS_JSON)
+
+    monkeypatch.setattr(nodes, "call_llm", generate)
+    headers, project = await _setup(client, "handoff-tests@example.com")
+    parent = await _seed_completed_run(project)
+    for choices in ({}, {"code_analysis": None}, {"code_analysis": parent}):
+        request = {
+            "project_id": project,
+            "target_agent": "test_generation",
+            "input_handoffs": choices,
+        }
+        created = (await client.post("/runs", json=request, headers=headers)).json()
+        report = (await client.get("/runs/" + created["id"], headers=headers)).json()["report"]
+        assert report["review"] == {}
+        if choices.get("code_analysis"):
+            assert "Previous analysis summary" in prompts[-1]
+            assert created["source_run_ids"] == choices
+        else:
+            assert "Previous analysis summary" not in prompts[-1]
+            assert report["analysis"] == {} and created["source_run_ids"] == {}
+
+
+async def test_handoffs_reject_inaccessible_missing_invalid_or_incomplete_outputs(
+    client: AsyncClient,
+):
+    headers, project = await _setup(client, "handoff-owner@example.com")
+    other, other_project = await _setup(client, "handoff-other@example.com")
+    sibling = (await client.post("/projects", json={"name": "Sibling"}, headers=headers)).json()
+    foreign = await _seed_completed_run(other_project)
+    different_project = await _seed_completed_run(sibling["id"])
+    wrong = await _seed_completed_run(project)
+    pending = await _seed_completed_run(project)
+    async with app.state.session_factory() as session:
+        (await session.get(AnalysisRun, UUID(wrong))).options = {"target_agent": "devops"}
+        (await session.get(AnalysisRun, UUID(pending))).status = "running"
+        await session.commit()
+    request = {"project_id": project, "target_agent": "test_generation"}
+
+    async def post(selection, auth=headers, **extra):
+        payload = {**request, "input_handoffs": {"code_analysis": selection}, **extra}
+        return (await client.post("/runs", json=payload, headers=auth)).status_code
+
+    assert await post("latest", auth={}) == 401
+    assert await post("latest", auth=other) == 404
+    assert await post(foreign) == 404
+    assert await post(different_project) == 404
+    assert await post(wrong) == 409
+    assert await post(pending) == 409
+    assert await post("latest") == 409
+    assert await post("invalid") == 422
+    assert await post(wrong, context_run_id=wrong) == 422
+    assert await post(wrong, target_agent=None) == 422
+    assert await post(wrong, input_handoffs={"review": "latest"}) == 422
+    assert await post(wrong, input_handoffs={"unknown": "latest"}) == 422
+    # All invalid selections are rejected before creating a pending run.
+    assert len((await client.get(f"/runs?project_id={project}", headers=headers)).json()) == 2

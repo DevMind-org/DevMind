@@ -158,12 +158,12 @@ export class ApiClient {
     return this.#request("/runs/prompt-options");
   }
 
-  createRun(projectId: string, targetAgent: TargetAgent, promptOption="default", contextRunId: string | null=null): Promise<AnalysisRun> {
+  createRun(projectId: string, targetAgent: TargetAgent, promptOption: string, handoffs: Partial<Record<TargetAgent, string>>): Promise<AnalysisRun> {
     return this.#request<AnalysisRun>("/runs", {
       method: "POST",
       body: JSON.stringify({
         project_id: projectId,
-        target_agent: targetAgent, prompt_option: promptOption, context_run_id: contextRunId,
+        target_agent: targetAgent, prompt_option: promptOption, input_handoffs: handoffs,
       }),
     });
   }

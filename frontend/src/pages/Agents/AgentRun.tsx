@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 // (mock agent run removed in audit wave 2: real runs only)
 import { PageHeader, StatusBadge } from '../../components/common';
-import DemoBadge from '../../components/DemoBadge';
+import { Link } from 'react-router';
 import { api, type AgentStep, type AnalysisRun, type Approval } from '../../api/client';
 import { aggregateAgentStatus, isRealProjectId, traceToNodes } from '../../api/adapters';
 import { record, stringOr } from '../../api/types';
@@ -21,9 +21,9 @@ function EmptyRunView() {
   return (
     <div className="p-6 max-w-[800px] mx-auto">
       <div className="bg-white border border-slate-200 rounded-lg p-8 text-center">
-        <h2 className="text-lg font-semibold text-slate-800 mb-2">Run not found (demo data removed)</h2>
+        <h2 className="text-lg font-semibold text-slate-800 mb-2">Run not found</h2>
         <p className="text-sm text-slate-500 mb-4">
-          This link pointed to a mock run. Launch a real pipeline from the AI Agents page to see live execution.
+          Choose an existing run or start an agent to see its activity.
         </p>
         <button
           onClick={() => navigate(`/projects/${projectId}/agents`)}
@@ -46,6 +46,11 @@ const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 
 export default function AgentRun() {
   const { projectId, runId } = useParams();
+  return <RunDetails key={projectId + "/" + runId} />;
+}
+
+function RunDetails() {
+  const { projectId, runId } = useParams();
   const navigate = useNavigate();
   const isReal = isRealProjectId(runId);
 
@@ -56,6 +61,7 @@ export default function AgentRun() {
   const [selectedNode, setSelectedNode] = useState<AgentNode | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [disconnected, setDisconnected] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -88,6 +94,10 @@ export default function AgentRun() {
     if (!isReal || !runId) return;
     const socket = new WebSocket(api().runEventsUrl(runId));
     socketRef.current = socket;
+    socket.onclose = () => {
+      setDisconnected(true);
+      void loadAll();
+    };
     socket.onmessage = (message) => {
       let parsed: Record<string, unknown> = {};
       try {
@@ -106,6 +116,7 @@ export default function AgentRun() {
       }
     };
     return () => {
+      socket.onclose = null;
       socket.close();
       socketRef.current = null;
     };
@@ -161,7 +172,7 @@ export default function AgentRun() {
   const isTerminal = !!run && TERMINAL.has(run.status);
   const pendingApproval = approvals[0];
 
-  const producer = record(run?.report?.invocation).agent;
+  const producer = run?.target_agent ?? record(run?.report?.invocation).agent;
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
@@ -180,7 +191,7 @@ export default function AgentRun() {
       <PageHeader
         title={`Agent Run #${runId?.slice(0, 8)}`}
         badge={run ? <StatusBadge status={run.status === 'approval_required' ? 'running' : run.status} size="md" /> : undefined}
-        subtitle={run ? `Full pipeline · created ${run.created_at}` : 'Loading run…'}
+        subtitle={run ? `${run.target_agent?.replace(/_/g, ' ') ?? 'Full run'} · ${run.prompt_option ?? 'default'} · ${new Date(run.created_at).toLocaleString()}` : 'Loading run…'}
         actions={
           run && !isTerminal ? (
             <button
@@ -193,6 +204,20 @@ export default function AgentRun() {
           ) : undefined
         }
       />
+
+      {disconnected && !isTerminal && !error && <p role="status" className="text-sm mb-3 text-amber-800">Live connection closed. Refreshing from the API every five seconds.</p>}
+      {run && <div className="flex flex-wrap items-center gap-3 text-sm mb-4">
+        {Object.entries(run.source_run_ids ?? {}).map(([agent, id]) =>
+          <Link className="text-blue-primary hover:underline" key={agent} to={`/projects/${projectId}/agents/${id}`}>
+            Input from {agent.replace(/_/g, ' ')} · #{id.slice(0,8)}
+          </Link>)}
+        {report.source === 'fixture' && <span className="text-amber-800">Demo data · sample project files</span>}
+        {report.status === 'partial' && <span className="text-amber-800">Partial report</span>}
+        {run.status === 'completed' && <>
+          <Link className="text-blue-primary hover:underline" to={`/projects/${projectId}/repository?run=${run.id}`}>Open report</Link>
+          {producer === 'code_analysis' && <Link className="bg-blue-primary px-3 py-2 text-white rounded-lg" to={`/projects/${projectId}/agents?agent=test_generation&source=code_analysis&run=${run.id}`}>Use this analysis for tests</Link>}
+        </>}
+      </div>}
 
       {error && (
         <div role="alert" className="mb-4 px-3 py-2 rounded-md bg-red-50 border border-red-200 text-red-700 text-sm">

@@ -1,9 +1,10 @@
 """Analysis run persistence and background execution."""
 
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 import json
 import logging
 from datetime import UTC, datetime
+from typing import Literal
 from uuid import UUID
 
 from redis.asyncio import Redis
@@ -19,6 +20,7 @@ from backend.agents.runtime import (
 )
 from backend.agents.state import RunState
 from backend.app.models import AgentStep, AnalysisRun, AuditLog, Project, User
+from backend.app.schemas.runs import HANDOFF_INPUTS, AgentStepResponse
 from backend.security.approval import ApprovalRequiredError
 
 logger = logging.getLogger(__name__)
@@ -31,6 +33,10 @@ _EVENT_NAMES = {
 }
 
 
+class HandoffUnavailable(ValueError):
+    """An owned run does not contain a usable output of the requested agent."""
+
+
 async def create_run(
     session: AsyncSession,
     owner: User,
@@ -40,6 +46,7 @@ async def create_run(
     context_run_id: UUID | None = None,
     select_context: bool = False,
     prompt_option: str = "default",
+    input_handoffs: Mapping[str, UUID | Literal["latest"] | None] | None = None,
 ) -> AnalysisRun | None:
     """Create a pending run only for a project owned by the caller."""
     project = await session.scalar(
@@ -52,7 +59,27 @@ async def create_run(
     if target_agent is not None:
         options["target_agent"] = target_agent
         options["prompt_option"] = prompt_option
-        if select_context:
+        if input_handoffs is not None:
+            # Resolve 'latest' before scheduling. A newer run must never change this selection.
+            sources = {}
+            for agent, selector in input_handoffs.items():
+                if selector is None:
+                    continue
+                selected_id = None if selector == "latest" else selector
+                matches = await list_runs(
+                    session, owner, project_id=project_id, output_agent=agent,
+                    run_id=selected_id, limit=1,
+                )
+                if not matches and selected_id:
+                    parent = await get_run(session, owner, selected_id)
+                    if parent is None or parent.project_id != project_id:
+                        return None
+                if not matches or not _handoff_state(matches[0], agent):
+                    raise HandoffUnavailable(f"No completed {agent} output for this selection")
+                sources[agent] = str(matches[0].id)
+            # An explicitly empty map always means project sources only.
+            options["source_run_ids"] = sources
+        elif select_context:
             options["context_run_id"] = str(context_run_id) if context_run_id else None
     run = AnalysisRun(project_id=project.id, status="pending", options=options)
     session.add(run)
@@ -90,8 +117,7 @@ def has_output(run: AnalysisRun, agent: str) -> bool:
     report = run.report
     if run.status != "completed" or not isinstance(report, dict) or report.get("status") == "failed":
         return False
-    invocation = report.get("invocation") or {}
-    source = (run.options or {}).get("target_agent") or invocation.get("agent")
+    source = run.target_agent
     if source and source != agent:
         return False
     section = report.get(OUTPUT_SECTIONS[agent])
@@ -146,7 +172,7 @@ async def list_run_steps(
     session: AsyncSession,
     owner: User,
     run_id: UUID,
-) -> list[AgentStep] | None:
+) -> list[AgentStepResponse] | None:
     """List persisted steps for an owned run, or None when not owned/found."""
     run = await get_run(session, owner, run_id)
     if run is None:
@@ -154,7 +180,11 @@ async def list_run_steps(
     result = await session.scalars(
         select(AgentStep).where(AgentStep.run_id == run_id).order_by(AgentStep.created_at.asc())
     )
-    return list(result.all())
+    sources = {agent: UUID(value) for agent, value in run.source_run_ids.items()}
+    return [
+        AgentStepResponse.model_validate(step).model_copy(update={"source_run_ids": sources})
+        for step in result
+    ]
 
 
 async def stream_run_events(
@@ -314,6 +344,14 @@ def _rehydrate_context_state(report: dict) -> dict[str, object]:
     return state
 
 
+def _handoff_state(run: AnalysisRun, agent: str) -> dict[str, object]:
+    """Hydrate just the selected section, ignoring any inherited context on this run."""
+    if not has_output(run, agent):
+        return {}
+    section = OUTPUT_SECTIONS[agent]
+    return _rehydrate_context_state({section: run.report[section]})
+
+
 async def _latest_completed_report(
     session_factory: SessionFactory,
     project_id: UUID,
@@ -394,9 +432,11 @@ async def execute_run(
     }
 
     context_run_id: UUID | None = None
+    source_run_ids = options.get("source_run_ids", {})
     if (
         target_agent is not None
         and not resume
+        and "source_run_ids" not in options
         and ("context_run_id" not in options or options["context_run_id"])
     ):
         found = await _latest_completed_report(
@@ -408,15 +448,31 @@ async def execute_run(
         if found is not None:
             context_run_id, previous_report = found
             initial_state.update(_rehydrate_context_state(previous_report))
+            source_run_ids = {
+                name: str(context_run_id)
+                for name in HANDOFF_INPUTS[target_agent]
+                if previous_report.get(OUTPUT_SECTIONS[name])
+            }
             async with session_factory() as session:
                 current = await session.get(AnalysisRun, run_id)
                 if current is not None:
                     merged = dict(current.options or {})
                     merged["context_run_id"] = str(context_run_id)
+                    merged["source_run_ids"] = source_run_ids
                     current.options = merged
                     await session.commit()
 
     try:
+        if not resume and "source_run_ids" in options and source_run_ids:
+            async with session_factory() as session:
+                for agent, source_id in source_run_ids.items():
+                    parent = await session.get(AnalysisRun, UUID(source_id))
+                    if parent is None or parent.project_id != project_id:
+                        raise HandoffUnavailable("Source run no longer available")
+                    context = _handoff_state(parent, agent)
+                    if not context:
+                        raise HandoffUnavailable(f"Source output no longer available for {agent}")
+                    initial_state.update(context)
         with selected_prompt(target_agent, options.get("prompt_option", "default")):
             result = await graph.ainvoke(None if resume else initial_state, config)
         report = result.get("final_report")
@@ -465,6 +521,7 @@ async def execute_run(
         report["invocation"] = {
             "agent": target_agent,
             "prompt": options.get("prompt_option", "default"),
+            "source_run_ids": source_run_ids,
             "context_run_id": str(context_run_id)
             if context_run_id
             else options.get("context_run_id"),

@@ -440,6 +440,10 @@ export interface components {
             run_id: string;
             /** Agent */
             agent: string;
+            /** Source Run Ids */
+            source_run_ids?: {
+                [key: string]: string;
+            };
             /** Status */
             status: string;
             /** Model */
@@ -477,6 +481,13 @@ export interface components {
             /** Context Run Id */
             context_run_id?: string | null;
             /**
+             * Input Handoffs
+             * @description Choose outputs by producer. An empty object ignores all previous runs.
+             */
+            input_handoffs?: {
+                [key: string]: string | "latest" | null;
+            } | null;
+            /**
              * Prompt Option
              * @default default
              */
@@ -497,6 +508,14 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Target Agent */
+            target_agent: ("code_analysis" | "review" | "test_generation" | "debug" | "quality" | "devops" | "documentation") | null;
+            /** Prompt Option */
+            prompt_option: string;
+            /** Source Run Ids */
+            source_run_ids: {
+                [key: string]: string;
+            };
             /**
              * Status
              * @enum {string}

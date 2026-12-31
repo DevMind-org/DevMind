@@ -28,6 +28,9 @@ export default function Tests() {
         actions={
           <div className="flex flex-wrap gap-2">
             {!loading && !error && latest && <Button onClick={() => viewRun(latest.id)}>View Last Run</Button>}
+            <Button variant="primary" onClick={() => navigate(`/projects/${projectId}/agents?agent=test_generation`)}>
+              Generate tests
+            </Button>
           </div>
         }
       />
@@ -111,6 +114,11 @@ export default function Tests() {
                   <div className="flex flex-wrap items-center gap-3 text-xs">
                     {run.passed != null && <span className="text-emerald-600 font-medium">{run.passed} passed</span>}
                     {run.failed != null && <span className="text-red-600 font-medium">{run.failed} failed</span>}
+                    {run.failed != null && run.failed > 0 && (
+                      <Button size="sm" onClick={() => navigate(`/projects/${projectId}/agents?agent=debug&source=test_generation&run=${run.id}`)}>
+                        Debug with AI
+                      </Button>
+                    )}
                     <Button size="sm" onClick={() => viewRun(run.id)}>Details</Button>
                   </div>
                 </div>

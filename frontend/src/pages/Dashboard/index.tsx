@@ -50,11 +50,11 @@ export default function Dashboard() {
         sub: new Date(r.created_at).toLocaleString(),
         color: 'text-blue-primary',
       }))
-    : [{ icon: '—', text: 'No runs yet', sub: 'Launch a pipeline from AI Agents', color: 'text-slate-400' }];
+    : [{ icon: '—', text: 'No runs yet', sub: projects.length ? 'Open a project and choose an agent' : 'Connect a project to get started', color: 'text-slate-400' }];
 
   const aiTimeline = recentRuns.map((r) => ({
     time: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    agent: 'Full Pipeline',
+    agent: r.target_agent?.replace(/_/g, ' ') ?? 'Full run',
     project: projects.find((p) => p.id === r.project_id)?.name ?? r.project_id.slice(0, 8),
     tokens: r.report ? 'in report' : '—',
     status: r.status === 'completed' ? 'success' : r.status === 'failed' ? 'failed' : 'running',

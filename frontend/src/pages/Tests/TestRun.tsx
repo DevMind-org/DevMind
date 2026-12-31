@@ -57,6 +57,9 @@ export default function TestRun() {
         actions={
           <div className="flex flex-wrap gap-2">
             {back}
+            <Button variant="primary" onClick={() => navigate(`/projects/${projectId}/agents?agent=test_generation`)}>
+              Generate tests again
+            </Button>
             <Button onClick={() => navigate(`/projects/${projectId}/agents/${run.id}`)}>View agent run</Button>
           </div>
         }
@@ -82,9 +85,14 @@ export default function TestRun() {
               {logs || 'No terminal output was captured.'}
             </pre>
           </div>
-          {run.failures.length > 0 && (
+          {((run.failed ?? 0) > 0 || run.failures.length > 0) && (
             <div className="bg-white border border-slate-200 rounded-lg p-5">
-              <h3 className="text-sm font-semibold text-red-700 mb-3">Failed tests</h3>
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-red-700">Failed tests</h3>
+                <Button size="sm" onClick={() => navigate(`/projects/${projectId}/agents?agent=debug&source=test_generation&run=${run.id}`)}>
+                  Debug with AI
+                </Button>
+              </div>
               {run.failures.map((name, i) => (
                 <p key={i} className="bg-red-50 border border-red-200 text-red-800 rounded-lg p-3 mb-2 text-xs font-mono break-all">{name}</p>
               ))}
