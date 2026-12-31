@@ -7,7 +7,7 @@ import DemoBadge from '../../components/DemoBadge';
 
 import { Button, PageHeader, SeverityBadge } from '../../components/common';
 
-const categoryFilters = ['All', 'Bugs', 'Security', 'Code Quality', 'Testing', 'AI Findings'];
+const categoryFilters = ['All', 'Bugs', 'Security', 'Code Quality', 'Testing', 'AI Findings', 'Uncategorized'];
 const severityFilters = ['All', 'Critical', 'High', 'Medium', 'Low'];
 
 export default function Issues() {
@@ -19,7 +19,7 @@ export default function Issues() {
   const [expanded, setExpanded] = useState<string | null>(null);
 
   const categoryMap: Record<string, string> = {
-    Bugs: 'bug', Security: 'security', 'Code Quality': 'code_quality', Testing: 'testing', 'AI Findings': 'ai_finding',
+    Bugs: 'bug', Security: 'security', 'Code Quality': 'code_quality', Testing: 'testing', 'AI Findings': 'ai_finding', Uncategorized: 'uncategorized',
   };
 
   const { report, runId, loading, error } = useLastReport(projectId, "code_analysis");
@@ -67,7 +67,7 @@ export default function Issues() {
       {/* Filters */}
       <div className="space-y-3 mb-5">
         <div className="flex items-center gap-1 flex-wrap">
-          {categoryFilters.map(f => <FilterBtn key={f} label={f} active={category === f} onClick={() => setCategory(f)} />)}
+          {categoryFilters.filter(f => f === "All" || f === category || allIssues.some(i => i.category === categoryMap[f])).map(f => <FilterBtn key={f} label={f} active={category === f} onClick={() => setCategory(f)} />)}
         </div>
         <div className="flex items-center gap-3 flex-wrap">
           <div className="flex items-center gap-1">
@@ -116,7 +116,7 @@ export default function Issues() {
                       <div className="text-xs text-slate-400">Line {issue.line}</div>
                     </td>
                     <td className="px-4 py-3"><SeverityBadge severity={issue.severity} /></td>
-                    <td className="px-4 py-3 text-xs text-slate-600">{issue.source}</td>
+                    <td className="px-4 py-3 text-xs text-slate-600">{issue.source}{issue.ruleId && <div className="text-xs text-slate-500 break-all">{issue.ruleId}</div>}</td>
                     <td className="px-4 py-3">
                       <Button
                         size="sm"

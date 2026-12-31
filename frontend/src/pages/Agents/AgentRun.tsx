@@ -86,12 +86,14 @@ function RunDetails() {
   useEffect(() => {
     if (!isReal) return;
     void loadAll();
+    if (run && TERMINAL.has(run.status)) return;
     const timer = window.setInterval(() => { void loadAll(); }, 5000);
     return () => window.clearInterval(timer);
   }, [isReal, loadAll, run?.status]);
 
   useEffect(() => {
     if (!isReal || !runId) return;
+    if (run && TERMINAL.has(run.status)) return;
     const socket = new WebSocket(api().runEventsUrl(runId));
     socketRef.current = socket;
     socket.onclose = () => {
@@ -120,7 +122,7 @@ function RunDetails() {
       socket.close();
       socketRef.current = null;
     };
-  }, [isReal, runId, loadAll]);
+  }, [isReal, runId, loadAll, run?.status]);
 
   const nodes = useMemo<AgentNode[]>(() => {
     const base = traceToNodes(steps);
@@ -190,7 +192,7 @@ function RunDetails() {
     <div className="p-6 max-w-[1200px] mx-auto">
       <PageHeader
         title={`Agent Run #${runId?.slice(0, 8)}`}
-        badge={run ? <StatusBadge status={run.status === 'approval_required' ? 'running' : run.status} size="md" /> : undefined}
+        badge={run ? <StatusBadge status={report.status === "partial" ? "partial" : run.status} size="md" /> : undefined}
         subtitle={run ? `${run.target_agent?.replace(/_/g, ' ') ?? 'Full run'} · ${run.prompt_option ?? 'default'} · ${new Date(run.created_at).toLocaleString()}` : 'Loading run…'}
         actions={
           run && !isTerminal ? (
@@ -340,7 +342,7 @@ function RunDetails() {
               {(!producer || producer === "review") && Object.keys(record(run?.report?.review)).length > 0 && (
                 <button onClick={() => navigate(`/projects/${projectId}/review?run=${runId}`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Review</button>
               )}
-              <span className="text-xs text-slate-400 self-center">Trace latency persisted: {(totalLatencyMs / 1000).toFixed(1)}s</span>
+              <span className="text-xs text-slate-400 self-center">Recorded step time {steps.some(s => s.latency_ms != null) ? (totalLatencyMs / 1000).toFixed(1) + "s" : "unavailable"}</span>
             </div>
           )}
         </div>

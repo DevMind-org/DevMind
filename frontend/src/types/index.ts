@@ -18,10 +18,10 @@ export interface Project {
   repo: string;
   language: string;
   framework: string;
-  branch: string;
-  quality: number;
-  coverage: number;
-  securityFindings: number;
+  branch?: string;
+  quality?: number;
+  coverage?: number;
+  securityFindings?: number;
   lastAnalysis: string;
   status: 'active' | 'analyzing' | 'needs_attention';
   description?: string;
@@ -38,8 +38,9 @@ export interface Issue {
   line: number;
   severity: Severity;
   source: string;
-  status: Status;
-  category: 'bug' | 'security' | 'code_quality' | 'testing' | 'ai_finding';
+  status?: Status;
+  ruleId?: string;
+  category: 'uncategorized' | 'bug' | 'security' | 'code_quality' | 'testing' | 'ai_finding';
   description: string;
   aiExplanation?: string;
   suggestedFix?: string;

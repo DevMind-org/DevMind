@@ -1,3 +1,4 @@
+import DemoBadge from '../../components/DemoBadge';
 import { PageHeader, MetricCard } from '../../components/common';
 
 const deployments = [
@@ -29,20 +30,23 @@ const cpuColor = (pct: string) => {
 };
 
 export default function Infrastructure() {
+  const clusterPods = nodes.reduce((count, node) => count + node.pods, 0);
+  const deploymentPods = deployments.flatMap(deployment =>
+    Array.from({ length: Number(deployment.pods.split('/')[0]) }, () => deployment.name)
+  );
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
       <PageHeader
         title="Infrastructure"
-        subtitle="Kubernetes cluster observability — Production"
-        badge={<span className="text-xs px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded-full font-medium">● Healthy</span>}
+        subtitle="Illustrative Kubernetes cluster and selected deployments. Live cluster monitoring is unavailable."
+        badge={<DemoBadge isReal={false} />}
       />
 
-      {/* Cluster metrics */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
-        <MetricCard label="Total Pods" value="20/20" sub="All running" />
-        <MetricCard label="Nodes" value="3" sub="3 ready" />
-        <MetricCard label="Services" value="4" sub="Active" />
-        <MetricCard label="Deployments" value="5" sub="5 healthy" />
+        <MetricCard label="Cluster pods" value={clusterPods} sub="Across all example nodes" />
+        <MetricCard label="Nodes" value={nodes.length} sub={`${nodes.filter(n => n.status === 'ready').length} ready`} />
+        <MetricCard label="Services" value={services.length} sub="Listed services" />
+        <MetricCard label="Deployments" value={deployments.length} sub="Selected deployments" />
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -123,19 +127,17 @@ export default function Infrastructure() {
           <div className="bg-navy rounded-lg p-5">
             <h3 className="text-sm font-semibold text-white mb-3">Pod Grid</h3>
             <div className="grid grid-cols-4 gap-2">
-              {deployments.flatMap(d =>
-                Array.from({ length: parseInt(d.pods.split('/')[0]) }, (_, i) => ({ dep: d.name, i }))
-              ).map((pod, i) => (
+              {deploymentPods.map((name, i) => (
                 <div
                   key={i}
                   className="aspect-square rounded bg-emerald-500/20 border border-emerald-500/30 flex items-center justify-center"
-                  title={`${pod.dep} pod`}
+                  title={`${name} pod`}
                 >
                   <div className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
                 </div>
               ))}
             </div>
-            <div className="mt-3 text-xs text-sidebar-muted">20 / 20 pods healthy</div>
+            <div className="mt-3 text-xs text-sidebar-muted">{deploymentPods.length} running pods in the selected deployments</div>
           </div>
         </div>
       </div>

@@ -37,8 +37,8 @@ export default function Dashboard() {
   const stats = [
     { label: 'Projects', value: projects.length, sub: 'Your workspace', icon: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' },
     { label: 'Runs', value: runCount, sub: 'Up to 50 recent runs', icon: 'M22 12h-4l-3 9L9 3l-3 9H2' },
-    { label: 'Semgrep findings', value: semgrepMetrics ? semgrepMetrics.total : 'N/A', sub: semgrepMetrics ? `Latest report · ${semgrepMetrics.filesAffected} file(s)` : 'No Semgrep data yet', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
-    { label: 'Test pass rate', value: passRate != null ? `${passRate}%` : 'N/A', sub: passRate != null ? 'Latest report tests' : 'No tests counted yet', icon: 'M9 11l3 3L22 4' },
+    { label: 'Semgrep findings', value: semgrepMetrics ? semgrepMetrics.total : 'N/A', sub: semgrepMetrics ? `Latest analysis · ${semgrepMetrics.filesAffected} file(s)` : 'No Semgrep data yet', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
+    { label: 'Test pass rate', value: passRate != null ? `${passRate}%` : 'N/A', sub: passRate != null ? 'Latest test results' : 'No tests counted yet', icon: 'M9 11l3 3L22 4' },
     { label: 'Approvals waiting', value: pendingApprovals, sub: pendingApprovals ? 'Needs your decision' : 'Nothing pending', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
     { label: 'In progress', value: activeRuns.length, sub: 'Recent runs', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' },
   ];
@@ -76,6 +76,8 @@ export default function Dashboard() {
           <p className="mt-2 text-sm text-slate-600">Start with a local sample or connect a repository. Then open AI Agents in the project to choose what to run.</p>
         </section>
       ) : <>
+      {completedRuns.some(row => row.report?.source === 'fixture') &&
+        <p className="text-sm text-amber-800 mb-3">Demo data · Recent runs include sample project files.</p>}
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         {stats.map(s => (

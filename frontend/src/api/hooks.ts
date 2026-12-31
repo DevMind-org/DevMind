@@ -64,39 +64,6 @@ export function findProject(projects: Project[], projectId: string | undefined):
   return projects.find((p) => p.id === projectId);
 }
 
-export interface LastReportState {
-  report: FinalReport | null;
-  runId: string | null;
-  loading: boolean;
-}
-
-/** Latest completed report across all projects (for global pages like LLMOps). */
-export function useLatestReportAny(): LastReportState {
-  const [state, setState] = useState<LastReportState>({ report: null, runId: null, loading: true });
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const client = api();
-        const runs = await client.listRuns();
-        const done = runs.find((r) => r.status === "completed" && r.report);
-        if (!done) {
-          if (!cancelled) setState({ report: null, runId: null, loading: false });
-          return;
-        }
-        const report = await client.getReport(done.id);
-        if (!cancelled) setState({ report, runId: done.id, loading: false });
-      } catch {
-        if (!cancelled) setState({ report: null, runId: null, loading: false });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  return state;
-}
-
 interface OutputState {
   key: string;
   reports: FinalReport[];

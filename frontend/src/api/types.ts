@@ -7,6 +7,10 @@
  */
 
 export interface Finding {
+  source: string;
+  category: string;
+  ruleId?: string;
+  explanation?: string;
   file: string;
   line: number;
   severity: string;
@@ -113,6 +117,10 @@ export function asFindings(value: unknown): Finding[] {
   return value
     .map((item) => record(item))
     .map((item) => ({
+      source: stringOr(item.source, "Unknown"),
+      category: stringOr(item.category, ""),
+      ruleId: stringOr(item.rule_id, "") || undefined,
+      explanation: stringOr(item.ai_explanation, "") || undefined,
       file: stringOr(item.file, "unknown"),
       line: numberOr(item.line, 1),
       severity: stringOr(item.severity, "medium"),

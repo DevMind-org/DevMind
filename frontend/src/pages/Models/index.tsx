@@ -1,3 +1,4 @@
+import DemoBadge from '../../components/DemoBadge';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { mockModels } from '../../data/mock/models';
@@ -9,6 +10,10 @@ export default function Models() {
 
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
+      <div role="note" className="flex flex-wrap items-center gap-2 mb-4 px-2 py-3 border border-amber-200 rounded-lg bg-amber-50 text-xs text-amber-900">
+        <DemoBadge isReal={false} />
+        This sample catalog is for comparison. Changing the default here only affects this preview.
+      </div>
       <PageHeader title="AI Models" subtitle="Available models for code analysis, test generation, and agent tasks" />
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">

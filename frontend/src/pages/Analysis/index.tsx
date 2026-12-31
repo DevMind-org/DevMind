@@ -93,8 +93,8 @@ export default function Analysis() {
         <Tabs
           tabs={[
             { id: 'overview', label: 'Overview' },
-            { id: 'bugs', label: 'Bugs', count: projectIssues.filter(i => i.category === 'bug').length },
-            { id: 'smells', label: 'Code Smells', count: projectIssues.filter(i => i.category === 'code_quality').length },
+            { id: 'semgrep', label: 'Semgrep', count: projectIssues.filter(i => i.source === 'Semgrep').length },
+            { id: 'ai', label: 'AI analysis', count: projectIssues.filter(i => i.source === 'AI analysis').length },
             { id: 'complexity', label: 'Complexity' },
             { id: 'duplication', label: 'Duplication' },
           ]}
@@ -130,9 +130,9 @@ export default function Analysis() {
             </div>
           )}
 
-          {(tab === 'bugs' || tab === 'smells') && (
+          {(tab === 'semgrep' || tab === 'ai') && (
             <IssueList
-              issues={projectIssues.filter(i => i.category === (tab === 'bugs' ? 'bug' : 'code_quality'))}
+              issues={projectIssues.filter(i => i.source === (tab === 'semgrep' ? 'Semgrep' : 'AI analysis'))}
               expanded={expandedIssue}
               onToggle={setExpandedIssue}
             />

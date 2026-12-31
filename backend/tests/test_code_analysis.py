@@ -1,7 +1,10 @@
 """Tests for the code-analysis graph."""
 
-from typing import Any
+import json
+import runpy
+from pathlib import Path
 from types import SimpleNamespace
+from typing import Any
 
 import pytest
 
@@ -77,6 +80,59 @@ async def test_graph_returns_typed_analysis_and_uses_tool_path(
     assert tool_calls == ["load_fixture_files", "semgrep.scan_files"]
     assert result["final_report"]["source"] == "fixture"
     assert result["final_report"]["semgrep"]["available"] is True
+
+
+async def test_semgrep_metadata_survives_model_rewording() -> None:
+    server = Path(__file__).resolve().parents[2] / "devops/semgrep-mcp/semgrep_mcp_server.py"
+    normalize = runpy.run_path(str(server))["_normalize"]
+    results = [
+        {
+            "check_id": rule,
+            "path": "app.py",
+            "start": {"line": 8},
+            "extra": {"metadata": metadata, "severity": level, "message": rule},
+        }
+        for rule, level, metadata in (
+            ("style", "ERROR", {"category": "maintainability"}),
+            ("unsafe", "INFO", {"category": "Security"}),
+            ("unknown", "ERROR", None),
+        )
+    ]
+    detector = nodes._semgrep_findings_to_models({"findings": normalize({"results": results})})
+    echo = {
+        "file": "app.py",
+        "line": 8,
+        "message": "Model explanation",
+        "severity": "critical",
+        "rule_id": "unsafe",
+        "source": "ai",
+        "category": "other",
+    }
+    result = await nodes.parse_result(
+        {"raw_analysis": json.dumps({"findings": [echo]}), "semgrep_findings": detector}
+    )
+    style, unsafe, unknown = result["analysis"].findings
+    assert style.category == "maintainability" and style.ai_explanation is None
+    assert unknown.category is None
+    assert unsafe.category == "security" and unsafe.severity == "low"
+    assert unsafe.source == "semgrep" and unsafe.rule_id == "unsafe"
+    assert unsafe.message == "unsafe" and unsafe.ai_explanation == "Model explanation"
+    assert result["issues"][1]["category"] == "security"
+
+
+async def test_model_cannot_invent_semgrep_provenance() -> None:
+    claim = {
+        "file": "extra.py",
+        "line": 8,
+        "message": "Unverified observation",
+        "severity": "critical",
+        "source": "semgrep",
+        "category": "security",
+        "rule_id": "fake-rule",
+    }
+    result = await nodes.parse_result({"raw_analysis": json.dumps({"findings": [claim]})})
+    finding = result["analysis"].findings[0]
+    assert finding.source == "ai" and finding.rule_id is None and finding.category is None
 
 
 async def test_graph_returns_empty_analysis_for_malformed_model_output(

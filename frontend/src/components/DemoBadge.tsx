@@ -4,7 +4,7 @@ export default function DemoBadge({ isReal }: { isReal: boolean }) {
   return (
     <span
       className="ml-2 inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-amber-50 text-amber-700 border border-amber-200"
-      title="These entries are demo/mock data, not connected to the backend yet"
+      title="This view contains examples or results from sample files."
     >
       Demo data
     </span>

@@ -3,7 +3,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router';
 // (mock notifications removed in audit wave 2: no notification backend yet)
 import { findProject, useProjects } from '../../api/hooks';
-import { clearStoredToken } from '../../api/client';
+import { api, clearStoredToken, type AnalysisRun } from '../../api/client';
 import type { Project } from '../../types';
 
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
@@ -78,7 +78,18 @@ export default function Topbar({ onSearchOpen }: TopbarProps) {
   const userRef = useRef<HTMLDivElement>(null);
 
   const { projects } = useProjects();
-  const unread = 0;
+  const [activity, setActivity] = useState<AnalysisRun[] | null>(null);
+  const [activityError, setActivityError] = useState(false);
+  useEffect(() => {
+    if (!notifOpen) return;
+    let active = true;
+    setActivity(null);
+    setActivityError(false);
+    api().listRuns().then(rows => {
+      if (active) setActivity(rows.slice(0, 6));
+    }).catch(() => { if (active) setActivityError(true); });
+    return () => { active = false; };
+  }, [notifOpen]);
   const crumbs = getBreadcrumbs(location.pathname, projectId, projects);
 
   useEffect(() => {
@@ -89,19 +100,6 @@ export default function Topbar({ onSearchOpen }: TopbarProps) {
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
-
-  const typeColor = (type: string) => {
-    const map: Record<string, string> = {
-      analysis: 'bg-blue-primary/10 text-blue-primary',
-      security: 'bg-red-50 text-red-600',
-      test: 'bg-green-50 text-green-700',
-      pr: 'bg-purple-50 text-purple-700',
-      ci: 'bg-cyan-accent/10 text-cyan-hover',
-      deployment: 'bg-emerald-50 text-emerald-700',
-      agent: 'bg-amber-50 text-amber-700',
-    };
-    return map[type] || 'bg-slate-100 text-slate-600';
-  };
 
   return (
     <header className="h-12 border-b border-slate-200 bg-white flex items-center px-4 gap-4 flex-shrink-0">
@@ -139,27 +137,30 @@ export default function Topbar({ onSearchOpen }: TopbarProps) {
         {/* Notifications */}
         <div className="relative" ref={notifRef}>
           <button
+            aria-label="Recent activity" aria-expanded={notifOpen}
             onClick={() => setNotifOpen(!notifOpen)}
             className="relative p-1.5 text-slate-500 hover:text-slate-700 hover:bg-slate-100 rounded-md transition-colors"
           >
             <Icon d={icons.bell} size={16} />
-            {unread > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 w-4 h-4 bg-red-500 text-white text-xs flex items-center justify-center rounded-full font-medium">
-                {unread}
-              </span>
-            )}
           </button>
 
           {notifOpen && (
             <div className="absolute right-0 top-10 w-80 bg-white border border-slate-200 rounded-lg shadow-lg z-50 overflow-hidden">
               <div className="flex items-center justify-between px-4 py-3 border-b border-slate-100">
-                <span className="text-sm font-semibold text-slate-800">Notifications</span>
-                <button onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-600">
+                <span className="text-sm font-semibold text-slate-800">Recent activity</span>
+                <button aria-label="Close activity" onClick={() => setNotifOpen(false)} className="text-slate-400 hover:text-slate-600">
                   <Icon d={icons.x} size={14} />
                 </button>
               </div>
               <div className="px-4 py-6 text-center text-sm text-slate-400">
-                No notifications yet — run completions and pending approvals will appear here once a backend feed exists.
+                {activityError ? 'Could not load activity.' : !activity ? 'Loading…' : !activity.length ? 'No agent runs yet.' :
+                  activity.map(row => <button key={row.id} onClick={() => {
+                    setNotifOpen(false);
+                    navigate(`/projects/${row.project_id}/agents/${row.id}`);
+                  }} className="block w-full py-2 border-b border-slate-100 text-left text-slate-700 hover:text-blue-primary">
+                    {row.target_agent?.replace(/_/g, ' ') ?? 'Full run'} · {row.report?.status === "partial" ? "partial" : row.status}
+                    <span className="block truncate text-xs text-slate-500">{projects.find(p => p.id === row.project_id)?.name ?? row.project_id} · #{row.id.slice(0,8)}</span>
+                  </button>)}
               </div>
             </div>
           )}

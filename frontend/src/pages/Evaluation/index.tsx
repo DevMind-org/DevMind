@@ -1,3 +1,4 @@
+import DemoBadge from '../../components/DemoBadge';
 import { useState } from 'react';
 import { mockEvaluations } from '../../data/mock/models';
 import { PageHeader, StatusBadge } from '../../components/common';
@@ -27,6 +28,10 @@ export default function Evaluation() {
 
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
+      <div role="note" className="flex flex-wrap items-center gap-2 mb-4 px-2 py-3 border border-amber-200 rounded-lg bg-amber-50 text-xs text-amber-900">
+        <DemoBadge isReal={false} />
+        These experiments use sample scores. Open Adapter Lab for the recorded benchmarks.
+      </div>
       <PageHeader title="Model Evaluation" subtitle="A/B experiments comparing model configurations and training approaches" />
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
