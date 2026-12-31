@@ -20,6 +20,7 @@ from backend.security.guardrails import (
 from backend.security.policy import PolicyEngine
 from backend.security.secrets import redact_object, redact_text
 from models.serving.client import generate
+from models.serving.model_config import DEFAULT_MODEL
 from models.serving.schemas import LLMResponse
 
 StepEventCallback = Callable[[str, str], Awaitable[None]]
@@ -85,6 +86,7 @@ async def call_llm(
 ) -> LLMResponse:
     """Call the configured local model through the shared serving client."""
     agent_name = _default_agent_name(agent)
+    model = model or DEFAULT_MODEL
     policy = PolicyEngine()
     policy.ensure_allowed_model(agent_name, model)
 

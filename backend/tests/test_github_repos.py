@@ -3,6 +3,18 @@
 from typing import Any
 
 from httpx import AsyncClient
+from pydantic import SecretStr
+
+from backend.app.config import get_settings
+from backend.app.main import app
+from backend.tests.agent_mocks import patch_pipeline
+
+
+def _set_github_token(token: str | None) -> None:
+    """Keep the per-test JWT settings and isolate the token from the developer's .env."""
+    settings = app.dependency_overrides[get_settings]()
+    settings.github_personal_access_token = SecretStr(token) if token is not None else None
+    app.dependency_overrides[get_settings] = lambda: settings
 
 
 async def _auth(client: AsyncClient, email: str) -> dict[str, str]:
@@ -49,6 +61,29 @@ async def test_list_github_repos_requires_auth(client: AsyncClient) -> None:
     """Unauthenticated requests are rejected."""
     response = await client.get("/github/repos")
     assert response.status_code == 401
+    assert (await client.get("/github/status")).status_code == 401
+
+
+async def test_github_disabled_does_not_call_mcp(client: AsyncClient, monkeypatch) -> None:
+    from backend.agents import runtime
+
+    async def unexpected_call(*_args, **_kwargs):
+        raise AssertionError("No tool call expected for an unconfigured integration")
+
+    monkeypatch.setattr(runtime, "call_tool", unexpected_call)
+    headers = await _auth(client, "gh-disabled@example.com")
+    for token in (None, "", "   "):
+        _set_github_token(token)
+        status = await client.get("/github/status", headers=headers)
+        assert status.status_code == 200
+        assert status.json() == {"configured": False}
+        repos = await client.get("/github/repos", headers=headers)
+        assert repos.status_code == 200
+        assert repos.json() == []
+    for url in (None, "https://github.com/example/project"):
+        result = await client.post("/projects", json={"name": "Project", "repo_url": url}, headers=headers)
+        assert result.status_code == 201
+        assert result.json()["repo_url"] == url
 
 
 async def test_list_github_repos_normalizes_mcp_payload(
@@ -56,6 +91,8 @@ async def test_list_github_repos_normalizes_mcp_payload(
 ) -> None:
     """The endpoint forwards the query via the runtime and normalizes items."""
     from backend.agents import runtime
+
+    _set_github_token("test-token")
 
     calls: list[tuple[str, dict[str, Any] | None, dict[str, Any]]] = []
 
@@ -70,6 +107,10 @@ async def test_list_github_repos_normalizes_mcp_payload(
     monkeypatch.setattr(runtime, "call_tool", fake_call_tool)
 
     headers = await _auth(client, "gh-owner@example.com")
+    status = await client.get("/github/status", headers=headers)
+    assert status.status_code == 200
+    assert status.json() == {"configured": True}
+    assert calls == []
     response = await client.get("/github/repos?query=user:mohamediliasskaddar", headers=headers)
 
     assert response.status_code == 200
@@ -95,6 +136,8 @@ async def test_list_github_repos_mcp_failure_is_502(
     """An MCP failure surfaces as 502, never as fabricated repositories."""
     from backend.agents import runtime
 
+    _set_github_token("test-token")
+
     async def failing_call_tool(*_args: Any, **_kwargs: Any) -> Any:
         raise RuntimeError("MCP server unreachable")
 
@@ -104,10 +147,12 @@ async def test_list_github_repos_mcp_failure_is_502(
     response = await client.get("/github/repos", headers=headers)
     assert response.status_code == 502
     assert "mock" not in response.text.lower()
+    assert "MCP server unreachable" not in response.text
 
 
-async def test_delete_project_cascades_and_is_owner_scoped(client: AsyncClient) -> None:
+async def test_delete_project_cascades_and_is_owner_scoped(client: AsyncClient, monkeypatch) -> None:
     """DELETE /projects/{id} removes the project (and cascades) only for its owner."""
+    patch_pipeline(monkeypatch)
     headers = await _auth(client, "delete-owner@example.com")
     created = await client.post(
         "/projects", json={"name": "To delete", "repo_url": None}, headers=headers
@@ -139,6 +184,8 @@ async def test_list_github_repos_empty_when_no_items(
 ) -> None:
     """An empty MCP result yields an empty list (honest empty state)."""
     from backend.agents import runtime
+
+    _set_github_token("test-token")
 
     async def empty_call_tool(*_args: Any, **_kwargs: Any) -> Any:
         return {"total_count": 0, "items": []}

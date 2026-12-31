@@ -1,19 +1,61 @@
 # Efficient SLMs for Intelligent Software Engineering, Testing, and DevOps
 
-## Run the adapter lab
+## Quick start on Linux or WSL
 
-Use Python 3.13 and Node.js 22.12+ or 24. On Linux, macOS or WSL, clone the branch with `git clone --branch feat/adapter-lab --single-branch https://github.com/mohamediliasskaddar/DevMind.git`.
+Clone the repository and open its root. Use a separate Linux checkout in WSL to avoid mixing Windows and Linux virtual environments. Install Python 3.11–3.13 with `venv`, Node.js 22.12+ or 24 and npm. Select a Python executable with `PYTHON=python3.12` if needed.
 
-For a fresh native Windows checkout, the upstream tree contains a document whose filename ends in a space. This PowerShell sequence checks out the lab directories and keeps Git’s normal path protection for subsequent commands.
+### Adapter Lab demo without a GPU
 
-```powershell
-git clone --branch feat/adapter-lab --single-branch --no-checkout https://github.com/mohamediliasskaddar/DevMind.git DevMind-lab
-cd DevMind-lab
-git sparse-checkout set backend frontend handoff models orchestrator slm_server
-git -c core.protectNTFS=false read-tree -mu HEAD
+```bash
+bash scripts/setup.sh --lab-only --mock
+MOCK_SLM=1 .venv/bin/python -m backend.demo
 ```
 
-From the repository root, activate a virtual environment and start the demo. On Linux, macOS or WSL, use `source .venv/bin/activate` and `export MOCK_SLM=1` for the corresponding PowerShell commands.
+Open [Adapter Lab](http://127.0.0.1:5174/adapter-lab). This mode needs no LoRA weights, PyTorch, Docker or Ollama. It runs the actual UI, project store and orchestration with simulated model responses.
+
+### Main dashboard and Adapter Lab
+
+Install Docker with Compose v2 and the Ollama CLI. Start the Docker daemon and free host ports 5432 and 6379 for PostgreSQL and Redis. The main platform runs its own Ollama models even when Adapter Lab uses mock inference.
+
+```bash
+bash scripts/setup.sh --mock
+```
+
+The script creates the virtual environment, installs the Python and frontend dependencies, builds the sandbox and Semgrep MCP images, starts PostgreSQL and Redis, starts Ollama if needed and pulls missing `qwen2.5-coder:7b` and `phi4-mini:latest` models. Allow several GB for these downloads. It generates local credentials and host URLs in a new `.env` and the selected lab mode in `slm_server/.env`. Existing files are preserved. If you already have a Compose environment, check that the host API can reach the database, Redis and Ollama at the URLs in your file.
+
+Run each of the following commands in its own terminal from the repository root.
+
+```bash
+.venv/bin/python -m uvicorn backend.app.main:app --port 8000
+npm run dev --prefix frontend -- --host localhost --strictPort
+MOCK_SLM=1 .venv/bin/python -m backend.demo
+```
+
+Open [the dashboard](http://localhost:5173), register, connect a project and choose **AI Agents**. Run **Code Analysis**, then select **Test Generation**. Pick the completed analysis by ID, choose **Use latest available**, or leave the previous output unused. Only the agent you launch will run. The platform records the selected source IDs in the report. The lab and dashboard maintain separate project histories.
+
+Use `bash scripts/setup.sh --check --mock` to check prerequisites without installing or launching anything. Omit `--mock` for automatic NVIDIA detection. If you want the CPU demo on a GPU-equipped laptop, keep `--mock` to skip all GPU requirements.
+
+### Adapter Lab with CUDA
+
+Use a Linux or WSL NVIDIA environment with a working `nvidia-smi`, a compatible PyTorch build and `hadolint` on the PATH. The script installs GPU dependencies, checks CUDA, verifies all ten adapters and then configures the lab. Supply either the local ZIP archives below or an HTTPS ZIP via `ADAPTERS_ARCHIVE_URL`. No public weights URL is bundled. Skip the archive arguments if the files are already installed.
+
+```bash
+bash scripts/setup.sh --gpu --lab-only \
+  --archive /path/adapters_v1.zip --archive '/path/results(1).zip' \
+  --archive /path/slm_missing_for_devmind.zip --archive /path/devops_v1.zip
+.venv/bin/python scripts/fetch_adapters.py --verify
+MOCK_SLM=0 .venv/bin/python -m backend.demo
+```
+
+Omit `--lab-only` to set up the dashboard too. For the CUDA 11.8 configuration tested on Python 3.12, set `TORCH_INDEX_URL=https://download.pytorch.org/whl/cu118` and `TORCH_VERSION=2.7.1+cu118` before setup. The base model and CPU prompt guard are downloaded separately on first use. Run the model server with a single worker.
+
+For a shared private Hugging Face repository, package each pair as `adapters/<name>/adapter_config.json` and `adapters/<name>/adapter_model.safetensors` in one ZIP and set `ADAPTERS_ARCHIVE_URL` to its direct HTTPS download URL. Provide a read-only `HF_TOKEN` through the environment if required. Only requests to `huggingface.co` receive the token. Keep credentials and weights out of Git.
+
+`scripts/fetch_adapters.py` uses the base model, LoRA rank, alpha and SHA-256 of each safetensors file from `handoff/models.yaml`. It ignores intermediate checkpoints, verifies a batch before installing it and never replaces existing weights. If an existing pair is incomplete or invalid, inspect it and move it aside before retrying. To keep weights elsewhere, export `SLM_MODEL_ROOT` in both the setup and launch terminals. It defaults to `models/`. You can also run the installer independently with `.venv/bin/python scripts/fetch_adapters.py archive1.zip archive2.zip` or use `--verify` for an offline check.
+
+### Native Windows demo
+
+With Python 3.11–3.13 and Node.js 22.12+ or 24, run the following in PowerShell from the repository root.
 
 ```powershell
 python -m venv .venv
@@ -24,6 +66,8 @@ $env:MOCK_SLM = "1"
 python -m backend.demo
 ```
 
+### Try the lab
+
 Open [the agent workspace](http://127.0.0.1:5174/adapter-lab). Save the prefilled FastAPI snippet, upload files, or import a small public GitHub repository as a project. Each project keeps its own source snapshot. Its first file is the focal file for prompts that operate on one file.
 
 1. Choose **Code Analysis → Describe the repository architecture** and click **Run Code Analysis**.
@@ -32,7 +76,7 @@ Open [the agent workspace](http://127.0.0.1:5174/adapter-lab). Save the prefille
 
 The demo backend persists project snapshots, outputs, decisions and input IDs in `.devmind/lab.sqlite3`. The `LAB_DB` environment variable can override the location. Restarting keeps the history and marks interrupted runs as failed. One agent can run at a time per project. The model input guard also screens selected results. The local demo uses one backend worker. Its API and model server listen on ports 8010 and 8011, with Vite on 5174. Inference metrics go to `logs/inference.jsonl`. To run the adapter suite, set `MOCK_SLM=1` and run `python -m pytest -q slm_server/tests orchestrator/tests`.
 
-In the authenticated dashboard, open **AI Agents** in a project, choose a completed report and a prompt, then launch the desired agent. The backend checks project ownership and records the selected report ID. Test Generation includes its analysis in the model prompt and retains the existing sandbox execution. The local demo and authenticated dashboard each keep their own project history.
+The authenticated dashboard uses the main FastAPI backend and Ollama. The standalone demo uses its own model server and does not require a dashboard account.
 
 ### Model handoff
 
@@ -40,7 +84,7 @@ The manifest in `handoff/models.yaml` records the ten adapters, their prompts an
 
 For GPU inference, install a compatible CUDA PyTorch build and `slm_server/requirements-gpu.txt`, then set `MOCK_SLM=0`. Use one model server worker. The base loads once on GPU 0. Test generation uses greedy decoding and EOS IDs 151643 and 151645. T2 and T2 v4 use repetition penalty 1.08 by default. CPU input screening uses Meta Prompt Guard 2 with a Protect AI fallback.
 
-Place each adapter’s own config and safetensors under `models/adapters/<name>/`. To use another location, set `SLM_MODEL_ROOT` to the directory containing `adapters/`. Obtain stages 1–4 from `adapters_v1.zip`, T1–T4 from `results(1).zip`, and T2 v4 from `slm_missing_for_devmind.zip`. Git contains the manifests and reported metrics. The archives contain the weights and per-example evaluation outputs.
+The installer accepts the original archives from the team, including the `Livrable/devops-adapter-v1/adapter/` layout for Imane’s v1 model.
 
 The demo backend exposes `POST /agents/devops` on port 8010. Send `{"task":"workflow","context":"Run pytest on push"}`. The response contains `ok`, `result`, `validation`, `attempts` and `error`. Workflow and diagnosis target Imane’s v1 adapter with the task-specific training prompts in the manifest. The lab checks workflow YAML structure or diagnosis JSON. For GPU mode, copy `adapter_config.json` and `adapter_model.safetensors` from `Livrable/devops-adapter-v1/adapter/` into `models/adapters/devops_v1/`. The r=32 v2 is an ablation. Dockerfile repair uses the base with LoRA disabled and validates the proposed text with `hadolint` on the backend PATH. The endpoint reports unavailable weights or tools explicitly. Model outputs are proposals. The full DevOps handoff is in `handoff/STATUS_devops_agent.md`.
 
@@ -116,11 +160,9 @@ Ablation studies will systematically compare:
 
 ## 5. Expected Deliverables & Project Constraints
 
-### Platform Pipeline
+### On-demand agents
 
-The final platform must provide an end-to-end workflow:
-
-`Repository` → `Code Analysis` → `AI Review` → `Test Generation` → `Automated Testing` → `Bug/Fix Suggestions` → `Quality Assessment` → `CI/CD` → `Deployment Assistance` → `Monitoring/Audit`
+Users choose one agent and one prompt per run. They can pass outputs from completed runs in the same project to another agent, including Code Analysis → Test Generation.
 
 
 ```
@@ -146,32 +188,16 @@ efficient-slm-se-assistant/
 └── docs/
 ```
 
-## How to run
+## Manual Compose setup
 
-Create a local environment file and replace the password placeholders. Set
-`POSTGRES_PASSWORD` and the password in `DATABASE_URL` to the same value, and
-generate a private JWT signing key (for example, `openssl rand -hex 32`):
+For the host API and local Docker tools, follow the quick start above. For a containerized API, copy `.env.example` to `.env` only if the file is absent. Use the Compose hostnames `postgres`, `redis` and `host.docker.internal` for this configuration. Set `POSTGRES_PASSWORD` and the password in `DATABASE_URL` to the same value and generate a fresh `JWT_SECRET` (for example, `openssl rand -hex 32`).
 
 ```bash
-cp .env.example .env
-```
-
-Install the pinned Python dependencies, then start the API, PostgreSQL, and
-Redis:
-
-```bash
-python3 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements.txt
 make up
 curl http://localhost:8000/health
 ```
 
-The API is available at `http://localhost:8000` and its interactive docs at
-`http://localhost:8000/docs`. Ollama remains on the host; set
-`OLLAMA_BASE_URL` in `.env` if it is not listening at the default host address.
-Use `make down` to stop the services without deleting database data, and
-`make reset-db` to drop and recreate application tables.
+Open [the API docs](http://localhost:8000/docs). The Compose frontend at [localhost:5173/adapter-lab](http://localhost:5173/adapter-lab) proxies lab requests to its own mock lab service, which stores projects in the `lab_data` volume. Stop the services with `make down` to preserve database data.
 
 ### Running MCP-backed analysis
 
@@ -244,11 +270,20 @@ Approving a pending action resumes the paused run from its checkpoint;
 rejecting it cancels the run. A run that hits a fatal step error still produces
 a partial final report instead of failing silently.
 
-### Full pipeline, final report, and cancellation
+### Individual runs, final reports and cancellation
 
-`POST /runs` now executes the whole pipeline (ingestion, code analysis, review,
-test generation in the sandbox, debug on failure, quality assessment, DevOps,
-documentation) and stores one aggregated report:
+Use `GET /runs/prompt-options` to list allowed prompts. To launch Test Generation with the latest analysis, send this body to `POST /runs` with the project's UUID and a bearer token.
+
+```json
+{
+  "project_id": "<project UUID>",
+  "target_agent": "test_generation",
+  "prompt_option": "boundary",
+  "input_handoffs": {"code_analysis": "latest"}
+}
+```
+
+Use an exact run UUID instead of `latest` to select a specific output, or an empty `input_handoffs` object to work from project source alone. The API still supports a legacy full run when `target_agent` is omitted. Retrieve the report or request cancellation using the returned run ID.
 
 ```bash
 curl http://localhost:8000/runs/$RUN_ID/report -H "Authorization: Bearer $TOKEN"
@@ -265,21 +300,9 @@ Cancelling a run that already finished answers `409`. Step events
 `run:{id}:events` and relayed to browsers over `WS /runs/{id}/events`
 (token as bearer header or `access_token` query parameter).
 
-### Dashboard (Phase 9)
+### Dashboard
 
-```bash
-# Development (Vite dev server on http://localhost:5173)
-cd frontend && npm install && npm run dev
-
-# Or the production build via Docker (nginx on http://localhost:5173)
-docker compose up -d frontend
-```
-
-The dashboard covers login/registration, projects and run history, starting
-runs, live pipeline progress (WebSocket with polling fallback), the final
-report (all sections plus Markdown export), the approvals queue
-(approve/reject), and the audit log. Its typed API client is generated from
-the backend OpenAPI schema (`npm run gen:api` in `frontend/`).
+The dashboard covers login, registration, projects, agent selection, execution progress via WebSocket with polling fallback, reports and approvals. Its typed API client is generated from the backend OpenAPI schema (`npm run gen:api` in `frontend/`).
 
 In development, test either configured Ollama model through the API:
 
@@ -318,5 +341,4 @@ python -m backend.agents.devops.main
 python -m backend.agents.documentation.main
 ```
 
-`devops.main` proposes a GitHub comment, which is queued as an approval instead
-of being executed. The other demos never write to the host repository.
+The DevOps agent keeps proposed GitHub comments local for review. No comment is published automatically.

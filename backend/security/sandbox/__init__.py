@@ -89,7 +89,10 @@ def run_in_sandbox(
                 mem_limit=memory_limit,
                 nano_cpus=1_000_000_000,
                 pids_limit=128,
-                tmpfs={"/work": "rw,nosuid,nodev,mode=1777,size=64m"},
+                # The mount hides the image's /work ownership. Give only the
+                # sandbox user write access, including pytest's temporary files.
+                tmpfs={"/work": "rw,nosuid,nodev,uid=10001,gid=10001,mode=0700,size=64m"},
+                environment={"TMPDIR": "/work"},
                 volumes={source_dir.as_posix(): {"bind": "/src", "mode": "ro"}},
                 security_opt=["no-new-privileges"],
                 cap_drop=["ALL"],

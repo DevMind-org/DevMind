@@ -11,6 +11,11 @@ RUN pip install --no-cache-dir -r requirements.txt \
 
 COPY backend ./backend
 COPY models ./models
+COPY handoff ./handoff
+COPY slm_server ./slm_server
+COPY orchestrator ./orchestrator
+RUN install -d -o 10001 -g 10001 logs .devmind \
+    && chown 10001:10001 backend/security/audit
 
 USER 10001:10001
 

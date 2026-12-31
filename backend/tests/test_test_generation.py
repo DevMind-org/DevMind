@@ -1,5 +1,6 @@
 """Tests for the test-generation agent."""
 
+import json
 from typing import Any
 
 import pytest
@@ -67,6 +68,48 @@ async def test_test_generation_graph_runs_generated_tests_in_sandbox(
     ]
     assert tool_calls[0][0] == "sandbox.run_tests"
     assert "test_calculator.py" in tool_calls[0][1]["files"]
+
+
+async def test_misnamed_tests_are_collected_without_replacing_sources_or_existing_tests(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from backend.agents.test_generation import nodes
+
+    generated = {
+        "calculator.py": "def test_add(): assert 1 + 2 == 3",
+        "test_calculator.py": "def test_subtract(): assert 2 - 1 == 1",
+        "units\\edges.py": "class TestEdges:\n    def test_zero(self): assert 0 == 0",
+    }
+    existing = {"calculator.py": "value = 1", "test_calculator.py": "def test_old(): pass"}
+
+    async def fake_llm(*_args, **_kwargs):
+        return model_response(json.dumps({"generated_tests": generated}))
+
+    monkeypatch.setattr(nodes, "call_llm", fake_llm)
+    state = {"files": [{"path": key, "content": value} for key, value in existing.items()]}
+    state.update(await nodes.generate_tests(state))
+    written = await nodes.write_tests(state)
+    assert existing.items() <= written["sandbox_files"].items()
+    tests = written["generated_test_files"]
+    assert len(tests) == 3 and set(tests.values()) == set(generated.values())
+    assert "units/test_edges.py" in tests
+    assert all(name.split("/")[-1].startswith("test_") for name in tests)
+
+
+def test_generated_test_paths_reject_unsafe_paths_and_source_echoes() -> None:
+    from backend.agents.test_generation.nodes import _parse_generated_tests
+
+    test = "def test_valid(): pass"
+    files = {
+        "calculator.py": "def add(a, b): return a + b",
+        "broken.py": "def test_broken(:",
+        "docs.txt": test,
+        "../test_parent.py": test,
+        "C:\\test_drive.py": test,
+        "/test_abs.py": test,
+        "ok_test.py": test,
+    }
+    assert _parse_generated_tests(json.dumps({"files": files})) == {"ok_test.py": test}
 
 
 async def test_test_generation_rejects_source_files_and_uses_fallback(

@@ -6,6 +6,7 @@ import backend.agents.runtime as runtime
 import backend.mcp.client as mcp_client
 import backend.security.sandbox as sandbox_module
 from backend.security.guardrails import sanitize_prompt, validate_dangerous_output
+from models.serving.model_config import DEFAULT_MODEL, PHI4_MINI_MODEL
 from models.serving.schemas import LLMResponse
 
 
@@ -15,8 +16,11 @@ async def test_runtime_denies_non_allowlisted_tool() -> None:
         await runtime.call_tool("github.push", {"repo": "demo/repo"}, agent="code_analysis")
 
 
-async def test_runtime_audits_the_real_agent_name(monkeypatch: pytest.MonkeyPatch) -> None:
-    """LLM audit events keep the caller's agent name instead of 'default'."""
+@pytest.mark.parametrize("model", [None, PHI4_MINI_MODEL])
+async def test_runtime_audits_the_real_agent_name(
+    monkeypatch: pytest.MonkeyPatch, model: str | None,
+) -> None:
+    """The policy, provider and audit trail use the same resolved model."""
     events: list[dict[str, object]] = []
 
     class FakeAuditLogger:
@@ -24,9 +28,10 @@ async def test_runtime_audits_the_real_agent_name(monkeypatch: pytest.MonkeyPatc
             events.append(event)
 
     async def fake_generate(_prompt: str, **_kwargs: object) -> LLMResponse:
+        assert _kwargs["model"] == (model or DEFAULT_MODEL)
         return LLMResponse(
             text='{"summary":"ok","findings":[],"complexity_notes":[]}',
-            model="qwen2.5-coder:7b",
+            model=model or DEFAULT_MODEL,
             prompt_tokens=3,
             completion_tokens=2,
             latency_ms=4,
@@ -35,10 +40,11 @@ async def test_runtime_audits_the_real_agent_name(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setattr(runtime, "create_audit_logger", FakeAuditLogger)
     monkeypatch.setattr(runtime, "generate", fake_generate)
 
-    await runtime.call_llm("Analyze this.", model="qwen2.5-coder:7b", agent="code_analysis")
+    await runtime.call_llm("Analyze this.", model=model, agent="code_analysis")
 
-    assert events
+    assert [event["status"] for event in events] == ["preflight", "completed"]
     assert all(event["agent"] == "code_analysis" for event in events)
+    assert all(event["args"]["model"] == (model or DEFAULT_MODEL) for event in events)
 
 
 async def test_runtime_redacts_secrets_before_model_call(monkeypatch: pytest.MonkeyPatch) -> None:

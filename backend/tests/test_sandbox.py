@@ -83,10 +83,36 @@ def test_sandbox_applies_isolation_settings(monkeypatch: pytest.MonkeyPatch) -> 
     assert settings["network_disabled"] is True
     assert settings["read_only"] is True
     assert settings["user"] == "10001:10001"
+    assert settings["environment"]["TMPDIR"] == "/work"
+    assert {"uid=10001", "gid=10001", "mode=0700", "rw", "nodev", "nosuid", "size=64m"} <= set(
+        settings["tmpfs"]["/work"].split(",")
+    )
     assert settings["pids_limit"] == 128
     assert settings["security_opt"] == ["no-new-privileges"]
     assert settings["cap_drop"] == ["ALL"]
     assert "/src" in next(iter(settings["volumes"].values())).values()
+
+
+@pytest.mark.integration
+def test_real_sandbox_runs_pytest_as_unprivileged_user() -> None:
+    """Exercise the actual copy to /work followed by pytest and temporary file creation."""
+    result = run_in_sandbox(
+        {
+            "user.py": "answer = 42\n",
+            "test_user.py": (
+                "import os, stat, user\n"
+                "def test_user(tmp_path):\n"
+                "    work = os.stat('/work')\n"
+                "    assert work.st_uid == os.geteuid() == 10001\n"
+                "    assert work.st_gid == os.getegid() == 10001\n"
+                "    assert stat.S_IMODE(work.st_mode) == 0o700\n"
+                "    (tmp_path / 'output').write_text(str(user.answer))\n"
+                "    assert user.answer == 42\n"
+            ),
+        },
+        ["python", "-m", "pytest", "-q"],
+    )
+    assert result["passed"] and "1 passed" in result["stdout"], result
 
 
 def test_sandbox_timeout_is_bounded(monkeypatch: pytest.MonkeyPatch) -> None:

@@ -371,6 +371,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/github/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Github Status
+         * @description Report local token configuration without contacting GitHub or exposing credentials.
+         */
+        get: operations["github_status_github_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/github/repos": {
         parameters: {
             query?: never;
@@ -384,8 +404,8 @@ export interface paths {
          *
          *     Uses the secured runtime (`github.search_repositories`, allow-listed for
          *     `code_analysis`) so policy and audit apply as for agent tool calls.
-         *     The MCP payload is normalized to the response schema; a missing or
-         *     failing MCP server surfaces as 502, never as fabricated data.
+         *     Without credentials the list is empty. When configured, an MCP
+         *     failure surfaces as 502 without exposing the upstream error.
          */
         get: operations["list_github_repos_github_repos_get"];
         put?: never;
@@ -689,6 +709,11 @@ export interface components {
             default_branch?: string | null;
             /** Updated At */
             updated_at?: string | null;
+        };
+        /** GitHubStatus */
+        GitHubStatus: {
+            /** Configured */
+            configured: boolean;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1502,6 +1527,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    github_status_github_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubStatus"];
                 };
             };
         };

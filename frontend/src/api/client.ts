@@ -137,6 +137,10 @@ export class ApiClient {
   }
 
   // -- GitHub (MCP, read-only) --------------------------------------------
+  githubStatus(): Promise<Schemas["GitHubStatus"]> {
+    return this.#request("/github/status");
+  }
+
   listGithubRepos(query = "user:@me"): Promise<GitHubRepo[]> {
     return this.#request<GitHubRepo[]>(`/github/repos?query=${encodeURIComponent(query)}`);
   }

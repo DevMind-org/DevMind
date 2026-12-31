@@ -5,10 +5,29 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from pydantic import BaseModel, ConfigDict
 
+from backend.app.config import Settings, get_settings
 from backend.app.dependencies import get_current_user
 from backend.app.models import User
 
 router = APIRouter(prefix="/github", tags=["github"])
+
+
+class GitHubStatus(BaseModel):
+    configured: bool
+
+
+def _configured(settings: Settings) -> bool:
+    token = settings.github_personal_access_token
+    return bool(token and token.get_secret_value().strip())
+
+
+@router.get("/status")
+async def github_status(
+    current_user: Annotated[User, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
+) -> GitHubStatus:
+    """Report local token configuration without contacting GitHub or exposing credentials."""
+    return GitHubStatus(configured=_configured(settings))
 
 
 class GitHubRepoResponse(BaseModel):
@@ -29,15 +48,19 @@ class GitHubRepoResponse(BaseModel):
 @router.get("/repos", response_model=list[GitHubRepoResponse])
 async def list_github_repos(
     current_user: Annotated[User, Depends(get_current_user)],
+    settings: Annotated[Settings, Depends(get_settings)],
     query: Annotated[str, Query(min_length=1)] = "user:@me",
 ) -> list[GitHubRepoResponse]:
     """List repositories visible to the backend GitHub token via MCP.
 
     Uses the secured runtime (`github.search_repositories`, allow-listed for
     `code_analysis`) so policy and audit apply as for agent tool calls.
-    The MCP payload is normalized to the response schema; a missing or
-    failing MCP server surfaces as 502, never as fabricated data.
+    Without credentials the list is empty. When configured, an MCP
+    failure surfaces as 502 without exposing the upstream error.
     """
+    if not _configured(settings):
+        return []
+
     from backend.agents.runtime import call_tool
 
     try:
@@ -50,7 +73,7 @@ async def list_github_repos(
     except Exception as exc:  # noqa: BLE001 - surfaced as a clean API error below
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=f"GitHub MCP unavailable: {exc}",
+            detail="GitHub is unavailable. Check the server configuration or retry later.",
         ) from exc
 
     items = result.get("items") if isinstance(result, dict) else None
