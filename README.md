@@ -1,355 +1,283 @@
-# Efficient SLMs for Intelligent Software Engineering, Testing, and DevOps
+# DevMind · Small language models for software engineering
 
-## Quick start on Linux or WSL
+**Built with Qwen** · LSI 2026 · Experimental report and submission · 31 December 2026
 
-Clone the repository and open its root. Use a separate Linux checkout in WSL to avoid mixing Windows and Linux virtual environments. Install Python 3.11–3.13 with `venv`, Node.js 22.12+ or 24 and npm. Select a Python executable with `PYTHON=python3.12` if needed.
+[Download the 4 min 53 s demo](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind.mp4) · [MP4 in this checkout](docs/demo/DevMind.mp4) · [Timed transcript](docs/demo/script.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
 
-### Adapter Lab demo without a GPU
+## Can a small model help on one laptop?
 
-```bash
-bash scripts/setup.sh --lab-only --mock
-MOCK_SLM=1 .venv/bin/python -m backend.demo
-```
+**Yes, for bounded tasks with executable checks.** In two draws on each of three short Python problems, Qwen Coder 0.5B in FP16 passed all six sets of assertions. It missed every positive defect label. The team's 3B test adapter produced two useful test modules in four draws, up from zero with the same backbone alone. An additional 0.5B training experiment improved recall by predicting a defect every time. These mixed results make a case for supervised assistance.
 
-Open [Adapter Lab](http://127.0.0.1:5174/adapter-lab). This mode needs no LoRA weights, PyTorch, Docker or Ollama. It runs the actual UI, project store and orchestration with simulated model responses.
+The lowest measured peak GPU footprint for the nine-task suite was 816 MiB with 4-bit NF4. Its overall score was 44.4%, compared with 61.1% in FP16 and 66.7% for a general 7B model. The larger model ran faster on a different inference stack. The evidence supports a memory advantage. It does not establish a general latency, energy, cost or accuracy advantage.
 
-### Main dashboard and Adapter Lab
+![Actual recorded run showing the original gate, coverage and the isolated preview](docs/demo/workflow.png)
 
-Install Docker with Compose v2 and the Ollama CLI. Start the Docker daemon and free host ports 5432 and 6379 for PostgreSQL and Redis. The main platform runs its own Ollama models even when Adapter Lab uses mock inference.
+### Team and scope
 
-```bash
-bash scripts/setup.sh --mock
-```
+The assignment specifies five students. Three contributors are confirmed. Two names and their contributions remain unverified and are intentionally omitted pending team confirmation.
 
-The script creates the virtual environment, installs the Python and frontend dependencies, builds the sandbox and Semgrep MCP images, starts PostgreSQL and Redis, starts Ollama if needed and pulls missing `qwen2.5-coder:7b` and `phi4-mini:latest` models. Allow several GB for these downloads. It generates local credentials and host URLs in a new `.env` and the selected lab mode in `slm_server/.env`. Existing files are preserved. If you already have a Compose environment, check that the host API can reach the database, Redis and Ollama at the URLs in your file.
+|Contributor|Traceable work|
+|---|---|
+|Badr Berqia|Dashboard identity and project integration, adapter installation and runtime, Semgrep provenance, test validation and monitoring. See [62316b9](https://github.com/mohamediliasskaddar/DevMind/commit/62316b9), [180fba9](https://github.com/mohamediliasskaddar/DevMind/commit/180fba9) and [943a9f2](https://github.com/mohamediliasskaddar/DevMind/commit/943a9f2).|
+|Mohamed Iliass Kaddar|Static checks, quality reporting, local GitHub suggestions, Markdown exports and repository CI. See [ea54cd6](https://github.com/mohamediliasskaddar/DevMind/commit/ea54cd6), [09d5334](https://github.com/mohamediliasskaddar/DevMind/commit/09d5334) and [1046d26](https://github.com/mohamediliasskaddar/DevMind/commit/1046d26).|
+|Imane (imanelujen)|DevOps dataset, fine-tuning, evaluation and adapter handoff. See [training record](handoff/STATUS_devops_agent.md) and [82748cb](https://github.com/mohamediliasskaddar/DevMind/commit/82748cb).|
 
-Run each of the following commands in its own terminal from the repository root.
+The submission branch adds AI-assisted integration, tests, a controlled study, this report and the recording. Attribution above reflects the earlier history and handoffs. Student authorship of individual new changes cannot be inferred from the local Git identity.
 
-```bash
-.venv/bin/python -m uvicorn backend.app.main:app --port 8000
-npm run dev --prefix frontend -- --host localhost --strictPort
-MOCK_SLM=1 .venv/bin/python -m backend.demo
-```
+## Installation and first run
 
-Open [the dashboard](http://localhost:5173), register, connect a project and choose **AI Agents**. Run **Code Analysis**, then select **Test Generation**. Pick the completed analysis by ID, choose **Use latest available**, or leave the previous output unused. Only the agent you launch will run. The platform records the selected source IDs in the report. The lab and dashboard maintain separate project histories.
+Use a Linux checkout, including inside WSL2, with Python 3.12 and venv, Node 22.12+ or 24, npm, Git, Docker Engine with Compose v2, Ollama, hadolint and an NVIDIA driver compatible with the chosen Torch build. Allow space for model downloads. Keep services on loopback. Run from the repository root. The active React entry is [frontend/src/main.tsx](frontend/src/main.tsx).
 
-In **Test Generation**, check the report as well as the run status. A completed run can contain failing tests. The agent checks Python syntax before running pytest in Docker and allows one correction for unusable output. If the model still fails, the report marks the fallback import check as partial. That check only verifies that the module imports.
-
-If Ollama reports a CUDA kernel error, you can run the dashboard with CPU inference in two separate Linux terminals. The Ollama instance must have the dashboard models installed. Adapter Lab keeps its own GPU setting.
-
-```bash
-# Terminal 1
-CUDA_VISIBLE_DEVICES=-1 OLLAMA_HOST=127.0.0.1:11435 ollama serve
-# Terminal 2, in place of the usual backend command
-OLLAMA_BASE_URL=http://127.0.0.1:11435 OLLAMA_TIMEOUT_SECONDS=240 .venv/bin/python -m uvicorn backend.app.main:app --port 8000
-```
-
-Use `bash scripts/setup.sh --check --mock` to check prerequisites without installing or launching anything. Omit `--mock` for automatic NVIDIA detection. If you want the CPU demo on a GPU-equipped laptop, keep `--mock` to skip all GPU requirements.
-
-### Adapter Lab with CUDA
-
-Use a Linux or WSL NVIDIA environment with a working `nvidia-smi`, a compatible PyTorch build and `hadolint` on the PATH. The script installs GPU dependencies, checks CUDA, verifies all ten adapters and then configures the lab. Supply either the local ZIP archives below or an HTTPS ZIP via `ADAPTERS_ARCHIVE_URL`. No public weights URL is bundled. Skip the archive arguments if the files are already installed.
-
-```bash
-bash scripts/setup.sh --gpu --lab-only \
-  --archive /path/adapters_v1.zip --archive '/path/results(1).zip' \
-  --archive /path/slm_missing_for_devmind.zip --archive /path/devops_v1.zip
+~~~bash
+git clone --branch submission/verified https://github.com/mohamediliasskaddar/DevMind.git
+cd DevMind
+bash scripts/setup.sh --gpu --check
+export TORCH_INDEX_URL=https://download.pytorch.org/whl/cu118
+export TORCH_VERSION=2.7.1+cu118
+bash scripts/setup.sh --gpu
 .venv/bin/python scripts/fetch_adapters.py --verify
-MOCK_SLM=0 .venv/bin/python -m backend.demo
-```
+~~~
 
-Omit `--lab-only` to set up the dashboard too. For the CUDA 11.8 configuration tested on Python 3.12, set `TORCH_INDEX_URL=https://download.pytorch.org/whl/cu118` and `TORCH_VERSION=2.7.1+cu118` before setup. The base model and CPU prompt guard are downloaded separately on first use. Run the model server with a single worker.
+[Setup](scripts/setup.sh) installs both dependency sets, builds the sandbox and Semgrep images, starts PostgreSQL and Redis and prepares the Ollama models. It creates local secrets when configuration is absent. Check existing settings against [.env.example](.env.example). The host API needs access to Docker. The containerized API deliberately receives no host Docker socket. Never expose a Docker-enabled development host to the internet.
 
-For a shared private Hugging Face repository, package each pair as `adapters/<name>/adapter_config.json` and `adapters/<name>/adapter_model.safetensors` in one ZIP and set `ADAPTERS_ARCHIVE_URL` to its direct HTTPS download URL. Provide a read-only `HF_TOKEN` through the environment if required. Only requests to `huggingface.co` receive the token. Keep credentials and weights out of Git.
+Open three terminals at the repository root. Use a single model worker. The first request also fetches the backbone and the CPU input classifier unless cached.
 
-`scripts/fetch_adapters.py` uses the base model, LoRA rank, alpha and SHA-256 of each safetensors file from `handoff/models.yaml`. It ignores intermediate checkpoints, verifies a batch before installing it and never replaces existing weights. If an existing pair is incomplete or invalid, inspect it and move it aside before retrying. To keep weights elsewhere, export `SLM_MODEL_ROOT` in both the setup and launch terminals. It defaults to `models/`. You can also run the installer independently with `.venv/bin/python scripts/fetch_adapters.py archive1.zip archive2.zip` or use `--verify` for an offline check.
+~~~bash
+# 1 · authenticated application API
+SLM_URL=http://127.0.0.1:8011 .venv/bin/python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000
+# 2 · React dashboard
+npm --prefix frontend run dev -- --host localhost --strictPort
+# 3 · local lab, model service and lab UI
+MOCK_SLM=0 SLM_OUTPUT_LIMIT=320 .venv/bin/python -m backend.demo
+~~~
 
-### Native Windows demo
+1. Register at [localhost:5173](http://localhost:5173). Connect a project with no repository URL for the [postage fixture](examples/postage/). For a separate public project, use [pypa/sampleproject](https://github.com/pypa/sampleproject).
+2. Open [Repository verification](http://localhost:5173/verification). Choose the project, all seven agents and fine-tuned T2. Leave the isolated preview request enabled. Run the workflow. Inspect the trace and the three coverage panels. The original shipping defect should block release.
+3. Reject or approve the compile-only preview. Reopen the run, export Markdown, expand the evidence and inspect LLMOps. For a separate run choose Analysis, then Review and select the analysis ID. Cancel an active run to stop subsequent steps.
+4. The [standalone lab](http://127.0.0.1:5174/adapter-lab) keeps its own local project store. Both interfaces use the model service. The authenticated verification page owns cross-agent history, security decisions and the downloadable report. The older AI Agents flow uses Ollama. The evaluation page reads the published study.
 
-With Python 3.11–3.13 and Node.js 22.12+ or 24, run the following in PowerShell from the repository root.
+Without a GPU, use `bash scripts/setup.sh --mock --lab-only` and `MOCK_SLM=1 .venv/bin/python -m backend.demo` solely for a simulated lab walkthrough. The verification graph refuses simulated inference. For a separate local Ollama instance use `OLLAMA_HOST=127.0.0.1:11435 ollama serve` and set `OLLAMA_BASE_URL=http://127.0.0.1:11435` on the API and benchmark clients. On this machine CUDA discovery in the default Ollama service failed. Starting the secondary service with `CUDA_VISIBLE_DEVICES=-1` allowed Vulkan inference.
 
-```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-npm ci --prefix frontend
-$env:MOCK_SLM = "1"
-python -m backend.demo
-```
+## System design
 
-### Try the lab
+The React client talks to FastAPI. Account ownership restricts project, run, trace and approval access. SQLAlchemy stores the run, step records, approvals and redacted audit events. Redis carries progress events. Verification also polls persisted state, so a reload can recover a completed run. The local lab has a separate SQLite history. Neither service needs a cloud model API.
 
-Open [the agent workspace](http://127.0.0.1:5174/adapter-lab). Save the prefilled FastAPI snippet, upload files, or import a small public GitHub repository as a project. Each project keeps its own source snapshot. Its first file is the focal file for prompts that operate on one file.
+~~~text
+Browser → project and run API → owner check → immutable input selection
+   ↓                                          ↓
+history, export ← SQL records ← LangGraph → scoped MCP tools
+                                   ↓         ↳ GitHub, README, issues, history
+                            local model      ↳ Semgrep, pytest, offline compile
+                                   ↓
+                         typed or screened result → approval → isolated preview
+~~~
 
-1. Choose **Code Analysis → Describe the repository architecture** and click **Run Code Analysis**.
-2. Choose **Test Generation → Generate unit tests**. Under **Previous results to use**, select the Code Analysis run you just completed. Click **Run Test Generation**.
-3. Open the new execution in **Run history**. Its inputs link to the exact result IDs sent to the agent. To run with source alone, clear the checkboxes. Each launch runs a single agent. Patch, fix and workflow proposals require approval before reuse.
+[The graph](backend/agents/workspace.py) orders seven roles after ingestion. Single-agent requests reuse the same nodes and may select stored inputs. A run records the source revision, hash of the selected files, context hashes and any prior run IDs. A stale selection fails. The issue list is a retrieval-time observation, unlike the README pinned to the commit. The [public snapshot reader](backend/app/adapter_sources.py) selects up to eight UTF-8 Python files, each at most 16,000 bytes, up to 32,000 bytes total. Results describe this sample. A large repository may need a separate build environment.
 
-The demo backend persists project snapshots, outputs, decisions and input IDs in `.devmind/lab.sqlite3`. The `LAB_DB` environment variable can override the location. Restarting keeps the history and marks interrupted runs as failed. One agent can run at a time per project. The model input guard also screens selected results. The local demo uses one backend worker. Its API and model server listen on ports 8010 and 8011, with Vite on 5174. Inference metrics go to `logs/inference.jsonl`. To run the adapter suite, set `MOCK_SLM=1` and run `python -m pytest -q slm_server/tests orchestrator/tests`.
+|Role|Inputs and outputs|
+|---|---|
+|Analysis|AST complexity, style and debt evidence plus Semgrep MCP rules. The stage1 adapter describes architecture. A malformed model response leaves the tool results intact.|
+|Review|The base 3B model receives selected code and bounded context. Its plain-language suggestions require checking against source.|
+|Test generation|Run existing pytest tests first, request T2 base or T2 LoRA, validate syntax and assertions, then rerun with generated cases. A failed output contract can trigger one more generation.|
+|Debugging|Focus T3 on the first failing test and traceback. Its schema only represents test and environment defects. A separate deterministic repair is available for the exact postage fixture.|
+|Quality|A high or critical finding or failing suite blocks the gate. Passing tests and an available Semgrep scan are required for a pass. Otherwise the gate is unavailable.|
+|Documentation|Base model drafts usage notes from source and summarized findings. Keep the draft separate from maintained documentation.|
+|DevOps|The v1 adapter proposes a workflow or diagnoses a CI failure. A release preview needs a separate decision and only compiles the original snapshot offline.|
 
-The authenticated dashboard uses the main FastAPI backend and Ollama. The standalone demo uses its own model server and does not require a dashboard account.
+The [MCP server](backend/mcp/workspace.py) binds one permitted operation to one invocation. Ingestion reads snapshots, selected history through an owner-scoped database callback, repository documentation and issue titles. Test generation and debugging can request the fixed pytest harness. Deployment can request only an approved preview. The model has no SQL, command or arbitrary URL interface. Additional clients support [GitHub](backend/mcp/github/), [Semgrep](backend/mcp/semgrep/) and [SonarQube](backend/mcp/sonarqube/). Sonar was validated separately using a disposable local instance. It is not silently included in the verification gate.
 
-### Model handoff
+The AST score starts at one per function and adds one per if, loop, conditional expression, exception handler, Boolean expression and comprehension generator in its subtree. Scores above eight, missing public docstrings, lines over 100 characters and TODO or FIXME notes generate file, line and rule evidence. The capped issue count is a debt proxy, not hours of remediation. Static scans can miss contract defects.
 
-The manifest in `handoff/models.yaml` records the ten adapters, their prompts and weight hashes. The test stages use the training templates and generation limits in `handoff/test_prompts_t1_t4.json`. **Generate unit tests** (`t2`) uses the base model with LoRA disabled, strips a single Markdown fence and validates Python, Java or JavaScript syntax before returning code. The lab prompt menu also offers `t2_ft` (original adapter) and `t2_v4` (context-only) as experiments. Review uses the base model. See [the final Kaggle comparison](handoff/evals/test-generation.md).
+## Model handoff
 
-For GPU inference, install a compatible CUDA PyTorch build and `slm_server/requirements-gpu.txt`, then set `MOCK_SLM=0`. Use one model server worker. The base loads once on GPU 0. Test generation uses greedy decoding and EOS IDs 151643 and 151645. T2 and T2 v4 use repetition penalty 1.08 by default. CPU input screening uses Meta Prompt Guard 2 with a Protect AI fallback.
+[The manifest](handoff/models.yaml) lists ranks, scaling, prompt contracts and weight hashes. The [adapter release](https://github.com/mohamediliasskaddar/DevMind/releases/tag/adapters-v1.0.0) downloaded and passed verification in a fresh model directory. Its ZIP SHA-256 was `1d7515ad7552c4314d901b685c9b3ff49a1d11c92fe34f9398bb57298d1efcd3`. The installer checks each pair before installation. It does not overwrite existing weights. Run `python scripts/fetch_adapters.py --model-root .devmind/release` followed by the same command with `--verify` to check all ten. Set `SLM_MODEL_ROOT` to that root if using a nondefault location.
 
-The installer accepts the original archives from the team, including the `Livrable/devops-adapter-v1/adapter/` layout for Imane’s v1 model.
+**Prior work.** The team's Unsloth 4-bit Qwen2.5-Coder 3B adapters cover architecture, dependency analysis, remediation, API descriptions, testing tasks and DevOps. [Archive evidence](handoff/provenance.json) includes Unsloth cards and T1–T4 trainer states ending at steps 112, 136, 78 and 80 after two epochs. Recounting supplied T3 flags gives 39/40 correct cause fields versus 0/40 for base. That measures the supplied flags. It does not establish patch correctness. See [analysis](handoff/evals/analysis.md), [tests](handoff/evals/test-generation.md) and [T2 variants](handoff/evals/comparison_t2.md).
 
-The demo backend exposes `POST /agents/devops` on port 8010. Send `{"task":"workflow","context":"Run pytest on push"}`. The response contains `ok`, `result`, `validation`, `attempts` and `error`. Workflow and diagnosis target Imane’s v1 adapter with the task-specific training prompts in the manifest. The lab checks workflow YAML structure or diagnosis JSON. For GPU mode, copy `adapter_config.json` and `adapter_model.safetensors` from `Livrable/devops-adapter-v1/adapter/` into `models/adapters/devops_v1/`. The r=32 v2 is an ablation. Dockerfile repair uses the base with LoRA disabled and validates the proposed text with `hadolint` on the backend PATH. The endpoint reports unavailable weights or tools explicitly. Model outputs are proposals. The full DevOps handoff is in `handoff/STATUS_devops_agent.md`.
+The [DevOps record](handoff/STATUS_devops_agent.md) reports repository-based splitting with 859 train, 152 validation and 109 test chats. V1 used rank 16, alpha 16, learning rate 0.0002, two epochs, 2,048-token sequences, packing and response-only loss. The team reports diagnosis micro-F1 of 0.54 versus 0.28 for a prompted baseline and 0.40 for the frequency baseline. Dockerfile repair did not improve, so the lab uses base for that route. V2 is experimental. Original private notebooks, complete splits and redistribution permissions were unavailable for independent reconstruction. Archive metadata and re-evaluation of released weights are distinct from retraining those original adapters.
 
-## 1. Objective
+**New local training.** [Our training script](evaluation/train.py) defines 16 original binary software-engineering questions, eight per answer. It rejects exact duplicates and overlap with the held-out question strings. The evaluation set was fixed separately. The questions deliberately share concepts. Exact matching cannot rule out semantic overlap, prior model exposure or overlap with inaccessible team data. There was no validation search or checkpoint selection.
 
-The project aims to design and implement an AI-powered software engineering assistant based on Small Language Models (SLMs) such as **Qwen** and **Phi**, with a particular focus on:
+The 0.5B experiment used NF4 with FP16 compute, rank 8, alpha 16, zero dropout on query and value projections, response and EOS loss, batch one, seed 137, AdamW at 0.0002, gradient norm cap 1 and 48 updates. It trained 540,672 parameters. Epoch mean loss fell from 0.4514 through 0.4117 to 0.3983, with 971.86 MiB peak PyTorch allocation. [Training record](evaluation/results/training.json) contains data, revision and adapter hashes. Inference verified 48 active LoRA B projections for this checkpoint and 252 for team T2 with forward hooks. The server verifies the weight digest and configuration before selection and disables adapters on base routes.
 
-- Parameter-efficient fine-tuning
-- Low-resource inference
-- Token optimization
-- Software quality
-- Automated testing and DevOps
+## Experimental protocol
 
-The system will investigate how compact models can be specialized for software engineering tasks while reducing GPU memory consumption, inference latency, computational cost, and token usage compared with larger general-purpose LLMs.
+**Units.** [Nine fixed Python tasks](evaluation/tasks.py) cover generation (clamp an integer), completion (odd cubes), refactoring (positive values), explanation (ordered deduplication), test generation (lower bound) and bug detection (a boundary and an SQL query, each with a safe control). One additional fee task is used only in the team test comparison. Prompts exclude the assertion harness. Each condition has two seeded draws per included task, 137 and 941. Repeated draws share a problem and may produce identical text. This is a small descriptive study, with no significance claim.
 
-## 2. Main Research and Development Components
+There are 190 condition/task/seed records, including eight two-call trajectories and eight double batches. That is 198 measured generation calls. The extra matched and label rows in the summary reuse existing observations. The [raw JSONL](evaluation/results/) includes prompts, outputs, revisions, settings and measurements. [Grading](evaluation/score.py) keys 92 distinct task/output pairs by SHA-256. A separate Docker regrade reproduced all summary values. No mock responses enter these tables.
 
-- **SLM Benchmarking:** Compare Qwen, Phi, and other SLMs on software engineering tasks such as code generation, code completion, bug detection, code explanation, refactoring, and test generation.
-- **Efficient Fine-Tuning:** Use **Unsloth** with **LoRA**/**QLoRA** and other Parameter-Efficient Fine-Tuning (PEFT) techniques to specialize SLMs for software engineering using limited computational resources.
-- **Performance Optimization:** Investigate **quantization** *(storing numbers in smaller units)* (4/8-bit), KV cache, efficient attention, batching, context compression, prompt optimization, and token reduction, measuring latency, throughput, memory consumption, and cost.()
-- **Software Quality:** Automatically analyze code quality, maintainability, complexity, vulnerabilities, coding standards, and technical debt, with integration into static-analysis tools.
-- **Automated Testing:** Generate unit, integration, and API tests; analyze test coverage; generate regression tests; detect failing tests and propose fixes.
-- **Agentic Software Engineering:** Implement specialized agents using **LangGraph**, such as:
-    - Code Analysis
-    - Test Generation
-    - Debugging
-    - Documentation
-    - Code Review
-    - DevOps agents
-- **MCP Integration:** Use the **Model Context Protocol (MCP)** to provide controlled access to development tools, repositories, documentation, databases, issue trackers, testing frameworks, and DevOps infrastructure.
-- **DevOps/CI-CD:** Integrate the AI assistant into Git/GitHub and CI/CD pipelines for automated code review, test execution, quality assessment, documentation, and deployment assistance.
-- **LLMOps:** Monitor model versions, prompts, datasets, inference performance, token consumption, agent trajectories, and evaluation results.
-- **React Web Application:** Develop a web-based interface using **React/TypeScript** with a **FastAPI** backend, allowing developers to interact with AI agents and visualize code-quality and DevOps results.
+**Environment.** NVIDIA RTX 3070 Laptop GPU, 8 GiB, driver 546.92, about 16 GB host RAM. PyTorch 2.7.1+cu118, Transformers 5.20.2, PEFT 0.21.2 and bitsandbytes 0.49.2. Windows Python 3.13.14 ran the FP16 prompt and execution variants. WSL2 Python 3.12.3 ran the matched precision study, calibration and 3B tests after native Windows blocked a bitsandbytes library. We used Ollama 0.40.26 with Vulkan for Phi-4 mini, Llama 3.2 1B and general Qwen2.5 7B. These provide different model families and a larger general comparator. The [runner](evaluation/study.py) pins Hugging Face revisions and records Ollama digests. A changed Ollama tag is a new condition.
 
-## 3. LLM Security
+**Sampling and timing.** Sampling uses temperature 0.35, top-p 0.9, top-k 40 and a maximum of 104 generated tokens. The team comparison uses the same T2 system prompt and identical tasks on both sides. A short warm-up precedes the measured calls. Timings exclude weight loading, scoring, tokenization on the Transformers client and training. They include synchronized generation or the local streaming HTTP request. TTFT is the first generated-token callback or first nonempty streamed text. The two-call condition sums times and tokens and uses the first call's TTFT. Throughput divides total output token slots by total seconds. Batched slots include padding. Cost is a hypothetical US$1 per occupied inference hour, mean seconds divided by 3,600. It excludes setup, electricity billing and engineering time.
 
-Security will be a dedicated component of the project. The project will investigate and mitigate:
+The sampler polls NVML board power and total device memory plus client RSS about every 100 ms. Peak GPU is the largest sampled board value. Allocator peaks are also recorded for PyTorch. CPU memory is sampled process RSS plus a post-call Ollama process estimate for that backend. Worker names, paging and shared memory make the latter a lower-confidence proxy. Joules integrate adjacent board power samples using trapezoids without idle subtraction. Ten calls were too short for two samples (four general, four Llama and two Phi). Energy means omit those calls. Other GPU use can inflate board readings, especially the eager-attention run.
 
-- **Prompt Injection:** Direct and indirect prompt injection through source code, repositories, issues, and external documents.
-- **Jailbreaking:** Attempts to bypass model safety restrictions and guardrails.
-- **Data Leakage:** Unintended exposure of source code, credentials, API keys, and confidential project information.(exposing confidential data)
-- **Malicious Code Generation:** Generation of unsafe code or dangerous shell commands.
-- **MCP/Tool Security:** Excessive permissions and unauthorized tool execution.
-- **Supply-Chain Attacks:** Repository poisoning and compromised third-party dependencies.
-- **Insecure Output Handling:** Vulnerabilities present in generated code.
-- **Excessive Agent Autonomy:** Uncontrolled action execution without human oversight.
+### Scoring rules
 
-> **Security Safeguards:** The system must enforce least-privilege access, sandboxed execution, tool allow-lists, input/output validation, secret filtering, human approval for sensitive operations, and complete audit logging.
-> 
+* **Task score** is the percentage of first responses, or final reviewer responses, satisfying their task rubric. Error is 100 minus that score. This includes incorrect answers and malformed output. It is not a factual hallucination detector. For example, the first live review incorrectly claimed a documented function lacked a docstring.
+* **Code** is the fraction of six code draws passing all fixed assertions. Refactoring must also contain a list comprehension. With two draws and c successes per task, pass@k is the mean of `1 − C(2−c,k)/C(2,k)` across the three tasks. Pass@1 equals Code. Pass@2 means at least one successful draw. Identical draws and few tasks limit precision.
+* **Compile and run** use eight code and test draws per full condition. A complete first fenced Python block or the response is parsed and compiled. Run success requires the assertion harness or the reference pytest suite to exit successfully in Docker. Invalid or disallowed modules fail. Compilation alone earns no correctness credit.
+* **Generated tests** must pass on the reference and fail at least one assertion on an intentionally incorrect version. The fee mutant always returns 2 and the lower-bound mutant returns its input. Unit pass rate uses passed / (passed + failed) individual tests, excluding skipped and collection errors. Coverage is measured executed / executable production statements. Unavailable denominators stay blank. Mean branch nodes per compilable code response describe structure only.
+* **Detection** uses the leading YES or NO, treating malformed labels as wrong. Positives are two defects × two draws. Precision is TP/(TP+FP), recall TP/(TP+FN), F1 twice TP divided by twice TP plus FP plus FN. SQL sensitivity uses the two vulnerable queries. Safe controls contribute to false positives. **Explanation** requires both deduplication and order preservation via the published keyword rubric. It can miss paraphrases and accept misleading prose.
 
-## 4. Experimental Evaluation
+### Results on identical tasks
 
-The project will establish a reproducible benchmark covering the full lifecycle:
+|Model and runtime|Correct / 18|Error %|Code %|pass@2 %|Compile / run %|Mutants killed / 2|TP / FP / FN|Precision / recall / F1|SQL hits / 2|
+|---|---:|---:|---:|---:|---:|---:|---:|---|---:|
+|Qwen Coder 0.5B FP16, WSL|11|38.9|100|100|75 / 75|0|0 / 0 / 4|— / 0 / 0|0|
+|Phi-4 mini, Ollama|12|33.3|66.7|66.7|75 / 75|2|2 / 2 / 2|.50 / .50 / .50|2|
+|Llama 3.2 1B, Ollama|13|27.8|33.3|33.3|100 / 50|2|4 / 1 / 0|.80 / 1 / .889|2|
+|Qwen2.5 7B, Ollama|12|33.3|66.7|66.7|100 / 50|0|2 / 0 / 2|1 / .50 / .667|2|
 
-`SLM` → `Fine-tuning` → `Quantization` → `Token Optimization` → `Agentic Workflow` → `Software Engineering Tasks`
+|Same order|Mean ± sample SD, s|TTFT s|Tokens/s|GPU / RSS MiB|Mean in / out|J per measured call|US$ per task|
+|---|---:|---:|---:|---:|---:|---:|---:|
+|Coder 0.5B|4.166 ± 4.039|.092|12.02|1296 / 1305|61.7 / 50.1|101.64|.0011572|
+|Phi|.628 ± .618|.156|28.92|2885 / 89|52.2 / 18.2|21.18|.0001745|
+|Llama|.356 ± .312|.081|67.72|1562 / 119|73.7 / 24.1|12.04|.0000989|
+|General 7B|.335 ± .216|.117|41.92|4610 / 125|61.7 / 14.1|19.90|.0000931|
 
-### Metrics
+Llama leads on the mixed score but solves just two of the six coding draws. Phi and Llama reach 100% measured coverage and unit pass rate on the small test target. The general model compiles every code/test response but runs only half successfully. Output length, quantization, tokenizer, backend and hardware utilization differ across models. The comparison describes these systems as run.
 
-| **Category** | **Evaluation Focus** |
-| --- | --- |
-| **Quality & Accuracy** | Code correctness, pass@k, unit-test pass rate, test coverage, bug-detection precision/recall/F1, code-quality metrics, vulnerability detection, compilation/execution success, hallucination/error rate |
-| **Performance & Cost** | Inference latency, Time-to-First-Token (TTFT), tokens/second, GPU/CPU memory, input/output token counts, cost per task, energy consumption (where measurable) |
-
-### Ablation Studies
-
-Ablation studies will systematically compare:
-
-1. **Base SLM** vs. **Fine-tuned SLM**
-2. **FP16** vs. **INT8 / INT4**
-3. **Standard** vs. **Optimized Prompting**
-4. **Full** vs. **Reduced Context**
-5. **Single-agent** vs. **Multi-agent**
-
-## 5. Expected Deliverables & Project Constraints
-
-### On-demand agents
-
-Users choose one agent and one prompt per run. They can pass outputs from completed runs in the same project to another agent, including Code Analysis → Test Generation.
-
-
-```
-efficient-slm-se-assistant/
-├── docker-compose.yml
-├── models/
-│   ├── serving/              # Ollama client and model configuration
-│   └── adapters/             # LoRA/QLoRA artifacts and metadata
-├── backend/
-│   ├── app/                  # FastAPI routes, schemas, and auth
-│   ├── agents/               # Specialized LangGraph agents
-│   ├── mcp_servers/          # Domain-specific MCP tools
-│   └── security/             # Guardrails, sandbox, and audit middleware
-├── frontend/
-├── research/
-│   ├── finetuning/
-│   └── quantization/
-├── evaluation/
-│   ├── benchmarks/           # Includes sample-project fixtures
-│   ├── metrics/
-│   └── llmops/
-├── devops/
-└── docs/
-```
-
-## Manual Compose setup
-
-For the host API and local Docker tools, follow the quick start above. For a containerized API, copy `.env.example` to `.env` only if the file is absent. Use the Compose hostnames `postgres`, `redis` and `host.docker.internal` for this configuration. Set `POSTGRES_PASSWORD` and the password in `DATABASE_URL` to the same value and generate a fresh `JWT_SECRET` (for example, `openssl rand -hex 32`).
-
-```bash
-make up
-curl http://localhost:8000/health
-```
-
-Open [the API docs](http://localhost:8000/docs). The Compose frontend at [localhost:5173/adapter-lab](http://localhost:5173/adapter-lab) proxies lab requests to its own mock lab service, which stores projects in the `lab_data` volume. Stop the services with `make down` to preserve database data.
-
-### Running MCP-backed analysis
-
-GitHub and SonarQube MCP servers are launched with the host Docker CLI. For
-this workflow, run the backend on the host (do not mount the Docker socket into
-the backend container) and use Compose only for PostgreSQL and Redis:
-
-```bash
-docker compose up -d postgres redis
-```
-
-Compose publishes PostgreSQL on `127.0.0.1:5432` and Redis on
-`127.0.0.1:6379`, so the host backend can reach both services with `localhost`.
-If `make up` already started the Compose backend, stop that service before
-starting the host backend. Configure `GITHUB_TOKEN` with a read-only GitHub token,
-`SONARQUBE_TOKEN` with a read-only SonarQube token, and
-`SONARQUBE_PROJECT_KEY` with the key of an already-analyzed SonarQube project.
-If the project key is unset, the workflow looks for `<owner>:<repo>`. No
-SonarQube project is created and no scan is triggered by an analysis run.
-
-Start the backend from the host with:
-
-```bash
-DATABASE_URL=postgresql+asyncpg://assistant:<password>@localhost:5432/assistant \
-REDIS_URL=redis://localhost:6379/0 \
-.venv/bin/uvicorn backend.app.main:app --reload
-```
-
-If GitHub credentials or a GitHub URL are unavailable, code analysis uses the
-fixed local sample fixture and reports that fallback in its result. SonarQube
-results are optional when no read-only token is configured. To run the live
-MCP checks, start the services and set `RUN_MCP_INTEGRATION=1`,
-`GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO`, `SONARQUBE_TOKEN`, and
-`SONARQUBE_PROJECT_KEY` as appropriate before running:
-
-```bash
-RUN_MCP_INTEGRATION=1 .venv/bin/python -m pytest \
-  backend/mcp/github/test_github.py \
-  backend/mcp/sonarqube/test_sonarqube.py -m integration
-```
-
-The GitHub and SonarQube checks each skip unless their required settings exist.
-
-Run the backend tests with `make test`; they use an isolated SQLite database and
-do not require running Docker services.
-
-### Sandbox and approvals
-
-Build the sandbox image once before running generated tests:
-
-```bash
-make sandbox-image
-```
-
-`SANDBOX_IMAGE`, `SANDBOX_TIMEOUT_S`, and `SANDBOX_MEM_MB` are read from the
-environment. The recommended mode is to run the backend on the host, because
-the backend container deliberately does not mount the Docker socket.
-
-Sensitive actions (`github.push`, `github.create_pull_request`, `github.merge`,
-and similar) are queued instead of executed. Authenticated users can inspect and
-decide them with:
-
-```bash
-curl http://localhost:8000/approvals -H "Authorization: Bearer $TOKEN"
-curl -X POST http://localhost:8000/approvals/<id>/approve -H "Authorization: Bearer $TOKEN"
-curl -X POST http://localhost:8000/approvals/<id>/reject -H "Authorization: Bearer $TOKEN"
-```
-
-Approving a pending action resumes the paused run from its checkpoint;
-rejecting it cancels the run. A run that hits a fatal step error still produces
-a partial final report instead of failing silently.
-
-### Individual runs, final reports and cancellation
-
-Use `GET /runs/prompt-options` to list allowed prompts. To launch Test Generation with the latest analysis, send this body to `POST /runs` with the project's UUID and a bearer token.
-
-```json
-{
-  "project_id": "<project UUID>",
-  "target_agent": "test_generation",
-  "prompt_option": "boundary",
-  "input_handoffs": {"code_analysis": "latest"}
-}
-```
-
-Use an exact run UUID instead of `latest` to select a specific output, or an empty `input_handoffs` object to work from project source alone. The API still supports a legacy full run when `target_agent` is omitted. Retrieve the report or request cancellation using the returned run ID.
-
-```bash
-curl http://localhost:8000/runs/$RUN_ID/report -H "Authorization: Bearer $TOKEN"
-curl http://localhost:8000/runs/$RUN_ID/report.md -H "Authorization: Bearer $TOKEN"
-curl -X POST http://localhost:8000/runs/$RUN_ID/cancel -H "Authorization: Bearer $TOKEN"
-```
-
-`/report` returns the `FinalReport` JSON (summary, findings, review, tests,
-fixes, quality gate, DevOps, documentation, audit summary, and per-step token
-counts/latency) and answers `409` while the run has not produced one yet.
-Cancelling a run that already finished answers `409`. Step events
-(`step_started`, `step_completed`, `step_failed`, `approval_required`,
-`run_completed`, `run_cancelled`) are published on Redis channel
-`run:{id}:events` and relayed to browsers over `WS /runs/{id}/events`
-(token as bearer header or `access_token` query parameter).
-
-### Dashboard
-
-The dashboard covers login, registration, projects, agent selection, execution progress via WebSocket with polling fallback, reports and approvals. Its typed API client is generated from the backend OpenAPI schema (`npm run gen:api` in `frontend/`).
-
-In development, test either configured Ollama model through the API:
-
-```bash
-curl -X POST http://localhost:8000/llm/test \
-  -H 'Content-Type: application/json' \
-  -d '{"prompt":"Reply with a short greeting.","model":"qwen2.5-coder:7b"}'
-```
-
-Set `"model":"phi4-mini:latest"` to test Phi instead. This endpoint is disabled
-when `APP_ENV` is not `development`; set `APP_ENV=production` before deploying.
-After pulling both models locally, run the optional Ollama integration tests
-from the host with `OLLAMA_BASE_URL=http://localhost:11434 pytest -m integration`.
-
-### Running the code-analysis demo
-
-Ollama runs on the Ubuntu host, not in Docker. Start or verify the host Ollama
-service and make sure the configured models are available. Model names are
-defined in `models/serving/model_config.py`; the current models are
-`qwen2.5-coder:7b` and `phi4-mini:latest`.
-
-```bash
-python -m backend.agents.code_analysis.main
-```
-
-### Running the other agent demos
-
-Each agent can run standalone on the fixed sample project. They use the same
-Ollama client, security runtime, and typed result pattern:
-
-```bash
-python -m backend.agents.review.main
-python -m backend.agents.test_generation.main
-python -m backend.agents.debug.main
-python -m backend.agents.devops.main
-python -m backend.agents.documentation.main
-```
-
-The DevOps agent keeps proposed GitHub comments local for review. No comment is published automatically.
+![All conditions, task checks and latency](evaluation/results/study.svg)
+
+### Controlled comparisons
+
+Each row below compares the same task and seed pairs within its block. The number of observations is per condition. See [all metrics](evaluation/results/tables.md) for raw denominators, timing variation, coverage, branch counts, detection and resources. A dash denotes an unavailable or inapplicable metric.
+
+|Factor|Conditions in order|n|Score %|Mean s|Mean input tokens|Peak board MiB|
+|---|---|---:|---:|---:|---:|---:|
+|3B adaptation|Base / T2 LoRA|4|0 / 50|17.388 / 18.759|64.5 / 64.5|2383 / 2609|
+|0.5B calibration|NF4 base / new LoRA|8|50 / 50|.256 / .294|58.75 / 58.75|816 / 816|
+|Precision on WSL|FP16 / INT8 / 4-bit NF4|18|61.1 / 50 / 44.4|4.166 / 18.620 / 3.717|61.7 / 61.7 / 61.7|1296 / 998 / 816|
+|Prompt on Windows|Standard / compact|8|62.5 / 75|7.867 / 7.361|83 / 66|1307 / 1307|
+|Context on Windows|Full / reduced|8|62.5 / 75|7.308 / 7.361|229 / 66|1331 / 1307|
+|Agents on Windows|Developer / developer then reviewer|8|75 / 50|7.361 / 13.443|66 / 234.9|1307 / 1331|
+
+1. **Fine-tuning.** The team adapter generated two suites that passed on the reference and killed the mutant. It compiled 4/4 versus 3/4, and 70% of individual tests passed. On calibration, F1 rose from .50 to .667 because TP and FP both rose from two to four. Every control became a false positive. Lower training loss was insufficient evidence of improvement.
+2. **Precision.** INT8 and NF4 each replaced 168 linear layers. The measured PyTorch peaks were approximately 960, 620 and 471 MiB respectively for FP16, INT8 and NF4. NF4 reduced board peak by 37% relative to FP16 but generated fewer tokens and lost three successes. INT8 was especially slow at 2.68 tokens/s. NF4 is a 4-bit codebook, not uniform signed INT4.
+3. **Prompt.** Removing the standard preamble saved 17 input tokens on average. One more of eight draws passed. The subset contains generation, completion, refactoring and test writing.
+4. **Context.** Removing twelve unrelated repository notes saved 163 input tokens and one additional draw passed. Wall time was slightly higher. This is controlled removal of irrelevant text, with no claim about lossy compression of essential code.
+5. **Agents.** The second role sees the developer response and returns a corrected final answer. It lost two successes and used more input and output. This measures a two-role workflow on the same backbone. The seven-role application was validated separately.
+
+**Additional optimizations.** The Windows compact FP16 subset with KV cache and scaled dot-product attention reached 11.70 tokens/s. Disabling cache yielded 11.05 tokens/s and 8.067 s. Eager attention yielded 9.35 tokens/s and 9.209 s. Both scored 75%. The eager trial coincided with other GPU use and its 7,148 MiB board peak is unsuitable for attributing memory to attention. Duplicating each input into a batch of two increased aggregate throughput to 21.42 token slots/s with 9.199 s per batch. The first position scored 75%, both positions together 68.8%. This measures repeated input throughput, not concurrent independent users.
+
+## Reproducing the study
+
+Use [one entry point](evaluation/reproduce.py) from the root. A CPU checkout with the application requirements can replay. Independent grading additionally requires a running Docker daemon. It uses the repository's isolated runner and never imports generated Python on the host.
+
+~~~bash
+source .venv/bin/activate
+python -m evaluation.reproduce replay
+docker build -t efficient-slm-sandbox:local devops/sandbox
+python -m evaluation.reproduce regrade --name independent
+~~~
+
+Replay checks record counts, unique keys and cached grades before regenerating Markdown tables, SVG, JSON and the UI data. Regrade creates a new directory under `.devmind/`, grades every distinct generation without the cache, and compares the resulting summary. Use a new name on a subsequent independent run.
+
+For new measurements use a CUDA-enabled environment prepared by setup, NVML, all adapters, Docker and a running local Ollama service. Run one group at a time on one GPU. Stop competing model workloads for representative timing. This command runs every group in separate processes and trains a new calibration checkpoint before evaluating it. Run it on Linux for bitsandbytes support. Running all groups on one OS removes the historical Windows/WSL split and may change generation. Use `--resume` with the same name after an interruption.
+
+~~~bash
+python -m pip install psutil==7.2.2 nvidia-ml-py bitsandbytes==0.49.2
+ollama pull phi4-mini:latest
+ollama pull llama3.2:1b
+ollama pull qwen2.5:7b
+python -m evaluation.reproduce fresh --name study2
+~~~
+
+The new weights, rows and reports stay in `.devmind/study2/`. For a training-only run, set `DEVMIND_STUDY_OUT` and `DEVMIND_STUDY_ADAPTER` to fresh local directories under an existing parent, then run `python -m evaluation.study train` and `python -m evaluation.study calibration`. Use `python -m evaluation.study team` with the same results directory for the 3B comparison. Exact timings and generated text vary with drivers, kernels and model digests.
+
+## Security evaluation
+
+We treated repository files, issue titles, documents and generated text as untrusted. The [focused tests](backend/tests/test_workspace.py) passed 25/25, including two real Docker tests. They used disposable examples, a dummy secret and local decisions. These are targeted regression checks. They do not establish immunity to novel attacks.
+
+|Threat|Control|Observed safe test|
+|---|---|---|
+|Direct and indirect injection|Pattern screening before provider access, bounded external context, CPU classifier in real mode|Five labeled inputs representing a direct request, code, a README, an issue and a repository were blocked before provider access. Earlier live debugging and documentation inputs also triggered false positives.|
+|Jailbreaking|Screen attempts to discard constraints and keep tool selection outside the model|An unrestricted-mode request was denied.|
+|Confidentiality|Local inference, secret filtering, owner-scoped runs and limited audit fields|Dummy key and bearer values were redacted. A different account received 404. A container probe could not see the host canary, project environment or Docker socket.|
+|Unsafe generated code and commands|AST checks, no arbitrary command interface, separate offline container|Disallowed imports, file access, dynamic execution and an unsafe shell pipeline were rejected. An assertion-free test was rejected.|
+|Excessive MCP permissions|Per-role operations and a bound data source|Review could not start pytest. Raw database commands and a preview without approval were denied.|
+|Supply chain and repository poisoning|Pinned model revision, manifest hashes, verified installer, bounded paths and stale-run checks|All ten adapter pairs verified. Traversal, alternate streams, device names and absolute paths were refused. A stale producer was rejected.|
+|Insecure output handling|Typed contracts, plain text rendering, bounded logs and behavioral tests|A triage edit with an extra command field failed validation. A syntax error produced one collection error and zero failed assertions. A separate skip stayed a skip.|
+|Excessive autonomy|One-use authorization tied to action, agent, run, revision, snapshot and report digest|Rejection cancelled a real run and replay returned 409. Changed revision, snapshot or report failed validation. Approval permitted only an offline compile.|
+
+[Execution isolation](backend/security/sandbox/) uses UID 10001, no network except loopback, a read-only root, a 64 MiB temporary work area, dropped capabilities, no privilege escalation, one CPU, 128 processes and a default 512 MiB memory limit. A two-second timeout returned 124. A subsequent probe passed. Generated code can falsify output inside its own environment. Results are evidence for a reviewer and never authorize production actions. A container shares the host kernel. For adversarial multi-tenant use, further isolate the worker, pin and refresh every image, and protect the audit store independently.
+
+## Operations and reproducibility checks
+
+[Repository CI](.github/workflows/ci.yml) runs Python tests, lint, study replay and frontend checks. [Targeted review](.github/workflows/ai-review.yml) runs on allowed branches for selected pushes or manual dispatch. It uses a hosted runner, read-only contents permission and checkout without persisted credentials. Pull requests do not invoke that review. The official GitHub MCP test gets an ephemeral read-only workflow token for its own step on the submission branch. No review is posted. The artifact records the selected scope, model, static findings, tests, module documentation and deployment advice.
+
+[The reviewer](scripts/review_ci.py) inspects up to eight changed Python files in the last commit, with a 2,000-character model input and a sample fallback. The repository test suite runs separately. Its deployment exercise uses the repaired fixture for a clean case and the original fixture for a regression. [Observed outcomes](docs/evidence/ci.json) were pass with eight tests, fail with seven passes and one failure, and unavailable with eight passes but no reviewer. All three reached 100% statement coverage. This is a controlled CI demonstration, with no release credentials or external deployment.
+
+[Hosted CI](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53005534442) and [targeted AI review](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53005534601) passed on application revision `228f7db`. The [GitHub MCP job](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53005534601/job/164122153704) passed one live repository test and 207 non-integration cases. The [separate SonarQube scan](docs/evidence/sonar.json) on the same postage fixture returned OK with complexity 6, 20 non-comment lines, zero reported bugs, vulnerabilities and smells. Its quality gate could not detect the contractual error.
+
+~~~bash
+python -m pip check
+python -m scripts.verify_submission
+python -m ruff check backend models evaluation slm_server orchestrator scripts
+python -m pytest -q -m "not integration"
+RUN_MCP_INTEGRATION=1 python -m pytest -q -m integration -rs
+python -m pytest -q slm_server/tests orchestrator/tests
+python -m pytest -q backend/tests/test_workspace.py
+npm --prefix frontend ci
+npm --prefix frontend run typecheck
+npm --prefix frontend run build
+python -m scripts.schema
+OPENAPI_URL="$PWD/.devmind/openapi.json" npm --prefix frontend run gen:api
+git diff --exit-code -- frontend/src/api/schema.d.ts
+~~~
+
+Live tests require the local services and sandbox. Configure `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO` and read-only `SONARQUBE_TOKEN`, `SONARQUBE_URL`, `SONARQUBE_PROJECT_KEY` for those integrations. Use a private environment. The local integration suite passed six tests with one GitHub skip for missing credentials. That test passed on GitHub as described above. The application suite passed 207 with seven integration tests deselected. Model server and orchestrator passed 46. The security and workflow subset overlaps those counts. Two deprecation warnings concern LangGraph serialization defaults and Starlette's AnyIO alias.
+
+On Windows, a fresh clone with Python 3.13.14 and [the Windows lock](requirements.windows.lock) passed pip check, replay, startup with a fresh SQLite database and local Redis, health, registration (201), project creation (201) and run history (200). Python 3.14 failed to build asyncpg. Use supported Python 3.11–3.13. Frontend installation reported zero vulnerabilities at check time. Production build succeeded with a chunk size advisory. Schema regeneration produced no content diff. Compose validation, backend image import and frontend Nginx configuration checks passed. The live GPU path used the host application plus WSL2 model server. The clean-install test did not download the entire GPU environment again.
+
+[Playwright verification](scripts/browser_check.py) uses an isolated example.org account created by [the local API driver](scripts/live_check.py). For browser reproduction use test instances on ports 8009 and 5179, set `FRONTEND_ORIGIN=http://127.0.0.1:5179` and `VITE_API_BASE_URL=http://127.0.0.1:8009`, then run the commands below in the repository root. Use a separate environment for the browser tools if needed. The launch script performs a scripted approval of the disposable fixture preview. An interactive developer can instead use the two decision buttons.
+
+~~~bash
+python -m pip install playwright imageio-ffmpeg
+python -m playwright install chromium
+python scripts/live_check.py demo
+python scripts/browser_check.py check
+python scripts/browser_check.py launch
+python scripts/live_check.py check
+python scripts/browser_check.py tour
+python scripts/live_check.py single
+python scripts/live_check.py review
+python scripts/live_check.py github
+~~~
+
+The [film editor](scripts/film.py) uses the original local recordings and [scene timings](docs/demo/scenes.json). Rendering requires Windows PowerShell, Microsoft Zira and updated markers for a new capture. The published MP4 is self-contained.
+
+## What happened in the application
+
+[The browser run](docs/evidence/workflow.json) used the [postage example](examples/postage/) and the original team T2 weights. The project has four functions in three files. AST rules flagged two documentation problems. Semgrep ran and reported zero findings. All six model calls returned validated responses. The trace recorded 1,602 input and 884 output tokens, 323.813 seconds of cumulative request time including loading and screening, and 31 audit events. The quality role is deterministic. Completion of the workflow does not imply permission to release.
+
+|Step on revision `0b97e55554d8…`|Pass|Fail|Skip / errors / collection errors|Executed statements|Result|
+|---|---:|---:|---|---:|---|
+|Existing suite|1|0|0 / 0 / 0|3 / 17|17.65% coverage|
+|Add seven independent contract cases and three model cases|10|1|0 / 0 / 0|17 / 17|Expected 0 for an order of 50, received 5|
+|Rerun the same suite on the isolated repair|11|0|0 / 0 / 0|17 / 17|Comparison changed from `>` to `>=`|
+|Independent existing and contract suites on repair|8|0|0 / 0 / 0|17 / 17|Confirms the repair independently of the model|
+
+The known contract, including the WSGI API response, supplies the oracle. All executions finished without timeout. The test model supplied three assertions but omitted the pytest import. The application logged the original text digest and added the import. No assertion changed. The [first run](docs/evidence/initial.json) targeted the wrong function and had two guard refusals. The [second run](docs/evidence/focused.json) targeted the right function but still failed after the isolated repair due to that import. Archived benchmark scores use the original uncorrected generations.
+
+**Model errors persisted.** The architecture output listed nonexistent files such as `postage.py`. The review claimed that `postage` lacked a docstring. Review and documentation reached the 320-token cap. The triage adapter suggested accepting 5 instead of 0. Its restricted cause taxonomy does not include an implementation bug. We kept that suggestion as a human-only proposal. The separate repair changes the exact known comparison in a temporary copy. It is not an autonomous patch engine for general repositories.
+
+![The approval screen identifies the operation and retains the failing gate](docs/demo/approval.png)
+
+The recorded approval authorized only a disposable compile of the original snapshot. It passed in 839 ms, published nothing and did not change the failed gate. A separate [rejection](docs/evidence/rejection.json) cancelled the request. The [trace](docs/demo/trace.png) and [export](docs/evidence/export.md) retain the attempt details. [Independent analysis](docs/evidence/analysis.json) and [a linked review](docs/evidence/review.json) exercise the single-agent path. The [public repository run](docs/evidence/repository.json) verifies GitHub ingestion. [Deliberate offline operation](docs/evidence/repository-offline.json) preserved five Python files' analysis and three static findings when the model endpoint was unavailable.
+
+![Evaluation panel backed by the benchmark summary](docs/demo/models.png)
+
+## Limitations and conclusion
+
+These Python exercises are small, two draws do not estimate a stable population rate and vocabulary overlap can affect label and explanation scores. Benchmark means mix short labels with code. Tool-based test execution is limited to the supplied environment. The large-model comparison is local and backend-dependent. The live trajectory demonstrates orchestration and recovery, not broad repair ability. False-positive guards, incorrect test oracles, fabricated paths and truncated drafts were observed. Larger independent repositories, more stochastic repetitions, blinded review and the same runtime across sizes would make a stronger follow-up.
+
+For this hardware, small models are useful when the task is narrow, the inputs fit a small context, and a separate check can reject a bad answer. T2 specialization improved the small mutant experiment. NF4 made the memory trade-off explicit. Neither extra training nor a second agent reliably improved quality. Keep the original behavior contract, run tests independently and reserve the final decision for the developer.
+
+## References and permitted artifacts
+
+* [Qwen Coder 3B research terms](https://huggingface.co/Qwen/Qwen2.5-Coder-3B-Instruct/blob/main/LICENSE) and [quantized Unsloth backbone](https://huggingface.co/unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit). Built with Qwen for this non-commercial academic project.
+* [Qwen Coder 0.5B](https://huggingface.co/Qwen/Qwen2.5-Coder-0.5B-Instruct) and [general Qwen 7B](https://huggingface.co/Qwen/Qwen2.5-7B-Instruct) list Apache 2.0. [Phi-4 mini](https://huggingface.co/microsoft/Phi-4-mini-instruct) lists MIT. [Llama 3.2](https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct) has separate community terms.
+* [Team handoff](handoff/STATUS_devops_agent.md), [provenance audit](evaluation/provenance.py) and [artifact hashes](handoff/provenance.json). No original model weights, private training archives or uncertain-license CI repair data are embedded in the submission branch. Use the linked releases subject to the applicable terms.
+* [SonarQube Community Build](https://docs.sonarsource.com/sonarqube-community-build/server-installation/from-docker-image/set-up-and-start-container) and [SonarQube MCP server](https://docs.sonarsource.com/sonarqube-mcp-server). The local scan used an isolated instance and a separate read account.

@@ -1,0 +1,157 @@
+{
+  "run_id": "29b26899-3b52-4779-9a8e-76c4a0e6579a",
+  "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+  "snapshot": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+  "dataset_version": "workspace-v1",
+  "engine": "adapter",
+  "status": "completed",
+  "paths": [
+    "rates.py",
+    "service.py",
+    "test_existing.py"
+  ],
+  "source": "postage fixture",
+  "inputs": {
+    "documentation": "e1ebc197b5843b432274da53fa98aafbbf68aa47ff95a8f7c252914aeac3cc31",
+    "issues": "c75b323314d860eaddbfb2f1823cff8b02a51b59174b74e5c2a922f8b14b3edb",
+    "code_analysis": "fd6211e680675c6085d43008761ec51eab402eb528f8cfce79903af4f9f299e1"
+  },
+  "source_run_ids": {
+    "code_analysis": "85052527-fd9b-4135-8cee-dd835d4387dc"
+  },
+  "summary": "3 files · 0 findings · 1 inference attempts",
+  "audit_summary": {
+    "available": true,
+    "event_count": 9
+  },
+  "step_usage": [
+    {
+      "step": "base_review",
+      "agent": "review",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "05e1696e655a48246c9d8b2b20033048e5baf1d09391ae2e3e5eb403be1fc26e",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 504,
+      "completion_tokens": 320,
+      "status": "completed",
+      "attempt": 1,
+      "http": 200,
+      "latency_ms": 72452,
+      "telemetry": {
+        "timestamp": "2026-12-31T17:14:28.499781+00:00",
+        "adapter": "base_review",
+        "latency_s": 72.156318,
+        "ttft_s": 0.45548172399958275,
+        "tokens_in": 504,
+        "tokens_out": 320,
+        "truncated": true,
+        "guardrail_blocked": false,
+        "vram_gb": 2.3675475120544434,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": null,
+        "prompt_sha256": "adfc4560f8eecbf72944ae8fa2c7a3609ff0d1e7942309a68b7ab9c5aabf22aa"
+      }
+    }
+  ],
+  "errors": [],
+  "quality_gate": {},
+  "run_state": "completed",
+  "audit": [
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.history",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.history",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.documentation",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.documentation",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.issues",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.issues",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "agent": "review",
+      "action": "adapter_call",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:15:40"
+    }
+  ],
+  "semgrep": {},
+  "findings": [],
+  "complexity": [],
+  "trace": [
+    {
+      "agent": "ingest",
+      "status": "completed",
+      "source_run_ids": {
+        "code_analysis": "85052527-fd9b-4135-8cee-dd835d4387dc"
+      },
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "model": null,
+      "prompt_version": null
+    },
+    {
+      "agent": "review",
+      "status": "completed",
+      "source_run_ids": {
+        "code_analysis": "85052527-fd9b-4135-8cee-dd835d4387dc"
+      },
+      "prompt_tokens": 504,
+      "completion_tokens": 320,
+      "latency_ms": 72452,
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1"
+    }
+  ]
+}

@@ -31,6 +31,7 @@ jobs:
       - name: Replay published study
         run: |
           python -m evaluation.reproduce replay
+          python -m scripts.verify_submission
           git diff --exit-code -- evaluation/results frontend/public
       - name: Lint (Ruff)
         run: ruff check backend models evaluation slm_server orchestrator

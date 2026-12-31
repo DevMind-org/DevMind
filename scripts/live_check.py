@@ -22,6 +22,7 @@ parser.add_argument(
         "check",
         "cancel",
         "review",
+        "verify-review",
     ],
 )
 parser.add_argument("--base", default="http://127.0.0.1:8009")
@@ -99,7 +100,13 @@ for _ in range(720):
 report = result.get("report") or {}
 print(result["status"], report.get("summary"), report.get("errors"), report.get("deployment"))
 print("revision", report.get("revision"), "gate", report.get("quality_gate"))
-if report.get("analysis"):
+if report.get("revision"):
+    label = "review" if args.action == "verify-review" else args.action
+    if label == "review":
+        assert (
+            report["source_run_ids"]["code_analysis"]
+            == json.loads((folder / "single.json").read_text())["run_id"]
+        )
     typed = get(f"/runs/{rid}/report")
     md = c.get(f"/runs/{rid}/report.md").raise_for_status().text
     assert typed["revision"] == report["revision"] and report["revision"] in md
@@ -115,9 +122,9 @@ if report.get("analysis"):
             ]
             if values:
                 assert sum(values) == step[k], (agent, k)
-    (folder / (args.action + "-trace.json")).write_text(json.dumps(trace, indent=2))
+    (folder / (label + "-trace.json")).write_text(json.dumps(trace, indent=2))
     print("trace and export match", len(report["step_usage"]))
-    (folder / (args.action + ".json")).write_text(json.dumps(report, indent=2))
+    (folder / (label + ".json")).write_text(json.dumps(report, indent=2))
 if args.action == "restart":
     assert report == json.loads((folder / "approve.json").read_text())
     print("persisted report identical")

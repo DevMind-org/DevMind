@@ -1,0 +1,117 @@
+{
+  "clean": {
+    "commit": "943a9f2cb7cdaec5f17d129a00986141b00966a9",
+    "scope": [
+      "backend/agents/test_generation/nodes.py",
+      "backend/agents/test_generation/prompts.py",
+      "backend/tests/test_ollama_client.py",
+      "backend/tests/test_test_generation.py",
+      "models/serving/client.py"
+    ],
+    "gate": "pass",
+    "deployment": "Review diff, stage in isolation and smoke-test the endpoint. Keep rollback revision.",
+    "review": {
+      "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+      "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+      "tokens_in": 555,
+      "tokens_out": 100
+    },
+    "tests": {
+      "status": "pass",
+      "elapsed_ms": 2508,
+      "exit_code": 0,
+      "timeout": false,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "collection_errors": 0,
+      "coverage": 100.0,
+      "lines": {
+        "rates.py": [
+          4,
+          4
+        ],
+        "service.py": [
+          13,
+          13
+        ]
+      }
+    }
+  },
+  "regression": {
+    "commit": "943a9f2cb7cdaec5f17d129a00986141b00966a9",
+    "scope": [
+      "backend/agents/test_generation/nodes.py",
+      "backend/agents/test_generation/prompts.py",
+      "backend/tests/test_ollama_client.py",
+      "backend/tests/test_test_generation.py",
+      "models/serving/client.py"
+    ],
+    "gate": "fail",
+    "deployment": "Hold release. Investigate failing or missing checks.",
+    "review": {
+      "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+      "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+      "tokens_in": 555,
+      "tokens_out": 100
+    },
+    "tests": {
+      "status": "fail",
+      "elapsed_ms": 2058,
+      "exit_code": 1,
+      "timeout": false,
+      "passed": 7,
+      "failed": 1,
+      "skipped": 0,
+      "errors": 0,
+      "collection_errors": 0,
+      "coverage": 100.0,
+      "lines": {
+        "rates.py": [
+          4,
+          4
+        ],
+        "service.py": [
+          13,
+          13
+        ]
+      }
+    }
+  },
+  "offline": {
+    "commit": "943a9f2cb7cdaec5f17d129a00986141b00966a9",
+    "scope": [
+      "backend/agents/test_generation/nodes.py",
+      "backend/agents/test_generation/prompts.py",
+      "backend/tests/test_ollama_client.py",
+      "backend/tests/test_test_generation.py",
+      "models/serving/client.py"
+    ],
+    "gate": "unavailable",
+    "deployment": "Hold release. Investigate failing or missing checks.",
+    "review": null,
+    "tests": {
+      "status": "pass",
+      "elapsed_ms": 2148,
+      "exit_code": 0,
+      "timeout": false,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "collection_errors": 0,
+      "coverage": 100.0,
+      "lines": {
+        "rates.py": [
+          4,
+          4
+        ],
+        "service.py": [
+          13,
+          13
+        ]
+      }
+    }
+  }
+}

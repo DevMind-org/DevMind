@@ -1,0 +1,34 @@
+{
+  "version": "26.12.0.136340",
+  "gate": "OK",
+  "measures": [
+    {
+      "metric": "bugs",
+      "value": "0",
+      "bestValue": true
+    },
+    {
+      "metric": "complexity",
+      "value": "6"
+    },
+    {
+      "metric": "code_smells",
+      "value": "0",
+      "bestValue": true
+    },
+    {
+      "metric": "ncloc",
+      "value": "20"
+    },
+    {
+      "metric": "vulnerabilities",
+      "value": "0",
+      "bestValue": true
+    },
+    {
+      "metric": "sqale_index",
+      "value": "0",
+      "bestValue": true
+    }
+  ]
+}
