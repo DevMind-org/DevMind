@@ -55,3 +55,9 @@ logs/inference.jsonl
 
 /.devmind/
 /models/adapters/devops_v1/
+
+.figma/
+.github/instructions
+.github/copilot-instructions.md
+
+/z-private-archive
