@@ -23,7 +23,8 @@ function stepsForRun(run: AnalysisRun) {
       key: run.id + '-' + index,
       runId: run.id,
       projectId: run.project_id,
-      sample: run.report?.source === 'fixture',
+      sample: String(run.report?.source).includes('fixture'),
+      adapter:run.report?.engine==='adapter', status:stringOr(step.status,''),route:stringOr(step.step,''),
       agent: stringOr(step.agent, '') || stringOr(step.step, '') || 'Unknown agent',
       prompt: stringOr(step.prompt_version, ''),
       input, output, latency, model,
@@ -138,11 +139,11 @@ export default function LLMOps() {
                   {rows.map(row => (
                     <tr key={row.key} className="hover:bg-slate-50 text-slate-700">
                       <td className="py-2.5 pr-4">
-                        <Link to={`/projects/${row.projectId}/agents/${row.runId}`} title={row.runId}
+                        <Link to={row.adapter ? "/verification?project="+row.projectId+"&run="+row.runId : `/projects/${row.projectId}/agents/${row.runId}`} title={row.runId}
                           className="font-mono text-blue-primary hover:underline">{row.runId.slice(0, 8)}</Link>
                         {row.sample && <span className="ml-2"><StatusBadge status="Demo data" /></span>}
                       </td>
-                      <td className="pr-4">{row.agent.replace(/_/g, ' ')}</td>
+                      <td className="pr-4">{row.agent.replace(/_/g, ' ')}{row.adapter && <div className='text-xs text-slate-500'>{row.route} · {row.status}</div>}</td>
                       <td className="pr-4">{row.model || 'N/A'}</td>
                       <td className="pr-4 font-mono text-slate-500">{row.prompt || 'N/A'}</td>
                       <td className="pl-4 text-right font-mono">{format(row.input)}</td>

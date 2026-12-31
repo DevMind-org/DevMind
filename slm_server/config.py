@@ -12,7 +12,7 @@ TEST_SPEC = json.loads((ROOT / "handoff/test_prompts_t1_t4.json").read_text(enco
 ADAPTERS = REGISTRY["adapters"]
 
 
-BASE_ROUTES = {"base_dockerfile", "base_review", "t2"}
+BASE_ROUTES = {"base_docs", "base_dockerfile", "base_review", "t2"}
 
 
 def adapter_key(route):

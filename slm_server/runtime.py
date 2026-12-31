@@ -1,6 +1,7 @@
 """Heavy libraries are imported only on a real inference request."""
 
 from contextlib import nullcontext
+import hashlib
 import json
 import os
 import time
@@ -72,6 +73,11 @@ class Runtime:
             spec = ADAPTERS[key]
             if not isinstance(self.model, PeftModel) or key not in self.model.peft_config:
                 directory = weights(key)
+                digest = hashlib.sha256(
+                    (directory / "adapter_model.safetensors").read_bytes()
+                ).hexdigest()
+                if digest != spec["sha256"]:
+                    raise ValueError("Adapter integrity failure")
                 config = json.loads((directory / "adapter_config.json").read_text())
                 if (
                     config["r"] != spec["r"]
@@ -87,6 +93,7 @@ class Runtime:
                         self.model, directory, adapter_name=key
                     ).eval()
             self.model.set_adapter(key)
+            self.model.eval()
             system_prompt = (
                 spec["system_prompts"][devops_task]
                 if adapter == "devops_v1"
@@ -94,6 +101,8 @@ class Runtime:
             )
         elif adapter == "t2":
             system_prompt = ADAPTERS[key]["system_prompt"]
+        elif adapter == "base_docs":
+            system_prompt = "Write concise usage documentation grounded only in the supplied code. Return plain text."
         elif adapter == "base_review":
             system_prompt = "Review this code. Return concise findings with locations and suggested improvements in plain text."
         else:
@@ -109,10 +118,15 @@ class Runtime:
             return_tensors="pt",
             return_dict=False,
         ).to(self.model.device)
+        metrics["model"] = base
+        metrics["revision"] = getattr(self.model.config, "_commit_hash", None)
+        metrics["adapter_sha256"] = ADAPTERS[key]["sha256"] if use_adapter else None
+        metrics["prompt_sha256"] = hashlib.sha256(json.dumps(messages).encode()).hexdigest()
         metrics["tokens_in"] = ids.shape[1]
         limit = defaults["max_new_tokens"].get(
             "t2" if adapter == "t2_v4" else key, 512 if adapter.startswith("stage") else 1024
         )
+        limit = min(limit, int(os.getenv("SLM_OUTPUT_LIMIT", "4096")))
         if ids.shape[1] + limit > self.model.config.max_position_embeddings:
             raise ValueError("Input exceeds the model context window")
         stop = defaults["eos_token_ids"]

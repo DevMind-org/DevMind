@@ -2,6 +2,9 @@
 
 from collections.abc import Awaitable, Callable
 import json
+import hashlib
+import time
+from contextvars import ContextVar
 from pathlib import Path
 from typing import Any
 
@@ -22,6 +25,8 @@ from backend.security.secrets import redact_object, redact_text
 from models.serving.client import generate
 from models.serving.model_config import DEFAULT_MODEL
 from models.serving.schemas import LLMResponse
+
+usage_log: ContextVar[list | None] = ContextVar("usage_log", default=None)
 
 StepEventCallback = Callable[[str, str], Awaitable[None]]
 
@@ -91,16 +96,42 @@ async def call_llm(
     policy.ensure_allowed_model(agent_name, model)
 
     prompt = apply_focus(prompt)
-    safe_prompt, _ = sanitize_prompt(redact_text(prompt))
+    safe_prompt, signals = sanitize_prompt(redact_text(prompt))
     safe_system, _ = sanitize_prompt(redact_text(system))
     logger = create_audit_logger()
+    started = time.perf_counter()
+    calls = usage_log.get()
+    trace = {
+        "agent": agent_name,
+        "step": agent_name,
+        "model": model,
+        "input_sha256": hashlib.sha256(json.dumps([safe_system, safe_prompt]).encode()).hexdigest(),
+        "prompt_tokens": None,
+        "completion_tokens": None,
+        "latency_ms": None,
+        "status": "blocked" if signals else "failed",
+    }
+    if calls is not None:
+        trace["attempt"] = len(calls) + 1
+        calls.append(trace)
+    if signals:
+        await logger.log_event(
+            run_id=run_id,
+            agent=agent_name,
+            action="llm_call",
+            decision="denied",
+            status="blocked",
+            args={"model": model},
+            result={"signals": len(signals)},
+        )
+        raise PermissionError("Input guard refused suspected instructions")
     await logger.log_event(
         run_id=run_id,
         agent=agent_name,
         action="llm_call",
         decision="allowed",
         status="preflight",
-        args={"model": model, "prompt": redact_text(prompt), "system": redact_text(system)},
+        args={"model": model, "prompt_chars": len(prompt)},
     )
 
     try:
@@ -111,10 +142,17 @@ async def call_llm(
             temperature=0,
             **kwargs,
         )
+        trace.update(
+            prompt_tokens=response.prompt_tokens,
+            completion_tokens=response.completion_tokens,
+            latency_ms=response.latency_ms,
+        )
         sanitized_response_text = redact_text(response.text)
         validate_dangerous_output(sanitized_response_text)
         safe_response = response.model_copy(update={"text": sanitized_response_text})
+        trace["status"] = "completed"
     except Exception as exc:
+        trace["latency_ms"] = round((time.perf_counter() - started) * 1000)
         await logger.log_event(
             run_id=run_id,
             agent=agent_name,
@@ -132,7 +170,12 @@ async def call_llm(
         decision="allowed",
         status="completed",
         args={"model": model},
-        result={"model": safe_response.model, "text": safe_response.text[:200]},
+        result={
+            "model": safe_response.model,
+            "prompt_tokens": safe_response.prompt_tokens,
+            "completion_tokens": safe_response.completion_tokens,
+            "latency_ms": safe_response.latency_ms,
+        },
     )
     return safe_response
 
@@ -165,7 +208,9 @@ async def call_tool(
         )
         raise PermissionError(f"Tool is not allow-listed: {name}")
     if policy.require_approval(agent_name, name):
-        approved = await consume_approved_request(action=name, run_id=run_id)
+        approved = await consume_approved_request(
+            action=name, run_id=run_id, agent=agent_name, payload=redact_object(arguments or {})
+        )
         if approved is None:
             request = await create_approval_request(
                 action=name,
@@ -200,7 +245,7 @@ async def call_tool(
         action="tool_call",
         decision="allowed",
         status="preflight",
-        args={"tool": name, "arguments": redact_object(arguments or {})},
+        args={"tool": name, "keys": sorted(arguments or {})},
     )
 
     try:

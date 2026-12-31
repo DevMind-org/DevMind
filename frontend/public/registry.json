@@ -1,0 +1,52 @@
+{
+  "stage1": {
+    "sha256": "b55c056d829be9f0480b57cbc77883702bd7aa06fe789139960f67b3a1553641",
+    "r": 16,
+    "lora_alpha": 16
+  },
+  "stage2": {
+    "sha256": "f36e7f6ab9d4086c44880b45c70aa05005b0839849d28948c64beec9f9a8da2f",
+    "r": 16,
+    "lora_alpha": 16
+  },
+  "stage3": {
+    "sha256": "d42de81a5d5c5e1265c50bddc86ea17e840aba415f66447d032516c4f563b73d",
+    "r": 16,
+    "lora_alpha": 32
+  },
+  "stage4": {
+    "sha256": "262a9ed66246364888ae2077601135167c8d66936c9e97199b6a7155210cb32e",
+    "r": 16,
+    "lora_alpha": 16
+  },
+  "t1": {
+    "sha256": "6f70b7a7c72c4a9163f99dcc8f19a38334c7d155fe04aecfd8a0467ef50e4e70",
+    "r": 16,
+    "lora_alpha": 16
+  },
+  "t2": {
+    "sha256": "8c11ce2a8a841237d9fc0a5e7f11818361fbb06db0d4b08af1440995012f8eb1",
+    "r": 16,
+    "lora_alpha": 16
+  },
+  "t3": {
+    "sha256": "d68c6d518f2515f460e93d72ead6f5a48aa3abf30519e01a3f4b56a46eea5eed",
+    "r": 16,
+    "lora_alpha": 16
+  },
+  "t4": {
+    "sha256": "5eb985061b2de575c66722d82cd23146b99401d87f1d55f0d2060c0b611d6711",
+    "r": 16,
+    "lora_alpha": 16
+  },
+  "t2_v4": {
+    "sha256": "93c3774545e875d523300a37f291708c7e445c58f74b8e3d57e351a8306da475",
+    "r": 16,
+    "lora_alpha": 32
+  },
+  "devops_v1": {
+    "sha256": "b550f9eeaac948bc73581508ce1ae96ea0aac60b3246f23ce2ce4b76a8f6c239",
+    "r": 16,
+    "lora_alpha": 16
+  }
+}

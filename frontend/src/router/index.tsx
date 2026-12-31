@@ -18,7 +18,7 @@ import PullRequests from '../pages/PullRequests';
 import CICD from '../pages/CICD';
 import Infrastructure from '../pages/Infrastructure';
 import Models from '../pages/Models';
-import ModelDetail from '../pages/Models/ModelDetail';
+import Verification from '../pages/Verification';
 import Evaluation from '../pages/Evaluation';
 import LLMOps from '../pages/LLMOps';
 import Settings from '../pages/Settings';
@@ -51,7 +51,8 @@ export const router = createBrowserRouter([
       { path: 'projects/:projectId/cicd', Component: CICD },
       { path: 'projects/:projectId/infrastructure', Component: Infrastructure },
       { path: 'models', Component: Models },
-      { path: 'models/:modelId', Component: ModelDetail },
+      { path: 'models/:modelId', Component: Models },
+      { path: 'verification', Component: Verification },
       { path: 'evaluation', Component: Evaluation },
       { path: 'llmops', Component: LLMOps },
       { path: 'settings', Component: Settings },

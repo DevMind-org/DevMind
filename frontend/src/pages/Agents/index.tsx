@@ -23,8 +23,8 @@ export default function Agents() {
   const [query, setQuery] = useSearchParams();
   const target = ids.find(id => id === query.get("agent")) ?? "code_analysis";
   if (!projectId || !isRealProjectId(projectId)) return <p role="alert" className="p-6">Project not found.</p>;
-  return <Workspace key={projectId + query.toString()} projectId={projectId} target={target}
-    source={query.get("source")} requested={query.get("run")} choose={agent => setQuery({agent})} />;
+  return <><Link className="block px-6 pt-4 text-sm font-semibold text-sky-700" to={'/verification?project='+projectId}>Run the connected workflow with Adapter Lab →</Link><Workspace key={projectId + query.toString()} projectId={projectId} target={target}
+    source={query.get("source")} requested={query.get("run")} choose={agent => setQuery({agent})} /></>;
 }
 
 function Workspace({projectId, target, source, requested, choose}: {

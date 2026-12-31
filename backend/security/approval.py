@@ -2,13 +2,11 @@
 
 from __future__ import annotations
 
-import logging
+import json
 from dataclasses import dataclass, field
 from threading import Lock
 from typing import Any
 from uuid import UUID, uuid4
-
-logger = logging.getLogger(__name__)
 
 _session_factory: Any | None = None
 
@@ -30,6 +28,8 @@ class ApprovalRequest:
     agent: str
     metadata: dict[str, Any] = field(default_factory=dict)
     status: str = "pending"
+    decided_by: str | None = None
+    persisted: bool = False
     run_id: str | None = None
 
 
@@ -60,18 +60,20 @@ class ApprovalStore:
             self._requests[request.request_id] = request
         return request
 
-    def consume_approved(self, *, action: str, run_id: str | None) -> ApprovalRequest | None:
-        """Consume one approved in-memory request for an action and run."""
+    def consume_approved(
+        self, *, action: str, run_id: str | None, agent: str, payload: dict[str, Any]
+    ) -> ApprovalRequest | None:
+        """Consume only the exact local proposal once."""
         with self._lock:
             for request in self._requests.values():
-                if (
-                    request.status == "approved"
-                    and request.action == action
-                    and request.run_id == run_id
-                ):
+                if request.run_id != run_id or request.action != action:
+                    continue
+                if request.status == "approved":
+                    if request.agent != agent or not _matches(request.metadata, payload):
+                        raise PermissionError("Approved action does not match the proposal")
                     request.status = "consumed"
                     return request
-        return None
+            return None
 
     def get(self, request_id: str) -> ApprovalRequest | None:
         """Fetch a request by ID."""
@@ -93,11 +95,10 @@ class ApprovalStore:
         """Approve or reject a pending request."""
         with self._lock:
             request = self._requests.get(request_id)
-            if request is None:
+            if request is None or request.status != "pending":
                 return None
             request.status = "approved" if approved else "rejected"
-            if by is not None:
-                request.metadata["approved_by"] = by
+            request.decided_by = by
             return request
 
 
@@ -137,79 +138,96 @@ async def create_approval_request(
             run_id=run_id,
         )
 
-    try:
-        from backend.app.models import Approval
+    from backend.app.models import Approval
 
-        async with _session_factory() as session:
-            row = Approval(
-                run_id=_run_id_uuid(run_id),
-                action=action,
-                agent=agent,
-                payload=metadata,
-                status="pending",
-            )
-            session.add(row)
-            await session.commit()
-            await session.refresh(row)
-            return ApprovalRequest(
-                request_id=str(row.id),
-                action=action,
-                agent=agent,
-                metadata=metadata,
-                status="pending",
-                run_id=run_id,
-            )
-    except Exception:  # pragma: no cover - defensive fallback for local runs
-        logger.exception("Could not persist approval request; using in-memory store")
-        return approval_store.create(
+    async with _session_factory() as session:
+        row = Approval(
+            run_id=_run_id_uuid(run_id),
+            action=action,
+            agent=agent,
+            payload=metadata,
+            status="pending",
+        )
+        session.add(row)
+        await session.commit()
+        await session.refresh(row)
+        return ApprovalRequest(
+            request_id=str(row.id),
             action=action,
             agent=agent,
             metadata=metadata,
             run_id=run_id,
+            persisted=True,
         )
+
+
+def _matches(expected: dict[str, Any], actual: dict[str, Any]) -> bool:
+    """Compare JSON types as well as values (particularly booleans and numbers)."""
+    return json.dumps(expected, sort_keys=True) == json.dumps(actual, sort_keys=True)
 
 
 async def consume_approved_request(
     *,
     action: str,
     run_id: str | None,
+    agent: str,
+    payload: dict[str, Any],
 ) -> ApprovalRequest | None:
-    """Consume one previously approved request so a resumed run can proceed once."""
+    """Claim the exact reviewed payload before dispatch. Never retry an ambiguous write."""
     if _session_factory is None:
-        return approval_store.consume_approved(action=action, run_id=run_id)
+        return approval_store.consume_approved(
+            action=action,
+            run_id=run_id,
+            agent=agent,
+            payload=payload,
+        )
+
+    from sqlalchemy import select, update
+    from backend.app.models import AnalysisRun, Approval, Project
 
     run_uuid = _run_id_uuid(run_id)
     if run_uuid is None:
-        return approval_store.consume_approved(action=action, run_id=run_id)
+        raise PermissionError("A persisted run is required for approval")
+    async with _session_factory() as session:
+        run = await session.get(AnalysisRun, run_uuid, with_for_update=True)
+        if run is None or run.status != "running":
+            raise PermissionError("The run is no longer active")
+        approval_id = (run.report or {}).get("approval_id")
+        if not approval_id:
+            return None
+        row = await session.get(Approval, _run_id_uuid(approval_id), with_for_update=True)
+        owner_id = await session.scalar(
+            select(Project.owner_id).where(Project.id == run.project_id)
+        )
+        if (
+            row is None
+            or row.run_id != run_uuid
+            or row.status != "approved"
+            or row.action != action
+            or row.agent != agent
+            or not owner_id
+            or row.decided_by != owner_id
+            or not _matches(row.payload, payload)
+        ):
+            raise PermissionError("Approval is invalid, already used or differs from the proposal")
 
-    try:
-        from sqlalchemy import select
-
-        from backend.app.models import Approval
-
-        async with _session_factory() as session:
-            row = await session.scalar(
-                select(Approval)
-                .where(
-                    Approval.run_id == run_uuid,
-                    Approval.action == action,
-                    Approval.status == "approved",
-                )
-                .order_by(Approval.decided_at.asc())
-                .limit(1)
-            )
-            if row is None:
-                return None
-            row.status = "consumed"
-            await session.commit()
-            return ApprovalRequest(
-                request_id=str(row.id),
-                action=row.action,
-                agent=row.agent,
-                metadata=dict(row.payload or {}),
-                status="consumed",
-                run_id=run_id,
-            )
-    except Exception:  # pragma: no cover - defensive fallback for local runs
-        logger.exception("Could not consume approved request from the database")
-        return approval_store.consume_approved(action=action, run_id=run_id)
+        claimed = await session.scalar(
+            update(Approval)
+            .where(Approval.id == row.id, Approval.status == "approved")
+            .values(status="consumed")
+            .returning(Approval.id)
+        )
+        if claimed is None:
+            raise PermissionError("Approval already consumed")
+        request = ApprovalRequest(
+            request_id=str(row.id),
+            action=action,
+            agent=agent,
+            metadata=dict(row.payload),
+            status="consumed",
+            decided_by=str(owner_id),
+            run_id=run_id,
+            persisted=True,
+        )
+        await session.commit()
+        return request

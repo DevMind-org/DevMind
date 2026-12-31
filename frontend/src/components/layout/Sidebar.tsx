@@ -56,6 +56,7 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const showProjectNav = !!projectId;
 
   const globalNav: NavItem[] = [
+    { label: 'Verification', path: '/verification', icon: <Icon d={icons.activity} /> },
     { label: 'Adapter lab', path: '/adapter-lab', icon: <Icon d={icons.flask} /> },
     { label: 'Overview', path: '/dashboard', icon: <Icon d={icons.grid} /> },
     { label: 'Projects', path: '/projects', icon: <Icon d={icons.folder} /> },

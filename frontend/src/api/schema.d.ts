@@ -512,6 +512,23 @@ export interface components {
          */
         AnalysisRunCreate: {
             /**
+             * Engine
+             * @default ollama
+             * @enum {string}
+             */
+            engine: "ollama" | "adapter";
+            /**
+             * Preview
+             * @default false
+             */
+            preview: boolean;
+            /**
+             * Test Route
+             * @default t2
+             * @enum {string}
+             */
+            test_route: "t2" | "t2_ft";
+            /**
              * Project Id
              * Format: uuid
              */
@@ -831,6 +848,8 @@ export interface components {
             completion_tokens?: number | null;
             /** Latency Ms */
             latency_ms?: number | null;
+        } & {
+            [key: string]: unknown;
         };
         /**
          * TokenResponse

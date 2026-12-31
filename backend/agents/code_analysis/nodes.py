@@ -206,12 +206,17 @@ async def ingest_repo(state: RunState) -> dict[str, Any]:
             elif repo is None:
                 fallback_reason = "No GitHub repository URL was provided"
             else:
-                fallback_reason = "GitHub MCP is not configured; no GitHub token is available"
-            files = await call_tool(
-                "load_fixture_files",
-                agent="code_analysis",
-                run_id=state.get("run_id"),
-            )
+                from backend.mcp.workspace import invoke
+                snapshot = await invoke("ingest","snapshot",state.get("run_id"),url=state["repo_url"])
+                source = "github"
+                github_data = {"revision":snapshot["revision"],"transport":"public MCP"}
+                files = [{"path":p,"content":v} for p,v in snapshot["files"].items()]
+            if repo is None:
+                files = await call_tool(
+                    "load_fixture_files",
+                    agent="code_analysis",
+                    run_id=state.get("run_id"),
+                )
 
         if not isinstance(files, list) or not all(
             isinstance(file, dict)

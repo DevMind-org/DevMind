@@ -1,42 +1,40 @@
-# TEMPLATE ONLY — not active by default.
-#
-# Purpose: document how a reachable backend WOULD be called from GitHub
-# Actions. This workflow intentionally does nothing useful today:
-#   - it never runs on pull_request automatically (no `on:` trigger below
-#     except manual workflow_dispatch),
-#   - it never posts a comment to GitHub,
-#   - it assumes a backend reachable at $BACKEND_URL (your own deployment,
-#     a self-hosted runner, or a tunnel you control) — a hosted runner
-#     cannot reach http://localhost:8000 on your machine,
-#   - machine-to-machine auth does not exist yet (see docs/ci-cd.md);
-#     BACKEND_API_TOKEN below is a placeholder for that future key.
-#
-# To experiment: copy this file, set the repo variables/secrets described
-# in docs/ci-cd.md, replace the placeholder step with a real call to
-# POST /runs + polling, and upload the report as an artifact.
-# Do NOT enable PR comments without the explicit opt-in described there.
-
-name: AI review (template, disabled)
+name: Targeted AI review
 
 on:
   workflow_dispatch:
-    inputs:
-      target_repo:
-        description: "owner/repo to analyze (informational only)"
-        required: true
-        type: string
+  push:
+    branches: [main, submission/verified]
+    paths: ["backend/**", "examples/**", "scripts/review_ci.py", ".github/workflows/ai-review.yml"]
 
 permissions:
   contents: read
 
 jobs:
-  ai-review-template:
-    name: AI review template (no-op placeholder)
+  review:
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/submission/verified'
     runs-on: ubuntu-latest
+    timeout-minutes: 22
     steps:
-      - name: Explain that this template is inert
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install reviewer and build disposable runner
         run: |
-          echo "::notice title=Template only::This workflow is a documented placeholder."
-          echo "No backend call and no GitHub comment are performed."
-          echo "See docs/ci-cd.md for the Phase 10B/10C prerequisites."
-          echo "Target repo (informational): ${{ inputs.target_repo }}"
+          python -m pip install -r requirements.txt
+          python -m pip install torch==2.7.1 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install transformers==5.20.2 psutil==7.2.2
+          docker build -t efficient-slm-sandbox:local devops/sandbox
+      - name: Check project tests
+        run: python -m pytest -q -m "not integration"
+      - name: Review diff, test repair, assess quality and prepare deployment notes
+        run: python -m scripts.review_ci
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: read-only-review
+          path: review.json
+          retention-days: 5

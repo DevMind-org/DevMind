@@ -50,6 +50,8 @@ function getBreadcrumbs(pathname: string, projectId?: string, projects: Project[
     }
   } else if (pathname.startsWith('/models')) {
     crumbs.push({ label: 'Models', path: '/models' });
+  } else if (pathname === '/verification') {
+    crumbs.push({ label: 'Verification', path: '/verification' });
   } else if (pathname === '/evaluation') {
     crumbs.push({ label: 'Evaluation', path: '/evaluation' });
   } else if (pathname === '/llmops') {
@@ -106,7 +108,7 @@ export default function Topbar({ onSearchOpen }: TopbarProps) {
       {/* Breadcrumbs */}
       <nav className="flex items-center gap-1 text-sm flex-1 min-w-0">
         {crumbs.map((crumb, i) => (
-          <span key={crumb.path} className="flex items-center gap-1 min-w-0">
+          <span key={crumb.label+crumb.path} className="flex items-center gap-1 min-w-0">
             {i > 0 && <Icon d={icons.chevronRight} size={12} />}
             {i === crumbs.length - 1 ? (
               <span className="text-slate-800 font-medium truncate">{crumb.label}</span>

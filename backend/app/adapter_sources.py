@@ -24,7 +24,7 @@ def source_priority(item):
     )
 
 
-async def repository_files(url, language):
+async def repository_files(url, language, *, snapshot=False):
     match = re.fullmatch(r"https://github\.com/([\w.-]+)/([\w.-]+)/?", url.strip())
     if not match or any(part in {".", ".."} for part in match.groups()):
         raise HTTPException(422, "Enter a public https://github.com/owner/repository URL")
@@ -41,13 +41,20 @@ async def repository_files(url, language):
             return response.json()
 
         meta = await get("")
-        tree = await get("/git/trees/" + quote(meta["default_branch"], safe="") + "?recursive=1")
+        ref = quote(meta["default_branch"], safe="")
+        if snapshot:
+            ref = (await get("/commits/" + ref))["sha"]
+            if not re.fullmatch("[a-f0-9]{40}", ref):
+                raise HTTPException(422, "Invalid commit")
+        tree = await get("/git/trees/" + ref + "?recursive=1")
         files = []
         size = 0
         for item in sorted(tree.get("tree", []), key=source_priority):
             path = PurePosixPath(item["path"])
             if (
                 item["type"] != "blob"
+                or item.get("mode") == "120000"
+                or path.is_absolute() or ".." in path.parts or ":" in str(path) or "\\" in str(path)
                 or path.suffix != SUFFIXES[language]
                 or any(p in {"vendor", "node_modules", ".venv"} for p in path.parts)
                 or not 0 < item.get("size", 0) <= 16000
@@ -69,4 +76,4 @@ async def repository_files(url, language):
                 break
         if not files:
             raise HTTPException(422, "No small UTF-8 source files found for the selected language")
-        return files
+        return (ref, files) if snapshot else files

@@ -181,6 +181,13 @@ export class ApiClient {
     });
   }
 
+  startWorkspace(projectId: string, agent: TargetAgent | "", preview: boolean, handoffs: Partial<Record<TargetAgent, string>>, route: string): Promise<AnalysisRun> {
+    return this.#request<AnalysisRun>("/runs", {method:"POST", body: JSON.stringify({
+      project_id: projectId, target_agent:agent || null, engine:"adapter", preview:!agent && preview,
+      test_route:route, input_handoffs:agent ? handoffs : null,
+    })});
+  }
+
   getRun(runId: string): Promise<AnalysisRun> {
     return this.#request<AnalysisRun>(`/runs/${runId}`);
   }

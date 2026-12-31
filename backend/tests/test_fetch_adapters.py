@@ -4,6 +4,8 @@ import hashlib
 import io
 import json
 from pathlib import Path
+from types import SimpleNamespace
+from urllib.error import HTTPError
 from zipfile import ZipFile
 
 import pytest
@@ -126,3 +128,179 @@ def test_verify_cli_offline(tmp_path: Path, monkeypatch):
     monkeypatch.setattr(fetch, "download", lambda *_: pytest.fail("Unexpected download"))
     assert fetch.main() == 1
     assert not list(tmp_path.iterdir())
+
+
+class Response(io.BytesIO):
+    def __init__(self, body=b"", *, status=200, length=None, content_range=None):
+        super().__init__(body)
+        self.status = status
+        self.headers = {"Content-Length": str(len(body) if length is None else length)}
+        if content_range is not None:
+            self.headers["Content-Range"] = content_range
+
+
+def mock_https(monkeypatch, *responses):
+    pending = iter(responses)
+    requests = []
+
+    def open_request(request, timeout):
+        requests.append(request)
+        response = next(pending)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    opener = SimpleNamespace(open=open_request)
+    monkeypatch.setattr(fetch.urllib.request, "build_opener", lambda *_: opener)
+    return requests
+
+
+def test_interrupted_install_resumes_and_still_verifies(tmp_path, monkeypatch, capsys):
+    data = io.BytesIO()
+    with ZipFile(data, "w") as archive:
+        write_adapter(archive, "adapters/t1", b"t1")
+    zip_bytes = data.getvalue()
+    size = len(zip_bytes)
+    url = "https://example.org/file.zip"
+    requests = mock_https(
+        monkeypatch,
+        Response(zip_bytes[:17], length=size),
+        Response(zip_bytes[17:], status=206, content_range=f"bytes 17-{size - 1}/{size}"),
+    )
+    with pytest.raises(ValueError, match="resume"):
+        fetch.install(tmp_path, manifest("t1"), url=url)
+    assert not (tmp_path / "adapters/t1").exists()
+    fetch.install(tmp_path, manifest("t1"), url=url)
+    assert requests[1].get_header("Range") == "bytes=17-"
+    assert "Resuming" in capsys.readouterr().err
+    assert not list(tmp_path.rglob("*.part"))
+    fetch.install(tmp_path, manifest("t1"))  # Verify the installed pair offline.
+
+
+@pytest.mark.parametrize("server", ["ignore", "reject", "wrong-offset"])
+def test_range_response_cannot_silently_append_wrong_bytes(tmp_path, monkeypatch, server):
+    url = "https://example.org/file.zip"
+    destination = tmp_path / "test.zip"
+    second = {
+        "ignore": Response(b"new"),
+        "reject": HTTPError(url, 416, "Range Not Satisfiable", {}, None),
+        "wrong-offset": Response(b"x", status=206, content_range="bytes 1-1/2"),
+    }
+    mock_https(monkeypatch, Response(b"old", length=4), second[server], Response(b"new"))
+    with pytest.raises(ValueError, match="resume"):
+        fetch.download(url, destination)
+    if server == "wrong-offset":
+        with pytest.raises(ValueError, match="server range"):
+            fetch.download(url, destination)
+        assert not destination.exists()
+    else:
+        fetch.download(url, destination)
+        assert destination.read_bytes() == b"new"
+
+
+def test_private_github_release_keeps_credentials_at_api_origin(tmp_path, monkeypatch):
+    url = "https://github.com/org/repo/releases/download/v1/weights.zip"
+    metadata = {"assets": [{"name": "weights.zip", "id": 314}]}
+    requests = mock_https(monkeypatch, Response(json.dumps(metadata).encode()), Response(b"data"))
+    monkeypatch.setenv("GH_TOKEN", "github-test")
+    monkeypatch.setenv("HF_TOKEN", "hf-test")
+    fetch.download(url, tmp_path / "gh.zip")
+    assert [req.full_url for req in requests] == [
+        "https://api.github.com/repos/org/repo/releases/tags/v1",
+        "https://api.github.com/repos/org/repo/releases/assets/314",
+    ]
+    assert requests[1].get_header("Accept") == "application/octet-stream"
+    for request in requests:
+        assert request.get_header("Authorization") == "Bearer github-test"
+        redirected = fetch.HTTPSRedirect().redirect_request(
+            request, None, 302, "Found", {}, "https://example.org/signed"
+        )
+        assert not redirected.has_header("Authorization")
+        with pytest.raises(ValueError, match="HTTPS"):
+            fetch.HTTPSRedirect().redirect_request(
+                request, None, 302, "Found", {}, "http://example.org/signed"
+            )
+
+
+def test_public_github_cli_override_and_redacted_auth_error(tmp_path, monkeypatch, capsys):
+    url = "https://github.com/org/repo/releases/download/v1/weights.zip"
+    requests = mock_https(monkeypatch, HTTPError(url, 404, "sensitive details", {}, None))
+    monkeypatch.delenv("GH_TOKEN", raising=False)
+    monkeypatch.delenv("GITHUB_TOKEN", raising=False)
+    monkeypatch.setenv("ADAPTERS_ARCHIVE_URL", "https://example.org/other.zip")
+    monkeypatch.setenv("SLM_MODEL_ROOT", str(tmp_path))
+    monkeypatch.setattr(fetch.sys, "argv", ["fetch_adapters.py", "--url", url])
+    assert fetch.main() == 1
+    assert requests[0].full_url == url
+    assert not requests[0].has_header("Authorization")
+    msg = capsys.readouterr().err
+    assert "HTTP 404" in msg and "GH_TOKEN" in msg and "sensitive details" not in msg
+
+
+def test_disk_preflight_for_download_and_extraction(tmp_path, monkeypatch):
+    mock_https(monkeypatch, Response(b"data"))
+    monkeypatch.setattr(fetch.shutil, "disk_usage", lambda _: SimpleNamespace(free=1))
+    with pytest.raises(ValueError, match="Not enough disk space"):
+        fetch.download("https://example.org/file.zip", tmp_path / "download.zip")
+    assert not list(tmp_path.iterdir())
+    source = tmp_path / "source.zip"
+    with ZipFile(source, "w") as archive:
+        write_adapter(archive, "adapters/t1", b"t1")
+    with pytest.raises(ValueError, match="Not enough disk space"):
+        fetch.install(tmp_path, manifest("t1"), [source])
+    assert not (tmp_path / "adapters").exists()
+
+
+def test_rejects_credentials_in_url_and_bad_token_before_network(tmp_path, monkeypatch):
+    requests = mock_https(monkeypatch)
+    with pytest.raises(ValueError, match="HTTPS"):
+        fetch.download("https://name:password@example.org/data.zip", tmp_path / "bad.zip")
+    monkeypatch.setenv("HF_TOKEN", "hidden\r\nvalue")
+    with pytest.raises(ValueError, match="token") as error:
+        fetch.download("https://huggingface.co/team/repo/resolve/main/zip", tmp_path / "hf.zip")
+    assert "hidden" not in str(error.value)
+    assert not requests
+
+
+def test_default_release_hash_checked_before_extraction(tmp_path, monkeypatch):
+    mock_https(monkeypatch, Response(b"unexpected archive"))
+    with pytest.raises(ValueError, match="Release ZIP SHA-256 mismatch"):
+        fetch.install(tmp_path, manifest("t1"), url=fetch.DEFAULT_ARCHIVE_URL)
+    assert not (tmp_path / "adapters/t1").exists()
+
+
+def test_local_zip_does_not_trigger_default_download(tmp_path, monkeypatch):
+    source = tmp_path / "one.zip"
+    with ZipFile(source, "w") as archive:
+        write_adapter(archive, "adapters/t1", b"t1")
+    monkeypatch.delenv("ADAPTERS_ARCHIVE_URL", raising=False)
+    monkeypatch.setenv("SLM_MODEL_ROOT", str(tmp_path / "empty"))
+    monkeypatch.setattr(fetch, "download", lambda *a, **kw: pytest.fail("Unexpected network"))
+    monkeypatch.setattr(fetch.sys, "argv", ["fetch_adapters.py", str(source)])
+    assert fetch.main() == 1
+    assert not (tmp_path / "empty/adapters/t1").exists()
+
+
+def test_cli_default_source_installs_then_verifies_ten_fixture_pairs(tmp_path, monkeypatch):
+    names = tuple(fetch.yaml.safe_load(fetch.MANIFEST.read_text(encoding="utf-8"))["adapters"])
+    assert len(names) == 10
+    registry = tmp_path / "models.yaml"
+    registry.write_text(json.dumps(manifest(*names)), encoding="utf-8")
+    data = io.BytesIO()
+    with ZipFile(data, "w") as archive:
+        for name in names:
+            write_adapter(archive, f"adapters/{name}", name.encode())
+    requests = mock_https(monkeypatch, Response(data.getvalue()))
+    monkeypatch.setattr(fetch, "MANIFEST", registry)
+    monkeypatch.setattr(
+        fetch, "DEFAULT_ARCHIVE_SHA256", hashlib.sha256(data.getvalue()).hexdigest()
+    )
+    monkeypatch.setenv("GITHUB_TOKEN", "must-not-be-sent")
+    monkeypatch.delenv("ADAPTERS_ARCHIVE_URL", raising=False)
+    monkeypatch.setenv("SLM_MODEL_ROOT", str(tmp_path / "empty"))
+    monkeypatch.setattr(fetch.sys, "argv", ["fetch_adapters.py"])
+    assert fetch.main() == 0
+    assert requests[0].get_header("Authorization") is None
+    monkeypatch.setattr(fetch.sys, "argv", ["fetch_adapters.py", "--verify"])
+    assert fetch.main() == 0
+    assert len(requests) == 1

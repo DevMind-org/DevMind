@@ -37,6 +37,8 @@ def render(adapter: str, data: Inputs) -> str:
         return "\n".join(
             [f"[STAGE {adapter[-1]}]"] + [f"[{tag}]\n{value}" for tag, value in analysis[adapter]]
         )
+    if adapter == "base_docs":
+        return "Write a README section for this source:\n" + data.context
     if adapter == "base_review":
         return f"Review the following source files.\n{data.context}"
     if adapter in {"devops_v1", "base_dockerfile"}:

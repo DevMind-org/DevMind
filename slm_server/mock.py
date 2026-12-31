@@ -119,6 +119,8 @@ def generate(adapter, data):
             else "Review the expected value against the function contract",
             needs_human=False,
         )
+    elif adapter == "base_docs":
+        return "Simulated documentation."
     elif adapter == "base_review":
         return (
             f"{data.source_file}: disable debug mode for deployment."

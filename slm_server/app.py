@@ -9,6 +9,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
 
+from backend.security.guardrails import find_prompt_injection_signals, validate_dangerous_output
+from backend.security.secrets import redact_text
 from . import mock
 from .config import ADAPTERS, BASE_ROUTES, ROOT, adapter_key, mock_enabled, weights
 from .contracts import JSON_CONTRACTS, validate_output
@@ -38,7 +40,8 @@ def process(adapter, data, metrics):
         prompt += "\n[PRIOR_AGENT_RESULTS]\n" + data.prior_results
     if data.retry_feedback and adapter != "guardrail":
         prompt += "\n" + data.retry_feedback
-    metrics["guardrail_blocked"] = blocked(prompt)
+    prompt = redact_text(prompt)
+    metrics["guardrail_blocked"] = bool(find_prompt_injection_signals(prompt)) or blocked(prompt)
     if metrics["guardrail_blocked"]:
         raise HTTPException(403, "Prompt blocked by input guard")
     if adapter == "guardrail":
@@ -66,7 +69,8 @@ def process(adapter, data, metrics):
         else runtime.generate(adapter, prompt, metrics, devops_task=data.devops_task)
     )
     try:
-        return validate_output(adapter, raw, data.language, data.devops_task)
+        validate_dangerous_output(raw)
+        return validate_output(adapter, redact_text(raw), data.language, data.devops_task)
     except ValueError:
         contract = JSON_CONTRACTS.get(adapter)
         schema = contract.json_schema() if contract else {}
@@ -145,6 +149,8 @@ async def infer(adapter: str, data: Inputs, request: Request):
         return {"output": output, "metrics": metrics}
     except HTTPException as exc:
         metrics["status"] = exc.status_code
+        metrics["latency_s"] = round(time.perf_counter() - request.state.started, 6)
+        exc.headers = {**(exc.headers or {}), "X-DevMind-Metrics": json.dumps(metrics)}
         raise
     finally:
         log_request(metrics, request.state.started)

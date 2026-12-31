@@ -52,6 +52,9 @@ def test_shared_runtime_routes_and_decoding(monkeypatch, tmp_path):
     for name in ["t1", "t2", "t3", "t4", "t2_v4"]:
         directory = tmp_path / "adapters" / name
         directory.mkdir(parents=True)
+        import hashlib
+        (directory / "adapter_model.safetensors").write_bytes(b"test fixture")
+        monkeypatch.setitem(ADAPTERS[name],"sha256",hashlib.sha256(b"test fixture").hexdigest())
         (directory / "adapter_config.json").write_text(
             json.dumps(
                 {

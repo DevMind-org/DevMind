@@ -14,6 +14,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from backend.agents.prompt_options import selected_prompt
 from backend.agents.orchestrator.graph import build_resumable_graph, build_target_graph
 from backend.agents.runtime import (
+    usage_log,
     clear_event_callback,
     register_cancel_check,
     register_event_callback,
@@ -42,6 +43,9 @@ async def create_run(
     owner: User,
     project_id: UUID,
     *,
+    engine: str = "ollama",
+    preview: bool = False,
+    test_route: str = "t2",
     target_agent: str | None = None,
     context_run_id: UUID | None = None,
     select_context: bool = False,
@@ -56,6 +60,8 @@ async def create_run(
         return None
 
     options: dict[str, object] = {}
+    if engine == "adapter":
+        options.update(engine=engine, preview=preview, test_route=test_route, source_run_ids={})
     if target_agent is not None:
         options["target_agent"] = target_agent
         options["prompt_option"] = prompt_option
@@ -67,14 +73,22 @@ async def create_run(
                     continue
                 selected_id = None if selector == "latest" else selector
                 matches = await list_runs(
-                    session, owner, project_id=project_id, output_agent=agent,
-                    run_id=selected_id, limit=1,
+                    session,
+                    owner,
+                    project_id=project_id,
+                    output_agent=agent,
+                    run_id=selected_id,
+                    limit=1,
                 )
                 if not matches and selected_id:
                     parent = await get_run(session, owner, selected_id)
                     if parent is None or parent.project_id != project_id:
                         return None
-                if not matches or not _handoff_state(matches[0], agent):
+                if engine == "adapter" and (
+                    not matches or not (matches[0].report or {}).get("snapshot")
+                ):
+                    raise HandoffUnavailable("Select an adapter run with a verified snapshot")
+                if not matches or (engine != "adapter" and not _handoff_state(matches[0], agent)):
                     raise HandoffUnavailable(f"No completed {agent} output for this selection")
                 sources[agent] = str(matches[0].id)
             # An explicitly empty map always means project sources only.
@@ -115,7 +129,11 @@ OUTPUT_SECTIONS = {
 def has_output(run: AnalysisRun, agent: str) -> bool:
     """Inherited sections are context, never fresh outputs of a different agent."""
     report = run.report
-    if run.status != "completed" or not isinstance(report, dict) or report.get("status") == "failed":
+    if (
+        run.status != "completed"
+        or not isinstance(report, dict)
+        or report.get("status") == "failed"
+    ):
         return False
     source = run.target_agent
     if source and source != agent:
@@ -138,7 +156,9 @@ async def list_runs(
         select(AnalysisRun)
         .join(Project, AnalysisRun.project_id == Project.id)
         .where(Project.owner_id == owner.id)
-        .order_by(AnalysisRun.created_at.desc(), AnalysisRun.finished_at.desc(), AnalysisRun.id.desc())
+        .order_by(
+            AnalysisRun.created_at.desc(), AnalysisRun.finished_at.desc(), AnalysisRun.id.desc()
+        )
     )
     if project_id is not None:
         query = query.where(AnalysisRun.project_id == project_id)
@@ -407,6 +427,7 @@ async def execute_run(
         options = run.options if isinstance(run.options, dict) else {}
         raw_target = options.get("target_agent")
         target_agent = raw_target if isinstance(raw_target, str) and raw_target else None
+        paused = dict(run.report or {}) if resume else None
         run.status = "running"
         await session.commit()
 
@@ -463,7 +484,8 @@ async def execute_run(
                     await session.commit()
 
     try:
-        if not resume and "source_run_ids" in options and source_run_ids:
+        adapter_engine = options.get("engine") == "adapter"
+        if not adapter_engine and not resume and "source_run_ids" in options and source_run_ids:
             async with session_factory() as session:
                 for agent, source_id in source_run_ids.items():
                     parent = await session.get(AnalysisRun, UUID(source_id))
@@ -473,9 +495,51 @@ async def execute_run(
                     if not context:
                         raise HandoffUnavailable(f"Source output no longer available for {agent}")
                     initial_state.update(context)
-        with selected_prompt(target_agent, options.get("prompt_option", "default")):
-            result = await graph.ainvoke(None if resume else initial_state, config)
-        report = result.get("final_report")
+        if adapter_engine:
+            from backend.agents.workspace import run_workspace
+
+            async def history():
+                selected = {}
+                async with session_factory() as session:
+                    for agent, source_id in source_run_ids.items():
+                        parent = await session.get(AnalysisRun, UUID(source_id))
+                        if (
+                            not parent
+                            or parent.project_id != project_id
+                            or not has_output(parent, agent)
+                        ):
+                            raise HandoffUnavailable("Source unavailable")
+                        selected[agent] = {
+                            "value": parent.report[OUTPUT_SECTIONS[agent]],
+                            "revision": parent.report["revision"],
+                            "snapshot": parent.report["snapshot"],
+                        }
+                return selected
+
+            report = await run_workspace(
+                str(run_id), str(project_id), repo_url, options, on_step_event, history, paused
+            )
+        else:
+            from backend.agents.orchestrator.nodes import PROMPT_VERSIONS
+            from backend.agents.workspace import digest
+
+            calls = []
+            token = usage_log.set(calls)
+            try:
+                with selected_prompt(target_agent, options.get("prompt_option", "default")):
+                    result = await graph.ainvoke(None if resume else initial_state, config)
+            finally:
+                usage_log.reset(token)
+            report = result.get("final_report")
+            if isinstance(report, dict):
+                snapshot = digest(result.get("files", []))
+                report["revision"] = (result.get("github_data") or {}).get("revision") or snapshot
+                if calls:
+                    for call in calls:
+                        call.update(
+                            prompt_version=PROMPT_VERSIONS.get(call["agent"]), dataset=snapshot
+                        )
+                    report["step_usage"] = calls
         if not isinstance(report, dict):
             raise RuntimeError("Orchestrator didn't produce a final report")
     except ApprovalRequiredError as exc:
@@ -484,9 +548,11 @@ async def execute_run(
             if run is not None and run.status != "cancelled":
                 run.status = "approval_required"
                 run.report = {
+                    **getattr(
+                        exc, "report", {"errors": [{"step": "approval", "message": str(exc)}]}
+                    ),
                     "approval_required": True,
                     "approval_id": exc.request_id,
-                    "errors": [{"step": "approval", "message": str(exc)}],
                 }
                 await session.commit()
         await redis.set(f"run:{run_id}:status", "approval_required")
@@ -536,13 +602,25 @@ async def execute_run(
         if run.status == "cancelled":
             clear_event_callback(str(run_id))
             return
-        run.status = "completed"
+        final_status = (
+            "failed" if adapter_engine and report.get("status") == "failed" else "completed"
+        )
+        run.status = final_status
+        if adapter_engine:
+            for step in await session.scalars(select(AgentStep).where(AgentStep.run_id == run_id)):
+                calls = [c for c in report.get("step_usage", []) if c["agent"] == step.agent]
+                if calls:
+                    step.model = calls[0]["model"]
+                    step.prompt_version = calls[0]["prompt_version"]
+                    for key in ("prompt_tokens", "completion_tokens", "latency_ms"):
+                        values = [c.get(key) for c in calls if c.get(key) is not None]
+                        setattr(step, key, sum(values) if values else None)
         run.report = report
         run.finished_at = datetime.now(UTC)
         await session.commit()
 
-    await redis.set(f"run:{run_id}:status", "completed")
-    await _publish(redis, run_id, {"event": "run_completed", "status": "completed"})
+    await redis.set(f"run:{run_id}:status", final_status)
+    await _publish(redis, run_id, {"event": f"run_{final_status}", "status": final_status})
     clear_event_callback(str(run_id))
 
 

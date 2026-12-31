@@ -4,13 +4,16 @@ set -euo pipefail
 
 usage() {
   cat <<'EOF'
-Usage: bash scripts/setup.sh [--mock|--gpu] [--lab-only] [--check] [--archive PATH ...]
+Usage: bash scripts/setup.sh [--mock|--gpu] [--lab-only] [--check] [--adapters-only]
+                        [--archive PATH ... | --url HTTPS_URL]
   --mock      Skip CUDA, LoRA and hadolint. The main platform still uses Ollama.
   --gpu       Require a CUDA GPU and verified adapters. Default: detect with nvidia-smi.
   --lab-only  Skip the main platform (Ollama, Docker, PostgreSQL and Redis).
   --check     Check prerequisites only. Do not install, start or download anything.
-  --archive   Supply a local ZIP for GPU mode. Repeat for separate archives.
-Use ADAPTERS_ARCHIVE_URL for an HTTPS ZIP and HF_TOKEN for a private Hugging Face download.
+  --adapters-only  Install and verify all ten adapters, without GPU, Node or Docker.
+  --archive   Use a local ZIP instead of the public release. Repeat for separate archives.
+  --url       Override the published release with a direct HTTPS asset URL.
+Optional ADAPTERS_ARCHIVE_URL, HF_TOKEN or GH_TOKEN for custom hosting.
 EOF
 }
 
@@ -20,6 +23,7 @@ require() { command -v "$1" >/dev/null 2>&1 || fail "Install $1 first."; }
 mode=auto
 platform=1
 check=0
+adapters_only=0
 archives=()
 while (($#)); do
   case "$1" in
@@ -29,6 +33,12 @@ while (($#)); do
       ;;
     --lab-only) platform=0 ;;
     --check) check=1 ;;
+    --adapters-only) adapters_only=1 ;;
+    --url)
+      [[ $# -gt 1 && "$2" == https://* ]] || fail "Expected --url followed by an HTTPS asset URL."
+      export ADAPTERS_ARCHIVE_URL="$2"
+      shift
+      ;;
     --archive)
       [[ $# -gt 1 && -r "$2" && -f "$2" ]] || fail "Expected --archive followed by a ZIP file."
       if [[ "$2" == /* ]]; then archives+=("$2"); else archives+=("$PWD/$2"); fi
@@ -50,6 +60,16 @@ fi
 require "$python"
 "$python" -c 'import sys, venv, ensurepip; assert (3,11) <= sys.version_info[:2] <= (3,13)' ||
   fail "Use Python 3.11–3.13 with venv (e.g. PYTHON=python3.12)."
+if ((adapters_only)); then
+  [[ $mode == auto ]] || fail "Use --adapters-only separately from --mock or --gpu."
+  if ((check)); then echo "Python prerequisites OK for adapter installation."; exit 0; fi
+  if [[ ! -x .venv/bin/python ]]; then "$python" -m venv .venv; fi
+  python=.venv/bin/python
+  "$python" -c 'import yaml' 2>/dev/null || "$python" -m pip install 'PyYAML==6.0.2'
+  "$python" scripts/fetch_adapters.py "${archives[@]}"
+  exec "$python" scripts/fetch_adapters.py --verify
+fi
+
 require node
 require npm
 node -e 'const [m,n]=process.versions.node.split(".").map(Number); process.exit(m>22 || (m===22 && n>=12) ? 0 : 1)' ||

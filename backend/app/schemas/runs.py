@@ -34,6 +34,9 @@ HANDOFF_INPUTS = {
 class AnalysisRunCreate(BaseModel):
     """Request to start an analysis for an owned project."""
 
+    engine: Literal["ollama", "adapter"] = "ollama"
+    preview: bool = False
+    test_route: Literal["t2", "t2_ft"] = "t2"
     project_id: UUID
     target_agent: TargetAgent | None = None
     context_run_id: UUID | None = None
@@ -45,6 +48,10 @@ class AnalysisRunCreate(BaseModel):
 
     @model_validator(mode="after")
     def supported_option(self):
+        if self.preview and (self.target_agent or self.engine != "adapter"):
+            raise ValueError("Preview requires the full adapter workflow")
+        if self.engine == "adapter" and (self.context_run_id or self.prompt_option != "default"):
+            raise ValueError("Use explicit source runs and the adapter prompt")
         if self.input_handoffs is not None:
             if self.context_run_id or not self.target_agent:
                 raise ValueError("Handoffs require a target agent and no legacy context run")

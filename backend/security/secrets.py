@@ -7,6 +7,8 @@ from collections.abc import Mapping
 from typing import Any
 
 _SECRET_PATTERNS = [
+    re.compile(r"(?i)\bbearer\s+[\w.~-]{8,}"),
+    re.compile(r"""(?i)\b(?:api[_-]?key|access[_-]?token|secret[_-]?key|client_secret)\b['"]?\s*[:=]\s*['"]?[^'"\s,}]+"""),
     re.compile(r"(?i)(?:gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]+)"),
     re.compile(r"(?i)(?:sk-[A-Za-z0-9]{16,}|xox[baprs]-[A-Za-z0-9-]+)"),
     re.compile(r"(?i)(?:AKIA[0-9A-Z]{16}|ASIA[0-9A-Z]{16})"),

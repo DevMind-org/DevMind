@@ -1,5 +1,7 @@
 **
 !requirements.txt
+!examples/postage/*.py
+!examples/postage/contract.json
 !backend/__init__.py
 !backend/app/**/*.py
 !backend/agents/**/*.py

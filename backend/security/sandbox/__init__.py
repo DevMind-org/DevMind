@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 import tempfile
 import time
 from pathlib import Path
@@ -32,8 +33,10 @@ def run_in_sandbox(
         timeout = settings.sandbox_timeout_s
     if not files:
         raise ValueError("Sandbox requires at least one source file")
-    if not command or len(command) > 16 or any(
-        not isinstance(part, str) or not part or "\x00" in part for part in command
+    if (
+        not command
+        or len(command) > 16
+        or any(not isinstance(part, str) or not part or "\x00" in part for part in command)
     ):
         raise ValueError("Invalid sandbox command")
     if timeout < 1 or timeout > 300:
@@ -53,6 +56,16 @@ def run_in_sandbox(
         for relative_path, content in files.items():
             if not isinstance(relative_path, str) or not isinstance(content, str):
                 raise ValueError("Sandbox files must map relative paths to text")
+            if (
+                ":" in relative_path
+                or "\\" in relative_path
+                or any(
+                    re.match(r"(?i)^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)", part)
+                    or part.rstrip(" .") != part
+                    for part in relative_path.split("/")
+                )
+            ):
+                raise ValueError("Sandbox files must stay under the work directory")
             target = (source_dir / relative_path).resolve()
             if source_dir.resolve() not in target.parents:
                 raise ValueError("Sandbox file paths must stay under the work directory")
@@ -89,6 +102,7 @@ def run_in_sandbox(
                 mem_limit=memory_limit,
                 nano_cpus=1_000_000_000,
                 pids_limit=128,
+                log_config={"Type": "json-file", "Config": {"max-size": "1m", "max-file": "1"}},
                 # The mount hides the image's /work ownership. Give only the
                 # sandbox user write access, including pytest's temporary files.
                 tmpfs={"/work": "rw,nosuid,nodev,uid=10001,gid=10001,mode=0700,size=64m"},

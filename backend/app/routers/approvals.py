@@ -58,6 +58,16 @@ async def _decide(
             status_code=status.HTTP_409_CONFLICT,
             detail="Approval has already been decided",
         )
+    from backend.security.audit import create_audit_logger
+
+    await create_audit_logger().log_event(
+        run_id=str(approval.run_id),
+        agent=approval.agent,
+        action=approval.action,
+        decision=approval.status,
+        status="decided",
+        args={"approval_id": str(approval.id)},
+    )
     await _apply_decision_side_effects(
         approval,
         session,
@@ -88,6 +98,7 @@ async def _apply_decision_side_effects(
     if not approved:
         run.status = "cancelled"
         run.report = {
+            **(run.report or {}),
             "approval_required": False,
             "error": "The requested sensitive action was rejected.",
         }

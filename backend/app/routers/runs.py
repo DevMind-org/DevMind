@@ -72,6 +72,9 @@ async def create_analysis_run(
             session,
             current_user,
             request_data.project_id,
+            engine=request_data.engine,
+            preview=request_data.preview,
+            test_route=request_data.test_route,
             target_agent=request_data.target_agent,
             context_run_id=request_data.context_run_id,
             select_context="context_run_id" in request_data.model_fields_set,
@@ -113,8 +116,12 @@ async def list_analysis_runs(
 ) -> list[AnalysisRun]:
     """List recent runs owned by the caller, optionally for one project."""
     return await run_service.list_runs(
-        session, current_user, project_id=project_id, limit=limit,
-        output_agent=output_agent, run_id=run_id,
+        session,
+        current_user,
+        project_id=project_id,
+        limit=limit,
+        output_agent=output_agent,
+        run_id=run_id,
     )
 
 

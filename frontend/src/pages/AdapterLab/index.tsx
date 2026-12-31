@@ -547,7 +547,7 @@ export default function AdapterLab() {
   return (
     <main className="adapter-lab">
       <header>
-        <Link to="/dashboard">DevMind</Link>
+        <Link to="/dashboard">DevMind</Link><Link to="/verification">Run on dashboard projects →</Link>
         <span className="lab-mode">{mode.toUpperCase()} runtime</span>
       </header>
       <div className="lab-body">
