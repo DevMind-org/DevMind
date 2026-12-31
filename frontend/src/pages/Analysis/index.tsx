@@ -30,7 +30,7 @@ export default function Analysis() {
   const [tab, setTab] = useState('overview');
   const [expandedIssue, setExpandedIssue] = useState<string | null>(null);
 
-  const { report, runId } = useLastReport(projectId);
+  const { report, runId } = useLastReport(projectId, "code_analysis");
   const projectIssues = report ? reportToIssues(report, projectId ?? '') : [];
   const analysisSummary = report ? stringOr(record(report.analysis).summary, '') : '';
   const semgrep = report ? record(report.semgrep) : {};

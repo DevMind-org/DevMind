@@ -67,6 +67,7 @@ export default function AgentRun() {
         client.getTrace(runId).catch(() => [] as AgentStep[]),
         client.listApprovals().catch(() => [] as Approval[]),
       ]);
+      if (runData.project_id !== projectId) throw new Error("Run not found in this project.");
       setRun(runData);
       setSteps(trace);
       setApprovals(pending.filter((a) => a.run_id === runId));
@@ -74,7 +75,7 @@ export default function AgentRun() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cannot reach the API — is the backend running on http://localhost:8000?');
     }
-  }, [runId]);
+  }, [projectId, runId]);
 
   useEffect(() => {
     if (!isReal) return;
@@ -160,6 +161,7 @@ export default function AgentRun() {
   const isTerminal = !!run && TERMINAL.has(run.status);
   const pendingApproval = approvals[0];
 
+  const producer = record(run?.report?.invocation).agent;
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
@@ -304,9 +306,15 @@ export default function AgentRun() {
 
           {isTerminal && (
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-wrap gap-2">
-              <button onClick={() => navigate(`/projects/${projectId}/analysis`)} className="px-3 py-1.5 rounded-md bg-blue-primary text-white text-sm font-semibold">View Analysis</button>
-              <button onClick={() => navigate(`/projects/${projectId}/tests`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Tests</button>
-              <button onClick={() => navigate(`/projects/${projectId}/review`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Review</button>
+              {(!producer || producer === "code_analysis") && Object.keys(record(run?.report?.analysis)).length > 0 && (
+                <button onClick={() => navigate(`/projects/${projectId}/analysis?run=${runId}`)} className="px-3 py-1.5 rounded-md bg-blue-primary text-white text-sm font-semibold">View Analysis</button>
+              )}
+              {(!producer || producer === "test_generation") && Object.keys(record(run?.report?.tests)).length > 0 && (
+                <button onClick={() => navigate(`/projects/${projectId}/tests/${runId}`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Tests</button>
+              )}
+              {(!producer || producer === "review") && Object.keys(record(run?.report?.review)).length > 0 && (
+                <button onClick={() => navigate(`/projects/${projectId}/review?run=${runId}`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Review</button>
+              )}
               <span className="text-xs text-slate-400 self-center">Trace latency persisted: {(totalLatencyMs / 1000).toFixed(1)}s</span>
             </div>
           )}

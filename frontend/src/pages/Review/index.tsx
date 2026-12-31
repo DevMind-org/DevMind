@@ -9,7 +9,7 @@ export default function CodeReview() {
   const { projectId } = useParams();
   const navigate = useNavigate();
   const [accepted, setAccepted] = useState<boolean | null>(null);
-  const { report } = useLastReport(projectId);
+  const { report } = useLastReport(projectId, "review");
   const liveReview = report ? reportReview(report) : null;
   const findings = report ? reportToIssues(report, projectId ?? '') : [];
   const highCount = findings.filter((i) => i.severity === 'high' || i.severity === 'critical').length;

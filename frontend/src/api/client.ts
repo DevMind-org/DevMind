@@ -147,6 +147,13 @@ export class ApiClient {
     return this.#request<AnalysisRun[]>(`/runs${query}`);
   }
 
+  outputs(projectId: string, agent?: TargetAgent, runId?: string, limit = 50): Promise<AnalysisRun[]> {
+    const query = new URLSearchParams({ project_id: projectId, limit: String(limit) });
+    if (agent) query.set("output_agent", agent);
+    if (runId) query.set("run_id", runId);
+    return this.#request("/runs?" + query);
+  }
+
   promptOptions(): Promise<Record<TargetAgent, Record<string,string>>> {
     return this.#request("/runs/prompt-options");
   }

@@ -35,6 +35,7 @@ from backend.app.schemas.runs import (
     AgentStepResponse,
     AnalysisRunCreate,
     AnalysisRunResponse,
+    TargetAgent,
 )
 from backend.app.services import runs as run_service
 from backend.app.services.auth import decode_access_token
@@ -103,10 +104,15 @@ async def list_analysis_runs(
     session: Annotated[AsyncSession, Depends(get_db)],
     current_user: Annotated[User, Depends(get_current_user)],
     project_id: Annotated[UUID | None, Query()] = None,
+    output_agent: Annotated[TargetAgent | None, Query()] = None,
+    run_id: Annotated[UUID | None, Query()] = None,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
 ) -> list[AnalysisRun]:
     """List recent runs owned by the caller, optionally for one project."""
-    return await run_service.list_runs(session, current_user, project_id=project_id, limit=limit)
+    return await run_service.list_runs(
+        session, current_user, project_id=project_id, limit=limit,
+        output_agent=output_agent, run_id=run_id,
+    )
 
 
 @router.get("/{run_id}", response_model=AnalysisRunResponse)

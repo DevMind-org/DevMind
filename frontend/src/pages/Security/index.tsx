@@ -10,7 +10,7 @@ import { PageHeader, SeverityBadge } from '../../components/common';
 export default function Security() {
   const { projectId } = useParams();
   const [expanded, setExpanded] = useState<string | null>(null);
-  const { report } = useLastReport(projectId);
+  const { report } = useLastReport(projectId, "code_analysis");
   const allIssues = report ? reportToIssues(report, projectId ?? '') : [];
   const secIssues = allIssues.filter((i) => i.severity === 'high' || i.severity === 'critical');
 

@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "format": "oxfmt",
-    "gen:api": "openapi-typescript ${OPENAPI_URL:-http://localhost:8000/openapi.json} -o src/api/schema.d.ts"
+    "gen:api": "node generate-api.mjs"
   },
   "dependencies": {
     "react": "^19.0.0",

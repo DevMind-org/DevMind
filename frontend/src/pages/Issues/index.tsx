@@ -22,7 +22,7 @@ export default function Issues() {
     Bugs: 'bug', Security: 'security', 'Code Quality': 'code_quality', Testing: 'testing', 'AI Findings': 'ai_finding',
   };
 
-  const { report } = useLastReport(projectId);
+  const { report } = useLastReport(projectId, "code_analysis");
   const allIssues = report ? reportToIssues(report, projectId ?? '') : [];
   const filtered = allIssues.filter(i => {
     if (category !== 'All' && i.category !== categoryMap[category]) return false;

@@ -74,25 +74,72 @@ async def get_run(
     )
 
 
+OUTPUT_SECTIONS = {
+    "code_analysis": "analysis",
+    "test_generation": "tests",
+    "review": "review",
+    "quality": "quality_gate",
+    "devops": "devops",
+    "documentation": "documentation",
+    "debug": "fixes",
+}
+
+
+def has_output(run: AnalysisRun, agent: str) -> bool:
+    """Inherited sections are context, never fresh outputs of a different agent."""
+    report = run.report
+    if run.status != "completed" or not isinstance(report, dict) or report.get("status") == "failed":
+        return False
+    invocation = report.get("invocation") or {}
+    source = (run.options or {}).get("target_agent") or invocation.get("agent")
+    if source and source != agent:
+        return False
+    section = report.get(OUTPUT_SECTIONS[agent])
+    return isinstance(section, dict) and bool(section)
+
+
 async def list_runs(
     session: AsyncSession,
     owner: User,
     *,
     project_id: UUID | None = None,
     limit: int = 50,
+    output_agent: str | None = None,
+    run_id: UUID | None = None,
 ) -> list[AnalysisRun]:
     """List recent runs for projects owned by the caller."""
     query = (
         select(AnalysisRun)
         .join(Project, AnalysisRun.project_id == Project.id)
         .where(Project.owner_id == owner.id)
-        .order_by(AnalysisRun.created_at.desc())
-        .limit(limit)
+        .order_by(AnalysisRun.created_at.desc(), AnalysisRun.finished_at.desc(), AnalysisRun.id.desc())
     )
     if project_id is not None:
         query = query.where(AnalysisRun.project_id == project_id)
-    result = await session.scalars(query)
-    return list(result.all())
+    if run_id is not None:
+        query = query.where(AnalysisRun.id == run_id)
+    if not output_agent:
+        return list(await session.scalars(query.limit(limit)))
+    # Apply the limit after filtering. A busy agent must not hide older outputs.
+    producer = func.coalesce(
+        AnalysisRun.options["target_agent"].as_string(),
+        AnalysisRun.report["invocation"]["agent"].as_string(),
+    )
+    query = query.where(
+        AnalysisRun.status == "completed",
+        (producer == output_agent) | producer.is_(None),
+    )
+    rows = await session.stream_scalars(query.execution_options(yield_per=25))
+    matches = []
+    try:
+        async for candidate in rows:
+            if has_output(candidate, output_agent):
+                matches.append(candidate)
+                if len(matches) == limit:
+                    break
+    finally:
+        await rows.close()
+    return matches
 
 
 async def list_run_steps(

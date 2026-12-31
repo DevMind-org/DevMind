@@ -219,3 +219,23 @@ async def test_selected_analysis_reaches_test_prompt(client: AsyncClient, monkey
     ).status_code == 422
     other, _ = await _setup(client, "separate-project@example.com")
     assert (await client.post("/runs", json=request, headers=other)).status_code == 404
+
+
+async def test_output_filter_respects_producer_project_and_owner(client: AsyncClient):
+    owner, project = await _setup(client, "outputs@example.com")
+    other, other_project = await _setup(client, "other-outputs@example.com")
+    original = await _seed_completed_run(project)
+    inherited = await _seed_completed_run(project)
+    async with app.state.session_factory() as session:
+        run = await session.get(AnalysisRun, UUID(inherited))
+        run.report = {**run.report, "invocation": {"agent": "devops"}, "devops": {"ready": True}}
+        await session.commit()
+
+    query = f"/runs?project_id={project}&output_agent=test_generation&limit=1"
+    assert (await client.get(query)).status_code == 401
+    assert (await client.get(query, headers=other)).json() == []
+    assert (await client.get(query + f"&run_id={inherited}", headers=owner)).json() == []
+    assert (await client.get(f"/runs?project_id={other_project}&run_id={original}", headers=owner)).json() == []
+    assert (await client.get(query, headers=owner)).json()[0]["id"] == original
+    assert (await client.get(query.replace("test_generation", "devops"), headers=owner)).json()[0]["id"] == inherited
+    assert (await client.get("/runs?output_agent=unknown", headers=owner)).status_code == 422
