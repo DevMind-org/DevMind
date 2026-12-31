@@ -1,0 +1,4 @@
+services:
+  javascript-demo:
+    build: .
+    command: ["npm", "test"]

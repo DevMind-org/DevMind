@@ -128,9 +128,25 @@ async def generate_tests(state: RunState) -> dict[str, Any]:
             generated = _parse_generated_tests(response.text)
         if not generated:
             generated = _fallback_tests(state)
-    except Exception:
-        await _emit(state, "generate_tests", "failed")
-        raise
+    except Exception as exc:
+        # SLM timeout/failure must not lose the whole step: fall back to a
+        # deterministic smoke test so the sandbox still proves importability.
+        fallback = _fallback_tests(state)
+        if not fallback:
+            await _emit(state, "generate_tests", "failed")
+            raise
+        errors: list[StepError] = list(state.get("errors", []))
+        errors.append(
+            {
+                "step": "generate_tests",
+                "message": f"SLM test generation failed, using deterministic fallback: {exc}",
+            }
+        )
+        await _emit(state, "generate_tests", "completed")
+        return {
+            "generated_test_files": fallback,
+            "errors": errors,
+        }
     await _emit(state, "generate_tests", "completed")
     return {
         "generated_test_files": generated,
@@ -210,6 +226,8 @@ async def collect_results(state: RunState) -> dict[str, Any]:
         else (1 if output.get("passed") and generated_files else 0)
     )
 
+    total = passed + failed
+    pass_rate = (round(passed / total * 100, 1) if total > 0 else None)
     result = TestRunResult(
         generated_test_files=generated_files,
         passed=passed,
@@ -217,6 +235,7 @@ async def collect_results(state: RunState) -> dict[str, Any]:
         failing_test_names=failed_names,
         stdout=stdout,
         stderr=stderr,
+        pass_rate_percent=pass_rate,
     )
     report = {
         "test_generation": result.model_dump(mode="json"),
@@ -227,7 +246,12 @@ async def collect_results(state: RunState) -> dict[str, Any]:
         "latency_ms": state.get("latency_ms"),
     }
     await _emit(state, "collect_results", "completed")
-    errors: list[StepError] = list(state.get("test_errors", []))
+    # Preserve earlier step errors (e.g. generate_tests fallback) instead of
+    # overwriting them with only run_tests errors.
+    errors: list[StepError] = list(state.get("errors", []))
+    for item in state.get("test_errors", []):
+        if isinstance(item, dict) and item not in errors:
+            errors.append(item)
     return {
         "test_results": report,
         "errors": errors,

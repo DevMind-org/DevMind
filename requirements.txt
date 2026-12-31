@@ -6,6 +6,9 @@ fastapi==0.115.12
 httpx==0.28.1
 langgraph==0.3.34
 mcp==1.10.1
+# mcp 1.10.1 imports pydantic._internal._typing_extra.eval_type_backport,
+# removed in pydantic 2.14 — pin the last compatible, locally-verified version.
+pydantic==2.13.5
 PyJWT==2.10.1
 pydantic-settings==2.8.1
 pytest==8.3.5

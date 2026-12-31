@@ -39,6 +39,43 @@ function pipelineStatusOf(run: ApiRun | undefined): PipelineStatus {
   }
 }
 
+/** Honest Semgrep aggregates from a report (null when Semgrep did not run). */
+export interface SemgrepMetrics {
+  available: boolean;
+  total: number;
+  highCritical: number;
+  filesAffected: number;
+}
+
+export function reportSemgrepMetrics(report: FinalReport | null): SemgrepMetrics | null {
+  if (!report) return null;
+  const semgrep = record(report.semgrep);
+  if (semgrep.available !== true) return null;
+  const findings = Array.isArray(semgrep.findings) ? (semgrep.findings as unknown[]) : [];
+  const rows = findings.map((item) => record(item));
+  return {
+    available: true,
+    total: rows.length,
+    highCritical: rows.filter((r) => {
+      const s = stringOr(r.severity, '').toLowerCase();
+      return s === 'high' || s === 'critical';
+    }).length,
+    filesAffected: new Set(rows.map((r) => stringOr(r.file, ''))).size,
+  };
+}
+
+/** Pass-rate helper: null when no test ran (never a fake 0%). */
+export function reportPassRate(report: FinalReport | null): number | null {
+  if (!report) return null;
+  const tests = record(report.tests);
+  const raw = tests.pass_rate_percent;
+  if (typeof raw === 'number' && Number.isFinite(raw)) return raw;
+  const passed = numberOr(tests.passed, 0);
+  const failed = numberOr(tests.failed, 0);
+  const total = passed + failed;
+  return total > 0 ? Math.round((passed / total) * 1000) / 10 : null;
+}
+
 /** Adapt a real API project (+ its latest run, if any) to the mock Project shape. */
 export function adaptProject(project: ApiProject, lastRun?: ApiRun): MockProject {
   const repo = project.repo_url ?? "local fixture";

@@ -78,6 +78,9 @@ agents:
     requires_approval: []
 
   devops:
+    # LOCAL ONLY: read/inspect the repo, never write to GitHub.
+    # Write tools were removed on purpose (MCP server is read-only and
+    # remote actions are out of scope); suggestions stay in the report.
     tools:
       - load_fixture_files
       - github.get_repository
@@ -86,22 +89,10 @@ agents:
       - github.list_workflows
       - github.actions_list
       - github.list_workflow_runs
-      - github.create_pull_request
-      - github.push
-      - github.push_files
-      - github.add_issue_comment
-      - github.add_reply_to_pull_request_comment
-      - github.merge
     llm_models:
       - qwen2.5-coder:7b
       - phi4-mini:latest
-    requires_approval:
-      - github.create_pull_request
-      - github.push
-      - github.push_files
-      - github.add_issue_comment
-      - github.add_reply_to_pull_request_comment
-      - github.merge
+    requires_approval: []
 
   documentation:
     tools:

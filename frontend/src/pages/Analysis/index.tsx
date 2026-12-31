@@ -30,8 +30,12 @@ export default function Analysis() {
   const [tab, setTab] = useState('overview');
   const [expandedIssue, setExpandedIssue] = useState<string | null>(null);
 
-  const { report } = useLastReport(projectId);
+  const { report, runId } = useLastReport(projectId);
   const projectIssues = report ? reportToIssues(report, projectId ?? '') : [];
+  const analysisSummary = report ? stringOr(record(report.analysis).summary, '') : '';
+  const semgrep = report ? record(report.semgrep) : {};
+  const semgrepAvailable = semgrep.available === true;
+  const semgrepCount = Array.isArray(semgrep.findings) ? (semgrep.findings as unknown[]).length : null;
   const codeIssues = projectIssues.filter(i => i.category === 'code_quality' || i.category === 'bug' || i.category === 'ai_finding');
   const highCount = projectIssues.filter(i => i.severity === 'high' || i.severity === 'critical').length;
 
@@ -81,6 +85,24 @@ export default function Analysis() {
 
           {tab === 'overview' && report && (
             <div className="space-y-6">
+              <div className="bg-slate-50 border border-slate-200 rounded-lg p-4">
+                <h3 className="text-sm font-semibold text-slate-700 mb-1">Latest analysis summary</h3>
+                <p className="text-sm text-slate-600 leading-relaxed">
+                  {analysisSummary || 'No summary in the latest report.'}
+                </p>
+                <p className="text-xs text-slate-400 mt-2 font-mono">
+                  Run {runId ? `${runId.slice(0, 8)}…` : '—'} · Semgrep:{' '}
+                  {semgrepAvailable
+                    ? `available, ${semgrepCount ?? 0} proven finding(s)`
+                    : 'unavailable or not reported'}
+                </p>
+                {semgrepCount === 0 && semgrepAvailable && (
+                  <p className="text-xs text-slate-500 mt-1">
+                    Semgrep found nothing on these files — that is a real result, not a missing analysis.
+                    Try a GitHub repo or code with a hardcoded secret / `eval()` / `shell=True` to see findings.
+                  </p>
+                )}
+              </div>
               <div>
                 <h3 className="text-sm font-semibold text-slate-700 mb-3">All Issues ({codeIssues.length})</h3>
                 <IssueList issues={codeIssues} expanded={expandedIssue} onToggle={setExpandedIssue} />

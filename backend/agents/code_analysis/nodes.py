@@ -253,18 +253,24 @@ def _semgrep_findings_to_models(raw: Any) -> list[dict[str, Any]]:
     for item in items:
         if not isinstance(item, dict):
             continue
+        # Never drop a proven finding for a severity spelling: map aliases
+        # (error->high, warning->medium, ...) and default to medium.
+        raw_severity = str(item.get("severity") or "medium").strip().lower()
+        severity = _SEVERITY_ALIASES.get(raw_severity, raw_severity)
+        if severity not in _SEVERITIES:
+            severity = "medium"
         try:
             finding = Finding.model_validate(
                 {
                     "file": str(item.get("file") or "unknown"),
                     "line": int(item.get("line") or 1),
-                    "severity": str(item.get("severity") or "medium").lower(),
+                    "severity": severity,
                     "message": str(item.get("message") or item.get("rule_id") or "Semgrep finding"),
                     "source": "semgrep",
                     "rule_id": str(item.get("rule_id") or "") or None,
                 }
             )
-        except Exception:  # noqa: BLE001 - skip malformed tool rows
+        except Exception:  # noqa: BLE001 - skip truly malformed tool rows only
             continue
         key = (finding.file, finding.line, finding.rule_id or finding.message[:80])
         if key in seen:
@@ -325,7 +331,21 @@ async def analyze(state: RunState) -> dict[str, Any]:
                 run_id=state.get("run_id"),
                 format=CodeAnalysisResult.model_json_schema(),
             )
-    except Exception:
+    except Exception as exc:
+        # Proven Semgrep findings must survive an SLM explanation failure:
+        # degrade to detector-only output instead of failing the step.
+        if semgrep_findings:
+            errors: list[StepError] = list(state.get("errors", []))
+            errors.append(
+                {"step": "analyze", "message": f"SLM explanation failed, keeping Semgrep findings: {exc}"}
+            )
+            await _emit(state, "analyze", "completed")
+            return {
+                "raw_analysis": "",
+                "semgrep_findings": semgrep_findings,
+                "semgrep_data": semgrep_raw,
+                "errors": errors,
+            }
         await _emit(state, "analyze", "failed")
         raise
     await _emit(state, "analyze", "completed")
@@ -470,6 +490,15 @@ async def parse_result(state: RunState) -> dict[str, Any]:
     semgrep_findings = state.get("semgrep_findings") or []
     if semgrep_findings:
         result = _merge_findings(list(semgrep_findings), result)
+    # Deterministic technology detection (evidence-backed, no LLM).
+    from backend.agents.code_analysis.schemas import DetectedTechnology
+    from backend.agents.tech_detection import detect_technologies
+
+    paths = [str(f.get("path")) for f in state.get("files", []) if isinstance(f, dict)]
+    detected = detect_technologies(paths)
+    if detected:
+        validated = [DetectedTechnology.model_validate(d) for d in detected]
+        result = result.model_copy(update={"technologies_detected": validated})
     await _emit(state, "parse_result", "completed")
     return {
         "analysis": result,

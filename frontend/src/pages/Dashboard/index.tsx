@@ -1,7 +1,8 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 // mock notifications removed (audit wave 2): activity derived from real runs below
-import { useProjects } from '../../api/hooks';
+import { useProjects, useLatestReportAny } from '../../api/hooks';
+import { reportPassRate, reportSemgrepMetrics } from '../../api/adapters';
 import { api, type AnalysisRun } from '../../api/client';
 import DemoBadge from '../../components/DemoBadge';
 import { MetricCard, StatusBadge, Button } from '../../components/common';
@@ -26,6 +27,9 @@ export default function Dashboard() {
   const completedRuns = allRuns.filter((r) => r.status === 'completed');
   const pendingApprovals = allRuns.filter((r) => r.status === 'approval_required').length;
   const runCount = allRuns.length;
+  const { report: latestReport } = useLatestReportAny();
+  const semgrepMetrics = reportSemgrepMetrics(latestReport);
+  const passRate = reportPassRate(latestReport);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
@@ -33,8 +37,8 @@ export default function Dashboard() {
   const stats = [
     { label: 'Projects', value: projects.length, sub: isReal ? 'From the backend' : 'Backend unreachable', icon: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' },
     { label: 'Analyses', value: runCount, sub: isReal ? 'Real runs in DB' : 'Backend unreachable', icon: 'M22 12h-4l-3 9L9 3l-3 9H2' },
-    { label: 'In progress', value: activeRuns.length, sub: activeRuns.length ? 'Running now' : 'Nothing running', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
-    { label: 'Completed', value: completedRuns.length, sub: 'Finished pipelines', icon: 'M9 11l3 3L22 4' },
+    { label: 'Semgrep findings', value: semgrepMetrics ? semgrepMetrics.total : 'N/A', sub: semgrepMetrics ? `Latest report · ${semgrepMetrics.filesAffected} file(s)` : 'No Semgrep data yet', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
+    { label: 'Test pass rate', value: passRate != null ? `${passRate}%` : 'N/A', sub: passRate != null ? 'Latest report tests' : 'No tests counted yet', icon: 'M9 11l3 3L22 4' },
     { label: 'Approvals waiting', value: pendingApprovals, sub: pendingApprovals ? 'Needs your decision' : 'Nothing pending', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
     { label: 'Recent runs', value: recentRuns.length, sub: 'Latest activity', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' },
   ];
@@ -107,24 +111,17 @@ export default function Dashboard() {
                   <div className="text-xs text-slate-400 flex-shrink-0 ml-4">{p.lastAnalysis}</div>
                 </div>
                 <div className="flex items-center gap-4 text-xs">
-                  <div className="flex items-center gap-1.5">
-                    <div className="w-16 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-                      <div
-                        className="h-full rounded-full"
-                        style={{ width: `${p.quality}%`, background: p.quality >= 80 ? '#059669' : p.quality >= 60 ? '#d97706' : '#dc2626' }}
-                      />
-                    </div>
-                    <span className="text-slate-600 font-medium">Quality {p.quality}</span>
+                  <div className="flex items-center gap-1">
+                    <span className="text-slate-400">Language</span>
+                    <span className="text-slate-700 font-medium">{p.language}</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-slate-400">Coverage</span>
-                    <span className="text-slate-700 font-medium">{p.coverage}%</span>
+                    <span className="text-slate-400">Stack</span>
+                    <span className="text-slate-700 font-medium">{p.framework}</span>
                   </div>
                   <div className="flex items-center gap-1">
-                    <span className="text-slate-400">Security</span>
-                    <span className={`font-medium ${p.securityFindings === 0 ? 'text-emerald-600' : p.securityFindings <= 2 ? 'text-amber-600' : 'text-red-600'}`}>
-                      {p.securityFindings} {p.securityFindings === 1 ? 'finding' : 'findings'}
-                    </span>
+                    <span className="text-slate-400">Last run</span>
+                    <span className="text-slate-700 font-medium">{p.lastAnalysis && p.lastAnalysis !== 'never' ? new Date(p.lastAnalysis).toLocaleDateString() : 'never'}</span>
                   </div>
                   <div className="ml-auto flex items-center gap-1">
                     <span className="px-1.5 py-0.5 rounded text-xs bg-slate-100 text-slate-600">{p.language}</span>

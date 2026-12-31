@@ -17,12 +17,21 @@ class Finding(BaseModel):
     rule_id: str | None = None
 
 
+class DetectedTechnology(BaseModel):
+    """One technology detected from file evidence (no LLM involved)."""
+
+    name: str
+    kind: str = "language"
+    evidence: list[str] = Field(default_factory=list)
+
+
 class CodeAnalysisResult(BaseModel):
     """Structured result returned by the code-analysis graph."""
 
     summary: str
     findings: list[Finding] = Field(default_factory=list)
     complexity_notes: list[str] = Field(default_factory=list)
+    technologies_detected: list[DetectedTechnology] = Field(default_factory=list)
 
 
 def empty_analysis_result() -> CodeAnalysisResult:

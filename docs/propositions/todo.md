@@ -1,0 +1,1 @@
+the readme file for husmna read we need to put in somewhere so teh user can just read all stuuf their 

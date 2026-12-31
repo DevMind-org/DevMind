@@ -38,6 +38,15 @@ export default function ProjectOverview() {
 
   if (!project) return <div className="p-6 text-slate-500">Project not found</div>;
 
+  const detectedTechs: { name: string; evidence: string[] }[] = (() => {
+    if (!report) return [];
+    const raw = (report.analysis as Record<string, unknown> | undefined)?.technologies_detected;
+    if (!Array.isArray(raw)) return [];
+    return raw
+      .filter((t): t is { name: string; evidence?: string[] } => !!t && typeof t === 'object' && typeof (t as { name?: unknown }).name === 'string')
+      .map((t) => ({ name: t.name, evidence: Array.isArray(t.evidence) ? t.evidence.filter((e): e is string => typeof e === 'string') : [] }));
+  })();
+
   const insights = report
     ? reportToIssues(report, projectId ?? '').slice(0, 4).map((issue) => ({
         text: `${issue.file}:${issue.line} — ${issue.title}`,
@@ -90,11 +99,26 @@ export default function ProjectOverview() {
         </div>
       </div>
 
-      {/* Tech stack */}
-      <div className="flex items-center gap-2 mb-6">
-        {project.technologies.map(t => (
-          <span key={t} className="px-2.5 py-1 bg-cyan-pale border border-blue-light text-blue-primary text-xs font-medium rounded-md">{t}</span>
-        ))}
+      {/* Tech stack — detected deterministically from file evidence (latest report) */}
+      <div className="flex items-center gap-2 mb-6 flex-wrap">
+        {detectedTechs.length > 0 ? (
+          detectedTechs.map((t) => (
+            <span
+              key={t.name}
+              title={t.evidence.join(', ')}
+              className="px-2.5 py-1 bg-cyan-pale border border-blue-light text-blue-primary text-xs font-medium rounded-md cursor-help"
+            >
+              {t.name}
+            </span>
+          ))
+        ) : (
+          project.technologies.map(t => (
+            <span key={t} className="px-2.5 py-1 bg-cyan-pale border border-blue-light text-blue-primary text-xs font-medium rounded-md">{t}</span>
+          ))
+        )}
+        {detectedTechs.length === 0 && (
+          <span className="text-xs text-slate-400">Run Code Analysis to detect technologies from files</span>
+        )}
       </div>
 
       {/* Metrics */}

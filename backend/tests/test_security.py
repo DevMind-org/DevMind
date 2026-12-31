@@ -4,7 +4,6 @@ import pytest
 
 import backend.agents.runtime as runtime
 import backend.mcp.client as mcp_client
-from backend.security.approval import ApprovalRequiredError
 import backend.security.sandbox as sandbox_module
 from backend.security.guardrails import sanitize_prompt, validate_dangerous_output
 from models.serving.schemas import LLMResponse
@@ -80,9 +79,9 @@ async def test_runtime_redacts_secrets_before_model_call(monkeypatch: pytest.Mon
         "github.merge",
     ],
 )
-async def test_runtime_requires_approval_for_sensitive_tool(tool: str) -> None:
-    """Production-sensitive actions pause for explicit approval."""
-    with pytest.raises(ApprovalRequiredError, match="Approval required"):
+async def test_devops_write_tools_are_denied_by_policy(tool: str) -> None:
+    """DevOps is local-only: GitHub write tools are not allow-listed at all."""
+    with pytest.raises(PermissionError, match="not allow-listed"):
         await runtime.call_tool(tool, {"repo": "demo/repo"}, agent="devops")
 
 

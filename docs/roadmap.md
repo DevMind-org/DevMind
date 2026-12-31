@@ -242,14 +242,21 @@ Benchmarking, evaluation metrics (pass@k, F1, coverage scoring), ablation studie
 
 **Goal:** The assistant runs automatically on pull requests.
 
-**Tasks**
-- [ ] `.github/workflows/ci.yml` for the project itself: lint, backend tests, frontend build/typecheck.
-- [ ] `.github/workflows/ai-review.yml` (in the assistant repo or a documented template for target repos): on pull request, call the backend `POST /runs` with the PR info, wait for the report, and post a summary comment (comment posting goes through the approval/allow-list rules, or uses a dedicated limited-scope token).
-- [ ] Webhook endpoint `POST /webhooks/github` with signature verification (HMAC), so GitHub can trigger runs.
-- [ ] Quality gate step: fail the workflow when SonarQube quality gate fails (configurable).
-- [ ] Document required secrets and token scopes (least privilege) in the README.
+> **Re-scoped 2026-12-30 (see `docs/ci-cd.md`):** Phase 10 is split into
+> 10A (repo CI + secrets docs, done), 10B (controlled template/artifact
+> demo once the backend is reachable + service auth exists) and 10C
+> (webhook + blocking SonarQube gate + opt-in PR comment, needs a real
+> deployment). A hosted runner cannot reach a `localhost` backend, and
+> DevOps is local-only by design — no automatic remote comments.
 
-**Done when:** opening a PR on a test repo triggers a run and a review summary appears on the PR; the workflow file and token scopes are documented.
+**Tasks**
+- [x] `.github/workflows/ci.yml` for the project itself: lint, backend tests, frontend build/typecheck. **(10A, done)**
+- [ ] `.github/workflows/ai-review.yml` as an *enabled* PR integration: on pull request, call the backend `POST /runs` with the PR info, wait for the report, and post a summary comment. **(10B/10C — template only for now, inert by default in 10A)**
+- [ ] Webhook endpoint `POST /webhooks/github` with signature verification (HMAC), so GitHub can trigger runs. **(10C — requires a reachable HTTPS backend)**
+- [ ] Quality gate step: fail the workflow when SonarQube quality gate fails (configurable). **(10B/10C — advisory first, then blocking; distinct scanner token)**
+- [x] Document required secrets and token scopes (least privilege) — see `docs/ci-cd.md`. **(10A, done)**
+
+**Done when (10A):** every push/PR runs backend lint+tests and frontend typecheck+build in GitHub Actions, and secrets/scopes are documented. The original full criterion (PR → run → comment on the PR) belongs to 10C.
 
 ---
 

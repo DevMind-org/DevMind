@@ -9,7 +9,6 @@ from httpx import AsyncClient
 from backend.agents.devops.graph import build_graph
 from backend.app.main import app
 from backend.app.models import AnalysisRun
-from backend.security.approval import ApprovalRequiredError
 from models.serving.schemas import LLMResponse
 
 
@@ -32,23 +31,18 @@ DEVOPS_JSON = (
 )
 
 
-async def test_devops_graph_queues_github_write_for_approval(
+async def test_devops_graph_keeps_comment_local_and_never_calls_github(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """A proposed GitHub comment raises approval and is reported, not executed."""
+    """The comment stays a local recommendation; no GitHub tool is ever called."""
     from backend.agents.devops import nodes
 
     async def fake_llm(prompt: str, **_kwargs: Any) -> LLMResponse:
         assert "BEGIN UNTRUSTED FILE CONTENT" in prompt
         return model_response(DEVOPS_JSON)
 
-    async def fake_tool(
-        name: str,
-        _arguments: dict[str, Any] | None = None,
-        **_kwargs: Any,
-    ) -> Any:
-        assert name == "github.add_issue_comment"
-        raise ApprovalRequiredError("Approval required", request_id="approval-test")
+    async def fake_tool(*_args: Any, **_kwargs: Any) -> Any:
+        raise AssertionError("DevOps must never call GitHub write tools")
 
     monkeypatch.setattr(nodes, "call_llm", fake_llm)
     monkeypatch.setattr(nodes, "call_tool", fake_tool)
@@ -62,16 +56,20 @@ async def test_devops_graph_queues_github_write_for_approval(
     )
 
     report = result["devops_report"]
-    assert report["approval_required"] is True
-    assert report["approval_id"] == "approval-test"
+    assert report["approval_required"] is False
+    assert report["approval_id"] is None
+    assert report["github_action"] == "local_recommendation_only"
+    assert report["proposed_local_comment"] == "Please review the CI changes."
     assert report["devops"]["deployment_readiness"][0]["status"] == "ok"
+    # Static local checks ran without any remote call (pinned base image is clean).
+    assert report["devops"]["inventory"]["dockerfiles"] == ["Dockerfile"]
     assert report["prompt_version"] == "devops-v1"
 
 
 async def test_devops_graph_skips_approval_without_comment(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No proposed comment means no GitHub write is attempted."""
+    """No proposed comment means local-only mode with no remote action."""
     from backend.agents.devops import nodes
 
     async def fake_llm(_prompt: str, **_kwargs: Any) -> LLMResponse:
@@ -92,13 +90,14 @@ async def test_devops_graph_skips_approval_without_comment(
     )
 
     assert result["devops_report"]["approval_required"] is False
+    assert result["devops_report"]["github_action"] == "none"
 
 
-async def test_devops_proposal_is_listed_in_approvals(
+async def test_devops_proposal_creates_no_remote_approval(
     client: AsyncClient,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """The real runtime creates a persistent approval visible through GET /approvals."""
+    """Local-only DevOps creates no persistent GitHub approval row."""
     from backend.agents.devops import nodes
 
     await client.post(
@@ -142,6 +141,4 @@ async def test_devops_proposal_is_listed_in_approvals(
 
     listed = await client.get("/approvals", headers=headers)
     assert listed.status_code == 200
-    actions = [item["action"] for item in listed.json()]
-    assert actions == ["github.add_issue_comment"]
-    assert listed.json()[0]["run_id"] == run_id
+    assert listed.json() == []

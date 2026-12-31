@@ -1,7 +1,6 @@
 """LangGraph nodes for the DevOps agent."""
 
 from typing import Any
-from urllib.parse import urlsplit
 
 from backend.agents.devops.prompts import (
     PROMPT_VERSION,
@@ -12,7 +11,6 @@ from backend.agents.devops.schemas import DevOpsResult, empty_devops_result
 from backend.agents.parsing import as_string_list, extract_json_object
 from backend.agents.runtime import call_llm, call_tool, emit_step_event
 from backend.agents.state import FileRef, RunState, StepEventCallback, StepError
-from backend.security.approval import ApprovalRequiredError
 
 _STATUS_ALIASES = {
     "yes": "ok",
@@ -107,24 +105,6 @@ def _parse_devops(raw_text: str) -> DevOpsResult | None:
         return None
 
 
-def _repo_target(state: RunState) -> tuple[str, str]:
-    """Extract owner/repo from the run URL or GitHub data without trusting it."""
-    repo_url = state.get("repo_url")
-    if isinstance(repo_url, str):
-        parsed = urlsplit(repo_url)
-        parts = [part for part in parsed.path.strip("/").split("/") if part]
-        if parsed.hostname == "github.com" and len(parts) >= 2:
-            return parts[0], parts[1].removesuffix(".git")
-    data = state.get("github_data")
-    if isinstance(data, dict):
-        repository = data.get("repository")
-        if isinstance(repository, dict):
-            owner = repository.get("owner") or {}
-            if isinstance(owner, dict) and owner.get("login"):
-                return str(owner["login"]), str(repository.get("name") or "unknown")
-    return "unknown", "unknown"
-
-
 async def prepare_context(state: RunState) -> dict[str, Any]:
     """Load fixture files when the DevOps agent runs standalone."""
     if state.get("files"):
@@ -139,9 +119,41 @@ async def prepare_context(state: RunState) -> dict[str, Any]:
     return {"files": files, "source": state.get("source") or "fixture"}
 
 
+def _static_devops_payload(state: RunState) -> tuple[list[dict[str, Any]], dict[str, Any]]:
+    """Run local deterministic checks; never raises."""
+    from backend.agents.devops.static_checks import static_devops_checks
+
+    try:
+        outcome = static_devops_checks(list(state.get("files", [])))
+    except Exception:  # noqa: BLE001 - static checks must degrade, not crash
+        return [], {}
+    return list(outcome.get("findings") or []), dict(outcome.get("inventory") or {})
+
+
+def _merge_static_into_result(
+    result: DevOpsResult, static_findings: list[dict[str, Any]], inventory: dict[str, Any]
+) -> DevOpsResult:
+    """Static inventory/findings win; SLM text is explanation only."""
+    from backend.agents.devops.schemas import StaticFinding
+
+    validated: list[StaticFinding] = []
+    for item in static_findings or []:
+        try:
+            validated.append(StaticFinding.model_validate(item))
+        except Exception:  # noqa: BLE001 - skip malformed static rows
+            continue
+    updates: dict[str, Any] = {}
+    if inventory:
+        updates["inventory"] = inventory
+    if validated:
+        updates["static_findings"] = validated
+    return result.model_copy(update=updates) if updates else result
+
+
 async def assess_devops(state: RunState) -> dict[str, Any]:
-    """Ask the model for a structured DevOps assessment."""
+    """Static local checks first; SLM only explains proven observations."""
     await _emit(state, "assess", "running")
+    static_findings, inventory = _static_devops_payload(state)
     prompt = build_devops_prompt(
         state.get("files", []),
         _analysis_summary(state.get("analysis")),
@@ -176,7 +188,16 @@ async def assess_devops(state: RunState) -> dict[str, Any]:
                     "message": "Model output could not be parsed as a DevOps result.",
                 }
             )
+        result = _merge_static_into_result(result, static_findings, inventory)
     except Exception as exc:
+        # Static local proofs must survive an SLM timeout (same pattern as Semgrep).
+        if static_findings or inventory:
+            errors.append({"step": "assess", "message": f"SLM explanation failed, keeping static DevOps checks: {exc}"})
+            fallback = _merge_static_into_result(
+                empty_devops_result(), static_findings, inventory
+            )
+            await _emit(state, "assess", "completed")
+            return {"devops": fallback, "errors": errors}
         await _emit(state, "assess", "failed")
         errors.append({"step": "assess", "message": str(exc)})
         return {
@@ -195,39 +216,23 @@ async def assess_devops(state: RunState) -> dict[str, Any]:
 
 
 async def propose_github_action(state: RunState) -> dict[str, Any]:
-    """Queue the proposed GitHub comment for human approval; never execute it."""
+    """Keep the DevOps suggestion LOCAL only — never post to GitHub.
+
+    The GitHub MCP server runs read-only and does not expose
+    `add_issue_comment`, so attempting a remote comment can only fail.
+    The generated text stays in the report as a recommendation the user
+    may copy manually; no approval pause, no remote write.
+    """
     await _emit(state, "propose_github_action", "running")
     devops = state.get("devops") or empty_devops_result()
     comment = devops.proposed_pr_comment.strip()
-    if not comment:
-        await _emit(state, "propose_github_action", "completed")
-        return {"approval_required": False, "approval_id": None}
-    owner, repo = _repo_target(state)
-    try:
-        await call_tool(
-            "github.add_issue_comment",
-            {"owner": owner, "repo": repo, "body": comment},
-            agent="devops",
-            run_id=state.get("run_id"),
-        )
-    except ApprovalRequiredError as exc:
-        await _emit(state, "propose_github_action", "completed")
-        return {
-            "approval_required": True,
-            "approval_id": getattr(exc, "request_id", None),
-        }
-    except PermissionError as exc:
-        errors: list[StepError] = list(state.get("errors", []))
-        errors.append({"step": "propose_github_action", "message": str(exc)})
-        await _emit(state, "propose_github_action", "failed")
-        return {"approval_required": False, "approval_id": None, "errors": errors}
-    except Exception as exc:  # noqa: BLE001 - a failed GitHub write must not lose the rest of the report
-        errors: list[StepError] = list(state.get("errors", []))
-        errors.append({"step": "propose_github_action", "message": str(exc)})
-        await _emit(state, "propose_github_action", "failed")
-        return {"approval_required": False, "approval_id": None, "errors": errors}
     await _emit(state, "propose_github_action", "completed")
-    return {"approval_required": False, "approval_id": None}
+    return {
+        "approval_required": False,
+        "approval_id": None,
+        "github_action": "local_recommendation_only" if comment else "none",
+        "proposed_local_comment": comment,
+    }
 
 
 async def finish(state: RunState) -> dict[str, Any]:
@@ -236,6 +241,9 @@ async def finish(state: RunState) -> dict[str, Any]:
     devops = state.get("devops") or empty_devops_result()
     report = {
         "devops": devops.model_dump(mode="json"),
+        # Local recommendation only: nothing is posted to GitHub.
+        "github_action": state.get("github_action") or ("local_recommendation_only" if devops.proposed_pr_comment.strip() else "none"),
+        "proposed_local_comment": state.get("proposed_local_comment") or devops.proposed_pr_comment.strip(),
         "approval_required": bool(state.get("approval_required")),
         "approval_id": state.get("approval_id"),
         "prompt_version": PROMPT_VERSION,
