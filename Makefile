@@ -1,4 +1,4 @@
-.PHONY: up down test lint format reset-db sandbox-image
+.PHONY: up down test lint format reset-db  sandbox-image
 
 up:
 	docker compose up -d --build
