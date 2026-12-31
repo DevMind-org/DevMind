@@ -38,6 +38,10 @@ class AnalysisRun(Base):
         return (self.options or {}).get("target_agent") or invocation.get("agent")
 
     @property
+    def adapter_key(self) -> str | None:
+        return ((self.options or {}).get("adapter_task") or {}).get("key")
+
+    @property
     def prompt_option(self) -> str:
         invocation = (self.report or {}).get("invocation") or {}
         return (self.options or {}).get("prompt_option") or invocation.get("prompt", "default")

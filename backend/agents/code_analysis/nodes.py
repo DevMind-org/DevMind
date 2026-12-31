@@ -158,7 +158,12 @@ async def ingest_repo(state: RunState) -> dict[str, Any]:
     source = "fixture"
     fallback_reason: str | None = None
     try:
-        if repo is not None and GITHUB_CONFIG.token:
+        if state.get("local_files") is not None:
+            from backend.mcp.workspace import invoke
+            snapshot = await invoke("ingest", "snapshot", state.get("run_id"), local_files=state["local_files"])
+            source = "local folder"
+            files = [{"path": p, "content": v} for p, v in snapshot["files"].items()]
+        elif repo is not None and GITHUB_CONFIG.token:
             manager = get_mcp_manager()
             github_client = RuntimeMCPClient(
                 manager,
@@ -293,7 +298,7 @@ async def _run_semgrep_detection(state: RunState) -> tuple[list[dict[str, Any]],
     files_map = {
         str(f.get("path")): str(f.get("content") or "")
         for f in state.get("files", [])
-        if isinstance(f, dict) and str(f.get("path", "")).endswith((".py", ".js", ".ts", ".java", ".go", ".rb", ".php"))
+        if isinstance(f, dict) and str(f.get("path", "")).endswith((".py", ".js", ".ts", ".jsx", ".tsx", ".java", ".go", ".rb", ".php"))
     }
     if not files_map:
         return [], {"available": False, "reason": "no scannable source files", "findings": []}

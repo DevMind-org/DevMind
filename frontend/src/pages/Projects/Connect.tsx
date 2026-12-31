@@ -1,3 +1,4 @@
+import LocalFolder from "./LocalFolder";
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
 import { api, ApiError, type GitHubRepo } from '../../api/client';
@@ -68,7 +69,7 @@ export default function ConnectRepository() {
     <div className="p-6 max-w-2xl mx-auto">
       <PageHeader
         title="Create a project"
-        subtitle="Choose your source. You can select an agent and a prompt after creating the project."
+        subtitle="Choose your source. Then choose a single adapter task, an agent or a workflow."
       />
 
       {createError && (
@@ -78,6 +79,16 @@ export default function ConnectRepository() {
       )}
 
       <div className="space-y-4">
+        <LocalFolder disabled={creating} onImport={async (name, files) => {
+          setCreating(true);
+          setCreateError(null);
+          try {
+            const project = await api().createProject(name, null, files);
+            navigate(`/projects/${project.id}`);
+          } finally {
+            setCreating(false);
+          }
+        }} />
         <section className={cardStyle}>
           <div className="flex items-center gap-2 mb-1">
             <h2 className="font-semibold text-slate-800">Local sample</h2>
@@ -130,7 +141,7 @@ export default function ConnectRepository() {
           </Button>
           {browse === 'disabled' && (
             <p role="status" className="mt-4 p-3 rounded-lg bg-slate-50 text-sm text-slate-600">
-              GitHub is not configured. Set GITHUB_TOKEN on the server or use the local sample above.
+              GitHub browsing requires a server token. You can still enter a public URL or import a folder.
             </p>
           )}
           {browse === 'error' && (

@@ -13,9 +13,9 @@ from backend.security.secrets import redact_object
 from slm_server.config import REGISTRY
 
 ROUTES = {
-    "code_analysis": {"stage1"},
+    "code_analysis": {"stage1", "stage2", "stage3", "stage4"},
     "review": {"base_review"},
-    "test_generation": {"t2", "t2_ft"},
+    "test_generation": {"t1", "t2", "t2_ft", "t2_v4", "t4"},
     "debug": {"t3"},
     "devops": {"devops_v1"},
     "documentation": {"base_docs"},
@@ -53,6 +53,14 @@ async def infer(report, agent, route, **data):
                 metrics = json.loads(res.headers.get("X-DevMind-Metrics", "{}"))
                 if res.status_code == 403:
                     row["status"] = "blocked"
+                if res.status_code == 502 and res.headers.get("X-Adapter-Error") == "contract":
+                    report["errors"].append(
+                        {
+                            "step": agent,
+                            "message": f"{route} returned an invalid result. Check the file and inputs, then try again.",
+                        }
+                    )
+                    return None
                 res.raise_for_status()
             body = res.json()
             metrics = body["metrics"]

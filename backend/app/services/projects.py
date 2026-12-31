@@ -7,6 +7,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from backend.app.models import Project, User
 from backend.app.schemas.projects import ProjectCreate
+from backend.app.models.project import LocalSource
 
 
 async def create_project(
@@ -20,6 +21,12 @@ async def create_project(
         name=project_data.name,
         repo_url=str(project_data.repo_url) if project_data.repo_url else None,
     )
+    if project_data.local_files:
+        files = {
+            item.path: item.content
+            for item in sorted(project_data.local_files, key=lambda item: item.path)
+        }
+        project.local_source = LocalSource(paths=list(files), files=files)
     session.add(project)
     await session.commit()
     await session.refresh(project)

@@ -157,7 +157,49 @@ def check_presentation():
     assert all(job["conclusion"] == "success" for job in run["ci"]["jobs"])
 
 
+def check_folder_demo():
+    demo = root / "docs/demo"
+    run = read("demo-5min")
+    media = run["media"]
+    assert digest(demo / "DevMind-5min.mp4") == media["sha256"]
+    assert media["seconds"] == 300 and media["frames"] == 7500
+    assert media["fps"] == 25 and media["audio_streams"] == 0
+    assert (demo / "lecture-fr-5min.pdf").read_bytes().startswith(b"%PDF")
+    script = (demo / "lecture-fr-5min.md").read_text(encoding="utf8")
+    rows = json.loads((demo / "scenes-5min.json").read_bytes())
+    elapsed = 0
+    for row in rows:
+        start = f"{elapsed // 60:02}:{elapsed % 60:02}"
+        assert row["start_time"] == start and row["duration"] > 0
+        elapsed += row["duration"]
+        stop = f"{elapsed // 60:02}:{elapsed % 60:02}"
+        assert f"{start} – {stop} · {row['title']}" in script and row["voice"] in script
+    assert len(rows) == 37 and elapsed == media["seconds"]
+    export = folder / "demo-5min-export.md"
+    assert digest(export) == run["export_sha256"]
+    assert run["run_id"] in export.read_text(encoding="utf8")
+    assert run["source"] == "local folder" and len(run["paths"]) == 4
+    assert run["browser"]["windows"]["confirmed_files"] == len(run["paths"])
+    assert not any(run["browser"][k]["errors"] for k in ("launch", "inspect", "monitor"))
+    assert len(run["solo"]["step_usage"]) == 1 and run["solo"]["result"]["key"] == "t1"
+    assert len(run["step_usage"]) == 6
+    for step in run["solo"]["step_usage"] + run["step_usage"]:
+        assert step["http"] == 200 and step["telemetry"]["mock"] is False
+        assert step["dataset"] == run["revision"]
+    assert run["gate"]["status"] == "fail" and not run["deployment"]["published"]
+    assert run["deployment"]["status"] == "pass"
+    tests = run["tests"]
+    assert tests["combined"]["collection_errors"] == 1
+    assert "ModuleNotFoundError" in tests["combined"]["stdout"]
+    for key, counts in {"existing": (1, 1), "adapted_tests": (6, 2), "adapted_repair": (8, 0)}.items():
+        sample = tests[key]
+        assert (sample["passed"], sample["failed"]) == counts
+        assert sample["stdout"].count(" PASSED") == counts[0]
+        assert sample["stdout"].count(" FAILED") == counts[1]
+
+
 def main():
+    check_folder_demo()
     check_presentation()
     check_install_and_archive()
     full = read("workflow")

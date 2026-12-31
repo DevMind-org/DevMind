@@ -2,7 +2,7 @@
 
 **Built with Qwen** · LSI 2026 · Experimental report and submission · 31 December 2026
 
-[Watch the silent walkthrough · 4 min 57 s](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind-silent.mp4) · [Local MP4](docs/demo/DevMind-silent.mp4) · [French voice-over script (PDF)](docs/demo/lecture-fr.pdf) · [Text with timestamps](docs/demo/lecture-fr.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
+[Watch the silent walkthrough · 5 min](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind-5min.mp4) · [Local MP4](docs/demo/DevMind-5min.mp4) · [French voice-over script (PDF)](docs/demo/lecture-fr-5min.pdf) · [Text with timestamps](docs/demo/lecture-fr-5min.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
 
 ## Can a small model help on one laptop?
 
@@ -51,12 +51,39 @@ npm --prefix frontend run dev -- --host localhost --strictPort
 MOCK_SLM=0 SLM_OUTPUT_LIMIT=320 .venv/bin/python -m backend.demo
 ~~~
 
-1. Register at [localhost:5173](http://localhost:5173). Connect a project with no repository URL for the [postage fixture](examples/postage/). For a separate public project, use [pypa/sampleproject](https://github.com/pypa/sampleproject).
-2. Open [Repository verification](http://localhost:5173/verification). Choose the project, all seven agents and fine-tuned T2. Leave the isolated preview request enabled. Run the workflow. Inspect the trace and the coverage panels. The original shipping defect should block release.
+1. Register at [localhost:5173](http://localhost:5173). Choose **Local sample** for the [postage fixture](examples/postage/). For a separate public project, use [pypa/sampleproject](https://github.com/pypa/sampleproject).
+2. For the optional workflow demonstration, open [Repository verification](http://localhost:5173/verification). Choose the project, all seven agents and fine-tuned T2. Leave the isolated preview request enabled. Run the workflow. Inspect the trace and the coverage panels. The original shipping defect should block release.
 3. Reject or approve the compile-only preview. Reopen the run, export Markdown, expand the evidence and inspect LLMOps. For a separate run choose Analysis, then Review and select the analysis ID. Cancel an active run to stop subsequent steps.
 4. The [standalone lab](http://127.0.0.1:5174/adapter-lab) keeps its own local project store. Both interfaces use the model service. The authenticated verification page owns cross-agent history, security decisions and the downloadable report. The older AI Agents flow uses Ollama. The evaluation page reads the published study.
 
 Without a GPU, use `bash scripts/setup.sh --mock --lab-only` and `MOCK_SLM=1 .venv/bin/python -m backend.demo` solely for a simulated lab walkthrough. The verification graph refuses simulated inference. For a separate local Ollama instance use `OLLAMA_HOST=127.0.0.1:11435 ollama serve` and set `OLLAMA_BASE_URL=http://127.0.0.1:11435` on the API and benchmark clients. On this machine CUDA discovery in the default Ollama service failed. Starting the secondary service with `CUDA_VISIBLE_DEVICES=-1` allowed Vulkan inference.
+
+### Local folders and independent adapter tasks
+
+Open **Projects → Connect Repository → Browse folders** and select a directory. Review the list, uncheck private files and choose **Import project**. The browser sends the checked UTF-8 files and relative paths to the authenticated API. The database stores a snapshot under the project, so edits on disk require another import. Deleting the project removes its snapshot and runs. Keep the server and its database private. Credential detection is a precaution and can miss secrets.
+
+The picker accepts Python, JS/JSX, TS/TSX, Java, Go, Ruby and PHP source. It skips hidden, dependency and build folders. Limits are 64 files, 64 KiB per file and 256 KiB in total. For larger folders choose a subset. Public GitHub task snapshots select up to eight small files at a pinned commit, with a 32,000-byte total. The default language is Python. A JUnit task selects Java. File-specific analysis can also select Java or JavaScript by path. The full verification workflow uses Python for test execution.
+
+Choose one of these ten tasks from the project page. **Run task** invokes one adapter and records a proposal. No previous run, approval or pipeline is needed. **Agent workflow** remains available for the coordinated demonstration, real pytest execution, measurements and gated preview.
+
+|Task|Inputs|Result|
+|---|---|---|
+|Stage 1 · Architecture|File list, top-level Python definitions and optional context|Languages, frameworks and entry points|
+|Stage 2 · Dependency review|Source file and optional candidates|Dependencies, dead code and patterns|
+|Stage 3 · Alert review|Source file and alert|Assessment, patch and risk|
+|Stage 4 · API documentation|Endpoint file and optional types|Verb, path, parameters and responses|
+|T1 · Test plan|Source, framework and optional requirements|Scenarios and expected behaviour|
+|T2 · Unit tests|Source, framework and optional scenarios|Test module from the fine-tuned `t2_ft` route|
+|T2 v4 · Contextual tests|Source, framework and related code|Alternative test module|
+|T3 · Failure diagnosis|Python source, test and traceback|Diagnosis and proposed correction|
+|T4 · Coverage gaps|Source, framework and existing tests|Additional test cases|
+|DevOps v1|CI requirements, job log or Dockerfile with findings|Workflow, failure classification or suggested repair|
+
+File tasks use the first 4,000 source characters. T1, T2, T2 v4 and T4 offer pytest and JUnit 4/5. Task history reopens persisted results. The API stores the input options and validated output in the owning analysis run, alongside the revision, model trace and any errors. Invalid responses retain a failure record. The project pages render labeled fields, lists, patches and copyable code. JSON remains available to API clients.
+
+[Live task evidence](docs/evidence/adapter-tasks.json) records ten accepted single-adapter runs on one three-file snapshot plus the two initial format failures on stages 2 and 4. Explicit output fields in the prompts resolved both failures on retest. The stored responses matched after restarting the API. Schema acceptance measures structure only. Stage 1 inferred Django despite a FastAPI import and stage 2 proposed removing an unobserved dependency. Follow-up runs produced source warnings for both. T2 also proposed an import from an absent `src` package. Generated code in this path was never applied or executed.
+
+To reproduce on the local services at ports 8009 and 5179, run `python -m scripts.live_tasks` and then `python -m scripts.live_tasks verify` after restarting the API. The driver creates a disposable local account and keeps credentials and responses in the ignored `.devmind/live-tasks/` directory. Use `python scripts/browser_tasks.py` with Playwright Chromium to exercise directory selection, exclusions, the ten controls, one live diagnosis, reload and mobile width. The [current demonstration](docs/demo/DevMind-5min.mp4) shows both the independent task picker and the optional workflow.
 
 ## System design
 
@@ -240,7 +267,7 @@ OPENAPI_URL="$PWD/.devmind/openapi.json" npm --prefix frontend run gen:api
 git diff --exit-code -- frontend/src/api/schema.d.ts
 ~~~
 
-Live tests require the local services and sandbox. Configure `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO` and read-only `SONARQUBE_TOKEN`, `SONARQUBE_URL`, `SONARQUBE_PROJECT_KEY` for those integrations. Use a private environment. The local integration suite passed six tests with one GitHub skip for missing credentials. That test passed on GitHub as described above. The application suite passed 214 with seven integration tests deselected. Model server and orchestrator passed 46. The security and workflow subset overlaps those counts. Two deprecation warnings concern LangGraph serialization defaults and Starlette's AnyIO alias.
+Live tests require the local services and sandbox. Configure `GITHUB_TOKEN`, `GITHUB_OWNER`, `GITHUB_REPO` and read-only `SONARQUBE_TOKEN`, `SONARQUBE_URL`, `SONARQUBE_PROJECT_KEY` for those integrations. Use a private environment. The local integration suite passed six tests with one GitHub skip for missing credentials. That test passed on GitHub as described above. The original application suite passed 214 with seven integration tests deselected. After adding local source and adapter tasks, 229 non-integration tests passed. The separate local run passed five integration checks on Docker and Vulkan Ollama. The GitHub and SonarQube MCP integrations were disabled in that run. Model server and orchestrator passed 46. The security and workflow subset overlaps those counts. Two deprecation warnings concern LangGraph serialization defaults and Starlette's AnyIO alias.
 
 On Windows, a fresh clone with Python 3.13.14 and [the Windows lock](requirements.windows.lock) passed pip check, replay, startup with a fresh SQLite database and local Redis, health, registration (201), project creation (201) and run history (200). Python 3.14 failed to build asyncpg. Use supported Python 3.11–3.13. Frontend installation reported zero vulnerabilities at check time. Production build succeeded with a chunk size advisory. Schema regeneration produced no content diff. Compose validation, backend image import and frontend Nginx configuration checks passed. The live GPU path used the host application plus WSL2 model server. The clean-install test did not download the entire GPU environment again.
 
@@ -262,7 +289,15 @@ python scripts/live_check.py github
 
 ### Presentation recording
 
-The [silent walkthrough](docs/demo/DevMind-silent.mp4) follows a fresh account signing in, creating the local *Livraison Express* project, selecting the fine-tuned T2 adapter and running all seven agents. It shows the original failure, repeated pytest runs, the proposed change, the isolated preview, the model trace, evaluation and the [downloaded report](docs/evidence/silent-export.md). French captions identify the steps. The [35 timed passages](docs/demo/lecture-fr.md) are intended for a later voice recording. The MP4 has no audio stream.
+The [five-minute film](docs/demo/DevMind-5min.mp4) follows an authenticated local import from Windows, selection among ten tasks, an independent T1 proposal, a history lookup and an optional seven-agent run. The [French reading script](docs/demo/lecture-fr-5min.pdf) follows [37 timed passages](docs/demo/lecture-fr-5min.md). Browser waits are shortened. The native Chrome dialogs were captured separately for the same four files. The Windows navigation pane was masked. The recording has no audio track.
+
+[Run e1f1faf0](docs/evidence/demo-5min.json) used the application at `2cde44e`. T1 incorrectly suggested free postage at zero. The full workflow found two missing function descriptions. One imported test failed at 50. T2 proposed six additional cases, but its import of `src.parcel_service` stopped pytest collection. The [original report](docs/evidence/demo-5min-export.md) preserves this failure and the blocked quality gate. The review and documentation each reached the token limit. A human approved an isolated compile preview. Nothing was deployed.
+
+For the separate Docker check, we corrected the module import and exception handling in the generated tests on a copy, retaining the cases and assertions. Six tests passed and two failed at the threshold. Changing only `total > 50` to `total >= 50` on that copy yielded eight passing tests. The original snapshot stayed unchanged. An earlier recording attempt with a longer test module had a review request blocked by the input guard. Its outputs are excluded from the film.
+
+### Earlier sample walkthrough
+
+The earlier [silent walkthrough](docs/demo/DevMind-silent.mp4) follows a fresh account signing in, creating the local *Livraison Express* project, selecting the fine-tuned T2 adapter and running all seven agents. It shows the original failure, repeated pytest runs, the proposed change, the isolated preview, the model trace, evaluation and the [downloaded report](docs/evidence/silent-export.md). French captions identify the steps. The [35 timed passages](docs/demo/lecture-fr.md) are intended for a later voice recording. The MP4 has no audio stream.
 
 [Run 7b696050](docs/evidence/silent.json) used the same fixture as the first recording, with 1,616 input and 884 output tokens, 230.061 seconds of cumulative model request time and 30 audit events. The example project used real model and tool calls. Long waits were cut, and some frames are held for reading. Code, test output and CI panels show excerpts from the original source, isolated reruns and [DevMind CI](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53010875424). The code stayed unchanged on the host. The local sample's failed release gate is separate from the successful DevMind build.
 

@@ -21,6 +21,7 @@ from backend.agents.runtime import (
 )
 from backend.agents.state import RunState
 from backend.app.models import AgentStep, AnalysisRun, AuditLog, Project, User
+from backend.app.models.project import LocalSource
 from backend.app.schemas.runs import HANDOFF_INPUTS, AgentStepResponse
 from backend.security.approval import ApprovalRequiredError
 
@@ -44,6 +45,7 @@ async def create_run(
     project_id: UUID,
     *,
     engine: str = "ollama",
+    adapter_task: dict | None = None,
     preview: bool = False,
     test_route: str = "t2",
     target_agent: str | None = None,
@@ -62,6 +64,8 @@ async def create_run(
     options: dict[str, object] = {}
     if engine == "adapter":
         options.update(engine=engine, preview=preview, test_route=test_route, source_run_ids={})
+    if adapter_task:
+        options["adapter_task"] = adapter_task
     if target_agent is not None:
         options["target_agent"] = target_agent
         options["prompt_option"] = prompt_option
@@ -441,6 +445,9 @@ async def execute_run(
             await redis.set(f"run:{run_id}:status", "cancelled")
             return
         options = run.options if isinstance(run.options, dict) else {}
+        local_files = await session.scalar(
+            select(LocalSource.files).where(LocalSource.project_id == run.project_id)
+        )
         raw_target = options.get("target_agent")
         target_agent = raw_target if isinstance(raw_target, str) and raw_target else None
         paused = dict(run.report or {}) if resume else None
@@ -468,6 +475,8 @@ async def execute_run(
         "errors": [],
     }
 
+    if local_files is not None:
+        initial_state["local_files"] = local_files
     context_run_id: UUID | None = None
     source_run_ids = options.get("source_run_ids", {})
     if (
@@ -536,7 +545,14 @@ async def execute_run(
                 return selected
 
             report = await run_workspace(
-                str(run_id), str(project_id), repo_url, options, on_step_event, history, paused
+                str(run_id),
+                str(project_id),
+                repo_url,
+                options,
+                on_step_event,
+                history,
+                paused,
+                local_files=local_files,
             )
         else:
             from backend.agents.orchestrator.nodes import PROMPT_VERSIONS
@@ -552,7 +568,11 @@ async def execute_run(
             report = result.get("final_report")
             if isinstance(report, dict):
                 snapshot = digest(result.get("files", []))
-                report["revision"] = (result.get("github_data") or {}).get("revision") or snapshot
+                report["revision"] = (
+                    digest(local_files)
+                    if local_files
+                    else (result.get("github_data") or {}).get("revision") or snapshot
+                )
                 if calls:
                     for call in calls:
                         call.update(

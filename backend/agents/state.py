@@ -32,6 +32,7 @@ class RunState(TypedDict, total=False):
     run_id: str
     project_id: str
     repo_url: str | None
+    local_files: dict[str,str]
     files: list[FileRef]
     file_metrics: dict[str, int]
     github_data: dict[str, Any] | None

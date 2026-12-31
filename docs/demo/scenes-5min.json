@@ -1,0 +1,409 @@
+[
+  {
+    "chapter": 1,
+    "duration": 13,
+    "title": "Connexion",
+    "caption": "DevMind   /   Une règle métier à vérifier",
+    "voice": "Je me connecte à DevMind. Notre assistant utilise Qwen pour analyser du code en local. Aujourd’hui, nous allons vérifier que la livraison est gratuite à partir de cinquante.",
+    "source": "launch.webm",
+    "clip": 12.8,
+    "start": 0.55,
+    "start_time": "00:00"
+  },
+  {
+    "chapter": 1,
+    "duration": 7,
+    "title": "Nouveau projet",
+    "caption": "Dossier local, exemple intégré ou dépôt GitHub",
+    "voice": "Depuis le tableau de bord, j’ouvre la création de projet. Je choisis de parcourir mon ordinateur.",
+    "source": "launch.webm",
+    "clip": 6.7,
+    "start": 13.35,
+    "start_time": "00:13"
+  },
+  {
+    "chapter": 1,
+    "duration": 4,
+    "title": "Explorateur",
+    "caption": "Windows ouvre le sélecteur de dossiers",
+    "voice": "Le sélecteur Windows s’ouvre dans le répertoire Projets.",
+    "source": "dialog-chooser.png",
+    "start_time": "00:20"
+  },
+  {
+    "chapter": 1,
+    "duration": 4,
+    "title": "Sélection",
+    "caption": "Le dossier « Livraison Express » est sélectionné",
+    "voice": "Je sélectionne le dossier Livraison Express, puis je valide.",
+    "source": "dialog-chosen.png",
+    "start_time": "00:24"
+  },
+  {
+    "chapter": 1,
+    "duration": 4,
+    "title": "Autorisation",
+    "caption": "Chrome demande l’accès aux quatre fichiers",
+    "voice": "Chrome me demande de confirmer les quatre fichiers.",
+    "source": "dialog-upload.png",
+    "start_time": "00:28"
+  },
+  {
+    "chapter": 1,
+    "duration": 8,
+    "title": "Import local",
+    "caption": "Seuls les fichiers cochés sont enregistrés",
+    "voice": "Je vérifie les fichiers cochés. DevMind enregistre une copie et laisse les fichiers d’origine intacts.",
+    "source": "launch.webm",
+    "clip": 6.9,
+    "start": 20.65,
+    "start_time": "00:32"
+  },
+  {
+    "chapter": 1,
+    "duration": 9,
+    "title": "Dix tâches",
+    "caption": "Chaque adaptateur se lance indépendamment",
+    "voice": "Chaque fiche correspond à un adaptateur. Si je choisis DevOps, ses paramètres apparaissent à droite.",
+    "source": "launch.webm",
+    "clip": 8.8,
+    "start": 27.55,
+    "start_time": "00:40"
+  },
+  {
+    "chapter": 1,
+    "duration": 8,
+    "title": "Configuration",
+    "caption": "T1   /   Plan de tests sur rates.py avec pytest",
+    "voice": "Pour préparer un plan de tests, je sélectionne le fichier de calcul des tarifs et pytest.",
+    "source": "launch.webm",
+    "clip": 7.9,
+    "start": 36.35,
+    "start_time": "00:49"
+  },
+  {
+    "chapter": 1,
+    "duration": 5,
+    "title": "Exécution seule",
+    "caption": "T1 seul   /   Attente raccourcie au montage",
+    "voice": "Je lance T1 seul. Le montage raccourcit l’attente.",
+    "source": "launch.webm",
+    "clip": 4.97,
+    "start": 106.95,
+    "start_time": "00:57"
+  },
+  {
+    "chapter": 1,
+    "duration": 10,
+    "title": "Scénarios",
+    "caption": "Trois propositions à confronter au contrat",
+    "voice": "Le modèle propose trois scénarios. Pour un montant de zéro, il prévoit la gratuité. C’est une erreur. Le tarif prévu est de cinq.",
+    "source": "launch.webm",
+    "clip": 5.3,
+    "start": 111.92,
+    "start_time": "01:02"
+  },
+  {
+    "chapter": 1,
+    "duration": 9,
+    "title": "Historique",
+    "caption": "Le résultat est conservé en base et peut être rouvert",
+    "voice": "Je retourne au projet. L’historique me permet de retrouver cette analyse et ses paramètres, sans solliciter le modèle une deuxième fois.",
+    "source": "launch.webm",
+    "clip": 8.98,
+    "start": 119.9,
+    "start_time": "01:12"
+  },
+  {
+    "chapter": 2,
+    "duration": 10,
+    "title": "Workflow facultatif",
+    "caption": "Sept agents   /   Lancement à la demande",
+    "voice": "Je décide maintenant de lancer les sept agents. Je sélectionne la version affinée de T2 et je garde la demande d’approbation pour l’aperçu.",
+    "source": "launch.webm",
+    "clip": 9.95,
+    "start": 128.9,
+    "start_time": "01:21"
+  },
+  {
+    "chapter": 2,
+    "duration": 11,
+    "title": "Code source",
+    "caption": "À partir de 50, la livraison doit être gratuite",
+    "voice": "La dernière ligne utilise « strictement supérieur à cinquante ». À cinquante exactement, le client paie donc cinq au lieu de zéro.",
+    "source": "code-sheet.png",
+    "start_time": "01:31"
+  },
+  {
+    "chapter": 2,
+    "duration": 4,
+    "title": "Analyse",
+    "caption": "Les agents partagent le même instantané",
+    "voice": "LangGraph commence par analyser les fichiers du projet.",
+    "source": "launch.webm",
+    "clip": 3.9,
+    "start": 163.932,
+    "start_time": "01:42"
+  },
+  {
+    "chapter": 2,
+    "duration": 4,
+    "title": "Revue",
+    "caption": "Les étapes d’attente ont été abrégées",
+    "voice": "Après la revue, T2 génère les tests.",
+    "source": "launch.webm",
+    "clip": 3.9,
+    "start": 223.341,
+    "start_time": "01:46"
+  },
+  {
+    "chapter": 2,
+    "duration": 4,
+    "title": "Tests",
+    "caption": "Exécution de pytest dans Docker",
+    "voice": "DevMind lance les tests dans un conteneur isolé.",
+    "source": "launch.webm",
+    "clip": 3.9,
+    "start": 273.836,
+    "start_time": "01:50"
+  },
+  {
+    "chapter": 2,
+    "duration": 4,
+    "title": "Contrôle",
+    "caption": "Débogage, qualité, documentation et DevOps",
+    "voice": "Puis viennent le diagnostic, la qualité et la documentation.",
+    "source": "launch.webm",
+    "clip": 3.9,
+    "start": 295.102,
+    "start_time": "01:54"
+  },
+  {
+    "chapter": 2,
+    "duration": 9,
+    "title": "Approbation",
+    "caption": "Une personne doit autoriser la compilation isolée",
+    "voice": "DevMind demande mon accord. Je peux refuser. Ici, j’autorise uniquement la compilation d’une copie dans un conteneur temporaire.",
+    "source": "launch.webm",
+    "clip": 8.8,
+    "start": 379.089,
+    "start_time": "01:58"
+  },
+  {
+    "chapter": 2,
+    "duration": 6,
+    "title": "Aperçu",
+    "caption": "Compilation réussie, publication bloquée",
+    "voice": "La compilation réussit. Le contrôle qualité reste en échec et rien n’est publié.",
+    "source": "launch.webm",
+    "clip": 4.9,
+    "start": 389.411,
+    "start_time": "02:07"
+  },
+  {
+    "chapter": 2,
+    "duration": 9,
+    "title": "Analyse détaillée",
+    "caption": "Des constats reliés aux fonctions du projet",
+    "voice": "L’analyse retrouve les fonctions de calcul et le service web. Elle signale notamment deux fonctions dont la documentation manque.",
+    "source": "inspect.webm",
+    "clip": 5.3,
+    "start": 10.298,
+    "start_time": "02:13"
+  },
+  {
+    "chapter": 2,
+    "duration": 9,
+    "title": "Revue de code",
+    "caption": "Les affirmations de l’agent doivent être vérifiées",
+    "voice": "La revue affirme que la fonction postage manque de documentation. Nous avons pourtant vu sa description dans le code.",
+    "source": "inspect.webm",
+    "clip": 5.0,
+    "start": 24.629,
+    "start_time": "02:22"
+  },
+  {
+    "chapter": 3,
+    "duration": 10,
+    "title": "Génération",
+    "caption": "Deux tests importés et six nouveaux cas proposés par T2",
+    "voice": "Un des deux tests importés échoue à cinquante. T2 propose six cas supplémentaires, mais il importe un module qui n’existe pas.",
+    "source": "gen-sheet.png",
+    "inserts": [
+      {
+        "source": "inspect-tests.png",
+        "duration": 3
+      },
+      {
+        "source": "gen-sheet.png",
+        "duration": 7
+      }
+    ],
+    "start_time": "02:31"
+  },
+  {
+    "chapter": 3,
+    "duration": 11,
+    "title": "Diagnostic",
+    "caption": "Pytest interrompt la collecte des tests générés",
+    "voice": "Pytest s’arrête avant d’exécuter la suite élargie. L’agent de débogage repère le problème d’import. Sa suggestion conserve pourtant le chemin absent.",
+    "source": "inspect.webm",
+    "clip": 5.1,
+    "start": 53.43,
+    "inserts": [
+      {
+        "source": "exception.png",
+        "duration": 4
+      },
+      {
+        "source": "inspect-fixes.png",
+        "duration": 7
+      }
+    ],
+    "start_time": "02:41"
+  },
+  {
+    "chapter": 3,
+    "duration": 10,
+    "title": "Reprise manuelle",
+    "caption": "Deux corrections apportées aux tests sur une copie isolée",
+    "voice": "Sur une copie, je corrige l’import et la gestion de l’exception pour les montants négatifs. Les valeurs attendues ne changent pas.",
+    "source": "manual-sheet.png",
+    "start_time": "02:52"
+  },
+  {
+    "chapter": 3,
+    "duration": 10,
+    "title": "Relance Docker",
+    "caption": "Six réussites et deux échecs sur le même seuil",
+    "voice": "Je relance les huit tests dans Docker. Deux échouent à cinquante, celui du projet et celui du modèle. Tous deux obtiennent cinq.",
+    "source": "combined-sheet.png",
+    "start_time": "03:02"
+  },
+  {
+    "chapter": 3,
+    "duration": 9,
+    "title": "Correction",
+    "caption": "En incluant le seuil de 50, les huit tests passent",
+    "voice": "Je remplace « supérieur » par « supérieur ou égal ». Les huit tests réussissent sur la copie. Le dossier d’origine reste intact.",
+    "source": "repaired-sheet.png",
+    "start_time": "03:12"
+  },
+  {
+    "chapter": 3,
+    "duration": 8,
+    "title": "Qualité",
+    "caption": "La décision porte sur la version d’origine",
+    "voice": "DevMind garde le verdict initial. Le succès de mon essai séparé n’autorise aucune publication.",
+    "source": "inspect.webm",
+    "clip": 5.4,
+    "start": 63.577,
+    "start_time": "03:21"
+  },
+  {
+    "chapter": 3,
+    "duration": 9,
+    "title": "Documentation",
+    "caption": "Le brouillon du README doit rester fidèle au code",
+    "voice": "Le brouillon de documentation annonce la gratuité dès cinquante. Il décrit bien la règle métier, mais pas le défaut observé.",
+    "source": "inspect.webm",
+    "clip": 5.0,
+    "start": 74.178,
+    "start_time": "03:29"
+  },
+  {
+    "chapter": 3,
+    "duration": 8,
+    "title": "DevOps",
+    "caption": "DevOps classe les erreurs et recommande de bloquer la livraison",
+    "voice": "DevOps classe les erreurs du journal et recommande de bloquer la livraison tant que les tests échouent.",
+    "source": "inspect.webm",
+    "clip": 5.0,
+    "start": 84.412,
+    "start_time": "03:38"
+  },
+  {
+    "chapter": 4,
+    "duration": 9,
+    "title": "Traçabilité",
+    "caption": "Modèle, poids, jetons et latence de chaque appel",
+    "voice": "Chaque ligne indique le modèle, l’adaptateur éventuel, les jetons consommés et le temps de réponse.",
+    "source": "inspect.webm",
+    "clip": 6.1,
+    "start": 105.236,
+    "start_time": "03:46"
+  },
+  {
+    "chapter": 4,
+    "duration": 8,
+    "title": "Export",
+    "caption": "Le rapport Markdown est lié à cette exécution",
+    "voice": "Je télécharge le rapport Markdown. Son identifiant permet de retrouver l’exécution et la version exacte du projet.",
+    "source": "inspect.webm",
+    "clip": 5.1,
+    "start": 111.653,
+    "start_time": "03:55"
+  },
+  {
+    "chapter": 4,
+    "duration": 8,
+    "title": "Supervision",
+    "caption": "LLMOps   /   1 957 jetons en entrée, 1 012 en sortie",
+    "voice": "La page de supervision permet de comparer les temps de réponse et de suivre la consommation de jetons.",
+    "source": "monitor.webm",
+    "clip": 4.3,
+    "start": 4.317,
+    "start_time": "04:03"
+  },
+  {
+    "chapter": 4,
+    "duration": 9,
+    "title": "Intégration continue",
+    "caption": "Dépôt DevMind   /   GitHub Actions",
+    "voice": "Pour DevMind lui-même, GitHub Actions confirme la compilation de l’interface et la réussite des deux cent vingt-neuf tests.",
+    "source": "ci-sheet.png",
+    "start_time": "04:11"
+  },
+  {
+    "chapter": 4,
+    "duration": 11,
+    "title": "Entraînement",
+    "caption": "Expérience distincte   /   16 questions, 48 mises à jour LoRA",
+    "voice": "Sur le petit modèle, nous avons entraîné un adaptateur LoRA sur seize questions. Après quarante-huit mises à jour, le score d’évaluation reste inchangé.",
+    "source": "monitor.webm",
+    "clip": 4.2,
+    "start": 28.518,
+    "start_time": "04:20"
+  },
+  {
+    "chapter": 4,
+    "duration": 10,
+    "title": "Adaptation T2",
+    "caption": "Quatre essais par configuration   /   Résultat exploratoire",
+    "voice": "Sur quatre essais de génération de tests, le modèle de base n’en réussit aucun. Avec T2, il en réussit deux.",
+    "source": "monitor.webm",
+    "clip": 4.0,
+    "start": 23.174,
+    "start_time": "04:31"
+  },
+  {
+    "chapter": 4,
+    "duration": 10,
+    "title": "Quantification",
+    "caption": "NF4   /   37 % de mémoire en moins et un score en baisse",
+    "voice": "En quatre bits, le pic de mémoire graphique baisse de trente-sept pour cent. Le score descend de soixante et un à quarante-quatre pour cent.",
+    "source": "monitor.webm",
+    "clip": 4.1,
+    "start": 17.816,
+    "start_time": "04:41"
+  },
+  {
+    "chapter": 4,
+    "duration": 9,
+    "title": "Bilan",
+    "caption": "À 50, l’exécution du test tranche la question",
+    "voice": "Le résultat final est clair. Sur la copie corrigée, la livraison est gratuite dès cinquante. Les huit tests passent.",
+    "source": "conclusion.png",
+    "start_time": "04:51"
+  }
+]

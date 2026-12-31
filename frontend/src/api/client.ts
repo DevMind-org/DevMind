@@ -123,10 +123,10 @@ export class ApiClient {
     return this.#request<Project[]>("/projects");
   }
 
-  async createProject(name: string, repoUrl: string | null): Promise<Project> {
+  async createProject(name: string, repoUrl: string | null, localFiles?: Schemas["LocalFile"][]): Promise<Project> {
     const project = await this.#request<Project>("/projects", {
       method: "POST",
-      body: JSON.stringify({ name, repo_url: repoUrl || null }),
+      body: JSON.stringify({ name, repo_url: repoUrl || null, local_files: localFiles }),
     });
     window.dispatchEvent(new Event("devmind:projects"));
     return project;
@@ -155,6 +155,13 @@ export class ApiClient {
   }
 
   // -- Runs ---------------------------------------------------------------
+  startAdapterTask(projectId: string, task: Schemas["AdapterTask"]): Promise<AnalysisRun> {
+    return this.#request<AnalysisRun>("/runs", {
+      method: "POST",
+      body: JSON.stringify({project_id: projectId, engine: "adapter", adapter_task: task}),
+    });
+  }
+
   listRuns(projectId?: string): Promise<AnalysisRun[]> {
     const query = projectId ? `?project_id=${encodeURIComponent(projectId)}` : "";
     return this.#request<AnalysisRun[]>(`/runs${query}`);

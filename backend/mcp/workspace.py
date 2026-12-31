@@ -21,7 +21,17 @@ PERMISSIONS = {
 
 
 async def invoke(
-    agent, name, run_id, *, url=None, history=None, files=None, revision=None, approved=None
+    agent,
+    name,
+    run_id,
+    *,
+    url=None,
+    local_files=None,
+    language="python",
+    history=None,
+    files=None,
+    revision=None,
+    approved=None,
 ):
     """Never accept a command, SQL, host path or arbitrary URL from the model."""
     server = FastMCP("DevMind")
@@ -52,10 +62,14 @@ async def invoke(
 
     async def tool() -> str:
         if name == "snapshot":
-            if not url:
+            if local_files is not None:
+                if url or not local_files:
+                    raise ValueError("Invalid local source")
+                result = {"files": local_files, "source": "local folder"}
+            elif not url:
                 result = {"files": example(), "source": "postage fixture"}
             else:
-                commit, sources = await repository_files(url, "python", snapshot=True)
+                commit, sources = await repository_files(url, language, snapshot=True)
                 result = {
                     "files": {s.name: s.content for s in sources},
                     "source": url,
@@ -65,7 +79,9 @@ async def invoke(
             # The bound callback queries only the selected runs in this project.
             result = await history()
         elif name in {"documentation", "issues"}:
-            if not url:
+            if local_files is not None:
+                result = []
+            elif not url:
                 result = (
                     ["A free shipping order still incurs a fee at the cutoff."]
                     if name == "issues"

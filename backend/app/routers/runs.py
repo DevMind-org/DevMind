@@ -73,6 +73,7 @@ async def create_analysis_run(
             current_user,
             request_data.project_id,
             engine=request_data.engine,
+            adapter_task=request_data.adapter_task.model_dump() if request_data.adapter_task else None,
             preview=request_data.preview,
             test_route=request_data.test_route,
             target_agent=request_data.target_agent,

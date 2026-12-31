@@ -96,7 +96,7 @@ export default function Projects() {
           ) : (
             <>
               <h2 className="text-base font-semibold text-slate-800 mb-2">No projects yet</h2>
-              <p className="mb-4">Try the local sample or connect a GitHub repository.</p>
+              <p className="mb-4">Import a local folder, connect GitHub or try the sample.</p>
               <Button onClick={() => navigate('/projects/connect')}>Create your first project</Button>
             </>
           )}

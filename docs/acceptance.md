@@ -23,11 +23,21 @@ Checked against the four pages of *Efficient Small Language Models for Intellige
 |3|Correctness, pass@k, test pass rate, coverage, detection precision, recall, F1, quality, vulnerability, compile, execution and error|Verified|[Scorer](../evaluation/score.py), [grades](../evaluation/results/grades.json), [tables](../evaluation/results/tables.md). Task error and [unsupported path rate](../README.md#what-happened-in-the-application) have separate denominators.|
 |3|Latency, TTFT, throughput, CPU and GPU memory, input and output, cost, measurable energy|Verified|[Instrumented results](../evaluation/results/tables.md), [measurement boundaries](../README.md#experimental-protocol). Ten calls too short for energy integration.|
 |3|All five controlled comparisons|Verified|[Matched results](../README.md#controlled-comparisons). Agent comparison measures a two-role reviewer and developer. NF4 is the tested 4-bit format.|
-|3|Repository to monitoring and audit|Verified|[Walkthrough](demo/DevMind-silent.mp4), [workflow evidence](evidence/workflow.json), [public repository](evidence/repository.json)|
+|3|Repository to monitoring and audit|Verified|[Walkthrough](demo/DevMind-5min.mp4), [workflow evidence](evidence/workflow.json), [public repository](evidence/repository.json)|
 |4|GitHub and complete Markdown report|Verified|[Submission branch](https://github.com/mohamediliasskaddar/DevMind/tree/submission/verified), [root report](../README.md)|
 |4|Five students per team|Verified|The [team roster](../README.md#team-and-scope) lists the five confirmed names.|
-|4|Playable demonstration of at most five minutes|Verified|[Silent recording](demo/DevMind-silent.mp4), [French script](demo/lecture-fr.pdf), [run and test output](evidence/silent.json), [playback checks](evidence/verification.md)|
+|4|Playable demonstration of at most five minutes|Verified|[Silent recording](demo/DevMind-5min.mp4), [French script](demo/lecture-fr-5min.pdf), [run and test output](evidence/demo-5min.json), [playback checks](evidence/verification.md)|
 |4|1 January 2027 deadline|Verified for repository delivery|Branch publication recorded on 31 December 2026. No university portal receipt is claimed.|
+
+## Additional project controls
+
+|Request|Verdict|Evidence|
+|---|---|---|
+|Select a local folder and confirm files|Verified|[Browser exercise](../scripts/browser_tasks.py), [validation and isolation tests](../backend/tests/test_local_tasks.py)|
+|Choose among ten independent tasks with parameters|Verified|[Catalog](../frontend/src/pages/Projects/AdapterTasks.tsx), [live routes](evidence/adapter-tasks.json)|
+|Persist and reopen each analysis|Verified|[Restart comparison](../scripts/live_tasks.py), [observations](evidence/adapter-tasks.json)|
+|Display structured proposals visually|Verified|[Result renderer](../frontend/src/components/ResultView.tsx), [browser check](../scripts/browser_tasks.py)|
+|Keep the full pipeline optional|Verified|[One-call tasks](../backend/agents/adapter_tasks.py), [multi-agent demonstration](demo/DevMind-5min.mp4)|
 
 ## Supplementary reproducibility limit
 
