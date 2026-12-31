@@ -1,0 +1,79 @@
+{
+  "run_id": "8f375137-3e4f-42fd-b789-296bd281d5b5",
+  "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+  "status": "completed",
+  "source": "postage fixture",
+  "snapshot": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+  "step_usage": [
+    {
+      "step": "stage1",
+      "agent": "code_analysis",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "d4a506e035bfdb35a7e846a0c735b83818f45bf7cbef8189a141e09430a7aeee",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 104,
+      "completion_tokens": 73,
+      "status": "completed",
+      "attempt": 1,
+      "http": 200,
+      "latency_ms": 24918,
+      "telemetry": {
+        "timestamp": "2026-12-31T17:41:13.919979+00:00",
+        "adapter": "stage1",
+        "latency_s": 24.484108,
+        "ttft_s": 0.6173158179999518,
+        "tokens_in": 104,
+        "tokens_out": 73,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.367539882659912,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "b55c056d829be9f0480b57cbc77883702bd7aa06fe789139960f67b3a1553641",
+        "prompt_sha256": "aa648acd55b824000ece64759f065cc0f79efe82abd172867efd392d804f20e8"
+      }
+    }
+  ],
+  "errors": [],
+  "audit_summary": {
+    "available": true,
+    "event_count": 12
+  },
+  "commit": "73f17dc4b39bc16f8e90160d89367e3b71ce5af5",
+  "semgrep_available": true,
+  "trace": [
+    {
+      "id": "98f388a2-5ac5-4876-90e8-b6880719b37a",
+      "run_id": "8f375137-3e4f-42fd-b789-296bd281d5b5",
+      "agent": "ingest",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": null,
+      "prompt_version": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "started_at": "2026-12-31T17:41:05.797039",
+      "finished_at": "2026-12-31T17:41:06.021203",
+      "created_at": "2026-12-31T17:41:05"
+    },
+    {
+      "id": "086bd736-3057-4f47-bc59-cb94e88135be",
+      "run_id": "8f375137-3e4f-42fd-b789-296bd281d5b5",
+      "agent": "code_analysis",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "prompt_tokens": 104,
+      "completion_tokens": 73,
+      "latency_ms": 24918,
+      "started_at": "2026-12-31T17:41:06.042026",
+      "finished_at": "2026-12-31T17:41:38.372815",
+      "created_at": "2026-12-31T17:41:06"
+    }
+  ]
+}

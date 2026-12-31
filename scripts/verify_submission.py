@@ -94,7 +94,33 @@ def check_individual(revision, t2):
     assert roles["devops"]["gate"] == quality["gate"]["status"] == "fail"
 
 
+def check_install_and_archive():
+    from evaluation.check_kaggle import DIGEST
+
+    artifact = read("kaggle")
+    assert artifact["version"] == 3 and artifact["source_sha256"] == DIGEST
+    archive = json.loads((root / "handoff/provenance.json").read_bytes())["evaluations"]
+    slices = artifact["slices"]
+    assert len(slices) == 6 and sum(s["rows"] for s in slices.values()) == 200
+    for name, entry in slices.items():
+        original = archive["kaggle-v3/" + name]
+        assert entry["rows"] == original["n"]
+        assert entry["sha256"] == original["sha256"]
+        if name.startswith("eval_t3"):
+            assert entry["rescored_cause_correct"] == original["cause_ok"]["positive"]
+    install = read("clean-install")
+    assert not install["errors"] and install["semgrep_available"]
+    assert install["status"] == "completed" and install["revision"] == read("workflow")["revision"]
+    (call,) = install["step_usage"]
+    assert call["telemetry"]["mock"] is False and call["http"] == 200
+    (step,) = [row for row in install["trace"] if row["agent"] == "code_analysis"]
+    assert step["run_id"] == install["run_id"]
+    for key in ("latency_ms", "prompt_tokens", "completion_tokens"):
+        assert step[key] == call[key] and step[key] > 0
+
+
 def main():
+    check_install_and_archive()
     full = read("workflow")
     check_decision()
     check_individual(full["revision"], check_checkpoints())
@@ -143,7 +169,9 @@ def main():
     assert json.loads((root / "frontend/public/study.json").read_text()) == json.loads(
         (root / "evaluation/results/summary.json").read_text()
     )
-    print("Verified checkpoint identity, fixture, traces, decision, handoffs, export, gates, browser, video digest and dashboard")
+    print(
+        "Verified checkpoint identity, fixture, traces, decision, handoffs, export, gates, browser, video digest and dashboard"
+    )
 
 
 if __name__ == "__main__":

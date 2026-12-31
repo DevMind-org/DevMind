@@ -14,15 +14,15 @@ The lowest measured peak GPU footprint for the nine-task suite was 816 MiB with 
 
 ### Team and scope
 
-The assignment specifies five students. Three contributors are confirmed. Two names and their contributions remain unverified and are intentionally omitted pending team confirmation.
+The five students on the DevMind team are
 
-|Contributor|Traceable work|
-|---|---|
-|Badr Berqia|Dashboard identity and project integration, adapter installation and runtime, Semgrep provenance, test validation and monitoring. See [62316b9](https://github.com/mohamediliasskaddar/DevMind/commit/62316b9), [180fba9](https://github.com/mohamediliasskaddar/DevMind/commit/180fba9) and [943a9f2](https://github.com/mohamediliasskaddar/DevMind/commit/943a9f2).|
-|Mohamed Iliass Kaddar|Static checks, quality reporting, local GitHub suggestions, Markdown exports and repository CI. See [ea54cd6](https://github.com/mohamediliasskaddar/DevMind/commit/ea54cd6), [09d5334](https://github.com/mohamediliasskaddar/DevMind/commit/09d5334) and [1046d26](https://github.com/mohamediliasskaddar/DevMind/commit/1046d26).|
-|Imane (imanelujen)|DevOps dataset, fine-tuning, evaluation and adapter handoff. See [training record](handoff/STATUS_devops_agent.md) and [82748cb](https://github.com/mohamediliasskaddar/DevMind/commit/82748cb).|
+- Badr Berqia
+- Mohamed Iliass Kaddar
+- Imane (imanelujen)
+- Mehdi Laghrissi
+- Bahaddou Douaa
 
-The submission branch adds AI-assisted integration, tests, a controlled study, this report and the recording. Attribution above reflects the earlier history and handoffs. Student authorship of individual new changes cannot be inferred from the local Git identity.
+This submission combines the team's earlier implementation and model handoffs with AI-assisted integration, testing, experimental work, reporting and video production. The [verification record](docs/evidence/verification.md) identifies the tested revisions and distinguishes the earlier results from the new measurements.
 
 ## Installation and first run
 
@@ -92,7 +92,7 @@ The AST score starts at one per function and adds one per if, loop, conditional 
 
 [The manifest](handoff/models.yaml) lists ranks, scaling, prompt contracts and weight hashes. The [adapter release](https://github.com/mohamediliasskaddar/DevMind/releases/tag/adapters-v1.0.0) downloaded and passed verification in a fresh model directory. Its ZIP SHA-256 was `1d7515ad7552c4314d901b685c9b3ff49a1d11c92fe34f9398bb57298d1efcd3`. The installer checks each pair before installation. It does not overwrite existing weights. Run `python scripts/fetch_adapters.py --model-root .devmind/release` followed by the same command with `--verify` to check all ten. Set `SLM_MODEL_ROOT` to that root if using a nondefault location.
 
-**Prior work.** The team's Unsloth 4-bit Qwen2.5-Coder 3B adapters cover architecture, dependency analysis, remediation, API descriptions, testing tasks and DevOps. [Archive evidence](handoff/provenance.json) includes Unsloth cards and T1–T4 trainer states ending at steps 112, 136, 78 and 80 after two epochs. Recounting supplied T3 flags gives 39/40 correct cause fields versus 0/40 for base. That measures the supplied flags. It does not establish patch correctness. See [analysis](handoff/evals/analysis.md), [tests](handoff/evals/test-generation.md) and [T2 variants](handoff/evals/comparison_t2.md).
+**Prior work.** The team's Unsloth 4-bit Qwen2.5-Coder 3B adapters cover architecture, dependency analysis, remediation, API descriptions, testing tasks and DevOps. [Archive evidence](handoff/provenance.json) includes Unsloth cards and T1–T4 trainer states ending at steps 112, 136, 78 and 80 after two epochs. We recovered the public [Kaggle evaluation notebook, version 3](https://www.kaggle.com/code/laghrissimehdi/notebook0e0bde509a) and checked its six jobs against 200 archived response records. The paired slices agree on index, repository, language and available gold fields. The records do not contain enough information to prove identical full prompts. In the 80 T3 responses, [independent rescoring](docs/evidence/kaggle.json) found the correct cause in 39/40 adapter responses and 0/40 base responses. Each recomputed label matched the archived flag. This metric measures cause identification on synthetic tracebacks. Patch correctness requires execution. See [analysis](handoff/evals/analysis.md), [tests](handoff/evals/test-generation.md) and [T2 variants](handoff/evals/comparison_t2.md).
 
 **Which checkpoints were served?** The [registry](handoff/models.yaml) and [archived trainer states](handoff/provenance.json) identify the release by SHA-256. All four use 4-bit Qwen, LoRA rank 16, alpha 16, zero dropout and a logged batch size of one. The target projections are Q, K, V, O, up, down and gate. The largest logged learning rates range from 0.000198 to 0.000200 when rounded to six decimals. Each published weight file matches an earlier checkpoint with lower recorded evaluation loss. The training logs do not establish why those checkpoints were chosen.
 
@@ -103,7 +103,9 @@ The AST score starts at one per function and adds one per if, loop, conditional 
 |T3|75|0.025189|78|0.025220|
 |T4|50|0.264560|80|0.264687|
 
-For holders of the original handoff, `python -m evaluation.provenance ARCHIVE_DIR RAW_EVAL_DIR` recounts eleven result files and reads the eight checkpoint states and weight digests without executing serialized training code. The [submission check](scripts/verify_submission.py) compares them to the registry and the T2 evaluation records. A separate [history check](evaluation/check_history.py) verified proportions and Wilson intervals for six earlier 164-problem HumanEval and HumanEval+ summaries. These aggregate checks cannot recover missing generations or establish equivalence to the new study. The private summaries are excluded from this repository.
+For holders of the original handoff, `python -m evaluation.provenance ARCHIVE_DIR RAW_EVAL_DIR` recounts eleven result files and reads the eight checkpoint states and weight digests without executing serialized training code. The [submission check](scripts/verify_submission.py) compares them to the registry and the T2 evaluation records. For the [Kaggle check](evaluation/check_kaggle.py), save the [public notebook API response](https://api.kaggle.com/v1/kernels/pull/laghrissimehdi/notebook0e0bde509a) locally and run `python -m evaluation.check_kaggle NOTEBOOK_JSON RAW_EVAL_DIR/kaggle-v3` with the original six evaluation files. The checker pins version 3 by digest and never executes the notebook. Each job used up to six examples per batch. No per-example TTFT was available. This was a retrospective rescore without new inference.
+
+A separate [history check](evaluation/check_history.py) verified proportions and Wilson intervals for six earlier 164-problem HumanEval and HumanEval+ summaries. These aggregate checks cannot recover missing generations or establish equivalence to the new study. The private summaries are excluded from this repository.
 
 The [DevOps record](handoff/STATUS_devops_agent.md) reports repository-based splitting with 859 train, 152 validation and 109 test chats. V1 used rank 16, alpha 16, learning rate 0.0002, two epochs, 2,048-token sequences, packing and response-only loss. The team reports diagnosis micro-F1 of 0.54 versus 0.28 for a prompted baseline and 0.40 for the frequency baseline. Dockerfile repair did not improve, so the lab uses base for that route. V2 is experimental. Original private notebooks, complete splits and redistribution permissions were unavailable for independent reconstruction. Archive metadata and re-evaluation of released weights are distinct from retraining those original adapters.
 
