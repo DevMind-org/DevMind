@@ -23,10 +23,10 @@ Checked against the four pages of *Efficient Small Language Models for Intellige
 |3|Correctness, pass@k, test pass rate, coverage, detection precision, recall, F1, quality, vulnerability, compile, execution and error|Verified|[Scorer](../evaluation/score.py), [grades](../evaluation/results/grades.json), [tables](../evaluation/results/tables.md). Task error and [unsupported path rate](../README.md#what-happened-in-the-application) have separate denominators.|
 |3|Latency, TTFT, throughput, CPU and GPU memory, input and output, cost, measurable energy|Verified|[Instrumented results](../evaluation/results/tables.md), [measurement boundaries](../README.md#experimental-protocol). Ten calls too short for energy integration.|
 |3|All five controlled comparisons|Verified|[Matched results](../README.md#controlled-comparisons). Agent comparison measures a two-role reviewer and developer. NF4 is the tested 4-bit format.|
-|3|Repository to monitoring and audit|Verified|[Walkthrough](demo/DevMind.mp4), [workflow evidence](evidence/workflow.json), [public repository](evidence/repository.json)|
+|3|Repository to monitoring and audit|Verified|[Walkthrough](demo/DevMind-silent.mp4), [workflow evidence](evidence/workflow.json), [public repository](evidence/repository.json)|
 |4|GitHub and complete Markdown report|Verified|[Submission branch](https://github.com/mohamediliasskaddar/DevMind/tree/submission/verified), [root report](../README.md)|
 |4|Five students per team|Verified|The [team roster](../README.md#team-and-scope) lists the five confirmed names.|
-|4|Playable demonstration of at most five minutes|Verified|[Recording](demo/DevMind.mp4), [transcript](demo/script.md), [playback checks](evidence/verification.md)|
+|4|Playable demonstration of at most five minutes|Verified|[Silent recording](demo/DevMind-silent.mp4), [French script](demo/lecture-fr.pdf), [run and test output](evidence/silent.json), [playback checks](evidence/verification.md)|
 |4|1 January 2027 deadline|Verified for repository delivery|Branch publication recorded on 31 December 2026. No university portal receipt is claimed.|
 
 ## Supplementary reproducibility limit

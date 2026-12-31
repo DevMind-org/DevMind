@@ -1,0 +1,338 @@
+[
+  {
+    "chapter": 1,
+    "title": "Connexion",
+    "caption": "Connexion avec un compte de démonstration",
+    "duration": 11,
+    "voice": "Je me connecte à DevMind. Nous allons suivre un projet Python, depuis sa création jusqu’au rapport de vérification.",
+    "source": "launch.webm",
+    "start": 1.23,
+    "clip": 11
+  },
+  {
+    "chapter": 1,
+    "title": "Accueil",
+    "caption": "Le tableau de bord regroupe les projets et leurs exécutions.",
+    "duration": 5,
+    "voice": "Depuis le tableau de bord, j’ouvre la création de projet.",
+    "source": "launch.webm",
+    "start": 12.23,
+    "clip": 5
+  },
+  {
+    "chapter": 2,
+    "title": "Nouveau projet",
+    "caption": "Deux sources disponibles, un exemple local ou un dépôt GitHub.",
+    "duration": 9,
+    "voice": "Je peux indiquer une adresse GitHub. Ici, je crée un projet local que j’appelle Livraison Express.",
+    "source": "launch.webm",
+    "start": 17.23,
+    "clip": 9
+  },
+  {
+    "chapter": 2,
+    "title": "Projet local",
+    "caption": "Le projet est créé. Aucune analyse n’a encore été lancée.",
+    "duration": 5,
+    "voice": "Les compteurs sont encore vides. J’ouvre la page de vérification.",
+    "source": "launch.webm",
+    "start": 26.23,
+    "clip": 5
+  },
+  {
+    "chapter": 3,
+    "title": "Configuration",
+    "caption": "Sept agents, un modèle local et des tests isolés dans Docker.",
+    "duration": 10,
+    "voice": "Je sélectionne le modèle spécialisé T2 pour les tests. Je garde la demande d’approbation activée, puis je lance les sept agents.",
+    "source": "launch.webm",
+    "start": 31.23,
+    "clip": 10
+  },
+  {
+    "chapter": 3,
+    "title": "Code source",
+    "caption": "À partir de 50, les frais de livraison doivent être nuls.",
+    "duration": 12,
+    "voice": "Voici la fonction à vérifier. Pour les commandes de cinquante ou plus, la livraison est gratuite. Le code utilise pourtant une comparaison strictement supérieure.",
+    "source": "code-sheet.png"
+  },
+  {
+    "chapter": 3,
+    "title": "Exécution",
+    "caption": "Analyse terminée. La revue démarre. Attentes raccourcies.",
+    "duration": 5,
+    "voice": "LangGraph transmet les résultats de l’analyse à l’agent de revue.",
+    "source": "launch.webm",
+    "start": 71.6,
+    "clip": 5
+  },
+  {
+    "chapter": 3,
+    "title": "Exécution",
+    "caption": "La revue est terminée. Le modèle prépare les tests.",
+    "duration": 4,
+    "voice": "La revue terminée, le modèle prépare les tests.",
+    "source": "launch.webm",
+    "start": 139.5,
+    "clip": 4
+  },
+  {
+    "chapter": 3,
+    "title": "Exécution",
+    "caption": "Les tests ont détecté un échec. Le diagnostic commence.",
+    "duration": 4,
+    "voice": "Un test échoue. Le débogage commence.",
+    "source": "launch.webm",
+    "start": 176.4,
+    "clip": 4
+  },
+  {
+    "chapter": 3,
+    "title": "Exécution",
+    "caption": "Le diagnostic est terminé. La documentation est en cours.",
+    "duration": 5,
+    "voice": "Le contrôle qualité est calculé. L’agent de documentation commence son travail.",
+    "source": "launch.webm",
+    "start": 210.5,
+    "clip": 5
+  },
+  {
+    "chapter": 3,
+    "title": "Exécution",
+    "caption": "La documentation est prête. DevOps analyse l’échec des tests.",
+    "duration": 4,
+    "voice": "DevOps reçoit les résultats et prépare son diagnostic.",
+    "source": "launch.webm",
+    "start": 276.26,
+    "clip": 4
+  },
+  {
+    "chapter": 3,
+    "title": "Premier bilan",
+    "caption": "La suite complète détecte un défaut, puis valide le correctif sur une copie.",
+    "duration": 11,
+    "voice": "La couverture atteint cent pour cent. Pourtant, un défaut subsiste. Sur la copie corrigée, les onze tests réussissent.",
+    "source": "launch.webm",
+    "start": 283.73,
+    "clip": 6.5
+  },
+  {
+    "chapter": 3,
+    "title": "Approbation",
+    "caption": "Une décision humaine est requise avant la compilation isolée.",
+    "duration": 9,
+    "voice": "Je peux refuser ou approuver cette opération. Ici, j’autorise uniquement une compilation dans un conteneur temporaire.",
+    "source": "launch.webm",
+    "start": 289.61,
+    "clip": 6.25
+  },
+  {
+    "chapter": 3,
+    "title": "Aperçu",
+    "caption": "Compilation réussie. Aucun déploiement externe.",
+    "duration": 6,
+    "voice": "La compilation réussit. Rien n’a été publié et le contrôle qualité reste bloqué.",
+    "source": "launch.webm",
+    "start": 295.58,
+    "clip": 4
+  },
+  {
+    "chapter": 4,
+    "title": "Analyse",
+    "caption": "Trois fichiers Python et deux problèmes de documentation.",
+    "duration": 11,
+    "voice": "J’ouvre le détail des résultats. L’analyse recense les fonctions et signale deux problèmes de documentation, avec le fichier et la ligne concernés.",
+    "source": "inspect.webm",
+    "start": 9.62,
+    "clip": 9.55
+  },
+  {
+    "chapter": 4,
+    "title": "Revue IA",
+    "caption": "Les suggestions du modèle doivent être confrontées au code.",
+    "duration": 10,
+    "voice": "L’agent de revue repère le problème de seuil. Il se trompe aussi sur un commentaire manquant. Vérifions le comportement avec des tests.",
+    "source": "inspect.webm",
+    "start": 23.27,
+    "clip": 6.25
+  },
+  {
+    "chapter": 5,
+    "title": "Génération",
+    "caption": "Le modèle propose trois tests. DevMind ajoute l’import pytest manquant.",
+    "duration": 11,
+    "voice": "DevMind ajoute l’import de pytest oublié par T2. Aux trois tests du modèle s’ajoutent sept cas couvrant les fonctions, l’intégration, l’API et la régression.",
+    "source": "gen-sheet.png"
+  },
+  {
+    "chapter": 5,
+    "title": "Tests existants",
+    "caption": "Un seul test initial couvre 3 des 17 instructions.",
+    "duration": 9,
+    "voice": "Au départ, un seul test réussit. Il vérifie une livraison payante et couvre environ dix-huit pour cent du code.",
+    "source": "inspect.webm",
+    "start": 33.02,
+    "clip": 9
+  },
+  {
+    "chapter": 5,
+    "title": "Échec observé",
+    "caption": "Le cas limite échoue. Le programme facture 5 au lieu de 0.",
+    "duration": 12,
+    "voice": "Voici la sortie de pytest dans Docker. Dix tests passent. Celui qui vérifie la gratuité à cinquante échoue. Le service facture encore cinq.",
+    "source": "combined-sheet.png"
+  },
+  {
+    "chapter": 5,
+    "title": "Diagnostic",
+    "caption": "Le modèle propose de changer le test. Le contrat impose de le conserver.",
+    "duration": 11,
+    "voice": "Le modèle propose de modifier la valeur attendue. Cette suggestion masquerait le défaut. Nous conservons donc le test et revenons à la règle métier.",
+    "source": "inspect.webm",
+    "start": 46.58,
+    "clip": 9.55
+  },
+  {
+    "chapter": 5,
+    "title": "Correctif",
+    "caption": "Le seuil devient inclusif sur une copie isolée du code.",
+    "duration": 10,
+    "voice": "Le correctif prévu pour cet exemple remplace supérieur par supérieur ou égal. Il est appliqué à une copie temporaire. Le dépôt reste intact.",
+    "source": "diff-sheet.png"
+  },
+  {
+    "chapter": 5,
+    "title": "Vérification",
+    "caption": "Les 11 tests réussissent sur la copie corrigée.",
+    "duration": 10,
+    "voice": "Je relance exactement les mêmes tests. Les onze réussissent, y compris le test de régression qui échouait avant la modification.",
+    "source": "repaired-sheet.png"
+  },
+  {
+    "chapter": 6,
+    "title": "Qualité",
+    "caption": "La version originale reste bloquée malgré la réussite de la copie.",
+    "duration": 9,
+    "voice": "La version originale reste bloquée. Le succès de la copie corrigée ne suffit pas pour autoriser sa livraison.",
+    "source": "inspect.webm",
+    "start": 60,
+    "clip": 6.25
+  },
+  {
+    "chapter": 6,
+    "title": "Documentation",
+    "caption": "L’agent prépare un brouillon de README pour le service.",
+    "duration": 11,
+    "voice": "L’agent de documentation génère un brouillon de README. Il décrit le service et son fonctionnement. La sortie atteint la limite de longueur et doit être relue.",
+    "source": "inspect.webm",
+    "start": 69.55,
+    "clip": 9.55
+  },
+  {
+    "chapter": 6,
+    "title": "DevOps",
+    "caption": "L’échec des tests bloque la mise en production.",
+    "duration": 10,
+    "voice": "L’agent DevOps identifie un échec des tests et recommande de revoir la modification, puis de relancer l’intégration continue avant toute publication.",
+    "source": "inspect.webm",
+    "start": 82.87,
+    "clip": 6.25
+  },
+  {
+    "chapter": 6,
+    "title": "GitHub Actions",
+    "caption": "Les contrôles de la plateforme sont distincts de ceux du projet analysé.",
+    "duration": 9,
+    "voice": "Sur DevMind lui-même, les contrôles GitHub du frontend et du backend passent, avec deux cent quatorze tests réussis.",
+    "source": "ci-sheet.png"
+  },
+  {
+    "chapter": 7,
+    "title": "Audit",
+    "caption": "L’historique conserve les décisions et les opérations.",
+    "duration": 5,
+    "voice": "Le journal d’audit conserve la trace des opérations et des décisions.",
+    "source": "inspect.webm",
+    "start": 92.75,
+    "clip": 5
+  },
+  {
+    "chapter": 7,
+    "title": "Traçabilité",
+    "caption": "Chaque appel conserve son modèle, ses jetons et sa durée.",
+    "duration": 9,
+    "voice": "La trace détaille les six appels au modèle. Le septième agent applique des règles de qualité déterministes.",
+    "source": "inspect.webm",
+    "start": 100.31,
+    "clip": 6
+  },
+  {
+    "chapter": 7,
+    "title": "Suivi LLMOps",
+    "caption": "Exemple local, inférence réelle. 1 616 jetons en entrée et 884 en sortie.",
+    "duration": 10,
+    "voice": "Pour notre exemple local, LLMOps affiche mille six cent seize jetons en entrée et huit cent quatre-vingt-quatre en sortie.",
+    "source": "monitor.webm",
+    "start": 4.62,
+    "clip": 8.15
+  },
+  {
+    "chapter": 8,
+    "title": "Expériences",
+    "caption": "Qwen 0,5B en 4 bits utilise moins de mémoire, mais son score diminue.",
+    "duration": 8,
+    "voice": "L’étude compare Qwen, Phi et Llama. Sur le petit Qwen, la quantification réduit la mémoire et la précision.",
+    "source": "monitor.webm",
+    "start": 17.02,
+    "clip": 4.42
+  },
+  {
+    "chapter": 8,
+    "title": "Spécialisation",
+    "caption": "T2 détecte une mutation dans deux essais sur quatre. La base n’en détecte aucune.",
+    "duration": 8,
+    "voice": "Deux suites sur quatre détectent un défaut avec T2. Aucune ne le détecte avec le modèle de base.",
+    "source": "monitor.webm",
+    "start": 22.48,
+    "clip": 4.42
+  },
+  {
+    "chapter": 8,
+    "title": "Entraînement",
+    "caption": "QLoRA sur 16 exemples, puis évaluation sur 8 cas distincts.",
+    "duration": 10,
+    "voice": "Nous avons aussi entraîné un petit adaptateur QLoRA sur seize exemples. Sur huit cas distincts, le score reste à cinquante pour cent.",
+    "source": "monitor.webm",
+    "start": 27.91,
+    "clip": 4.42
+  },
+  {
+    "chapter": 8,
+    "title": "Optimisation",
+    "caption": "Sur huit essais, le prompt compact passe de 62,5 % à 75 % de réussite.",
+    "duration": 8,
+    "voice": "Sur huit essais, le prompt compact réussit six fois, contre cinq pour le prompt standard.",
+    "source": "monitor.webm",
+    "start": 33.36,
+    "clip": 4.42
+  },
+  {
+    "chapter": 8,
+    "title": "Export",
+    "caption": "Le rapport Markdown rassemble les résultats et les décisions.",
+    "duration": 7,
+    "voice": "Je télécharge enfin le rapport Markdown associé à cette exécution.",
+    "source": "inspect.webm",
+    "start": 106.6,
+    "clip": 5.2
+  },
+  {
+    "chapter": 8,
+    "title": "Résultat final",
+    "caption": "Code vérifié, défaut reproduit et correctif validé sur une copie.",
+    "duration": 9,
+    "voice": "Le rapport conserve les preuves. DevMind aide à corriger les défauts, et le développeur garde la décision finale.",
+    "source": "report-sheet.png"
+  }
+]

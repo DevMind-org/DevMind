@@ -119,7 +119,46 @@ def check_install_and_archive():
         assert step[key] == call[key] and step[key] > 0
 
 
+def check_presentation():
+    demo = root / "docs/demo"
+    assert digest(demo / "DevMind-silent.mp4") == (
+        "538c62028d86f5f77c5e3849ff7c4cb37339169cc20afc80622736a27c071a97"
+    )
+    assert (demo / "lecture-fr.pdf").read_bytes().startswith(b"%PDF")
+    script = (demo / "lecture-fr.md").read_text(encoding="utf8")
+    rows = json.loads((demo / "silent-scenes.json").read_bytes())
+    assert len(rows) == 35
+    elapsed = 0
+    for scene in rows:
+        assert scene["duration"] > 0
+        start = f"{elapsed // 60:02}:{elapsed % 60:02}"
+        elapsed += scene["duration"]
+        stop = f"{elapsed // 60:02}:{elapsed % 60:02}"
+        assert f"{start} – {stop} · {scene['title']}" in script and scene["voice"] in script
+    assert elapsed == 297
+    run = read("silent")
+    assert not run["deployment"]["published"] and run["deployment"]["status"] == "pass"
+    assert run["gate"]["status"] == "fail"
+    assert all(not capture["errors"] for capture in run["browser"].values())
+    export = folder / "silent-export.md"
+    assert digest(export) == run["export_sha256"]
+    text = export.read_text(encoding="utf8")
+    assert run["run_id"] in text and run["revision"] in text
+    assert len(run["step_usage"]) == 6
+    for c in run["step_usage"]:
+        assert c["telemetry"]["mock"] is False and c["http"] == 200
+        assert c["input_sha256"] in text
+    for key, counts in {"existing": (1, 0), "combined": (10, 1), "repaired": (11, 0)}.items():
+        result = run["tests"][key]
+        assert (result["passed"], result["failed"]) == counts
+        assert result["stdout"].count(" PASSED") == counts[0]
+        assert result["stdout"].count(" FAILED") == counts[1]
+        assert result["exit_code"] == counts[1]
+    assert all(job["conclusion"] == "success" for job in run["ci"]["jobs"])
+
+
 def main():
+    check_presentation()
     check_install_and_archive()
     full = read("workflow")
     check_decision()

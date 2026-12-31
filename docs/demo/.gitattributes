@@ -1,3 +1,4 @@
 # Keep small submission assets playable directly from a normal checkout.
 *.mp4 -filter -diff -merge -text
 *.png -filter -diff -merge -text
+lecture-fr.pdf -filter -diff -merge -text

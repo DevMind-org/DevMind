@@ -2,7 +2,7 @@
 
 **Built with Qwen** · LSI 2026 · Experimental report and submission · 31 December 2026
 
-[Download the 4 min 53 s demo](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind.mp4) · [MP4 in this checkout](docs/demo/DevMind.mp4) · [Timed transcript](docs/demo/script.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
+[Watch the silent walkthrough · 4 min 57 s](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind-silent.mp4) · [Local MP4](docs/demo/DevMind-silent.mp4) · [French voice-over script (PDF)](docs/demo/lecture-fr.pdf) · [Text with timestamps](docs/demo/lecture-fr.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
 
 ## Can a small model help on one laptop?
 
@@ -260,11 +260,19 @@ python scripts/live_check.py review
 python scripts/live_check.py github
 ~~~
 
-The [film editor](scripts/film.py) uses the original local recordings and [scene timings](docs/demo/scenes.json). Rendering requires Windows PowerShell, Microsoft Zira and updated markers for a new capture. The published MP4 is self-contained.
+### Presentation recording
+
+The [silent walkthrough](docs/demo/DevMind-silent.mp4) follows a fresh account signing in, creating the local *Livraison Express* project, selecting the fine-tuned T2 adapter and running all seven agents. It shows the original failure, repeated pytest runs, the proposed change, the isolated preview, the model trace, evaluation and the [downloaded report](docs/evidence/silent-export.md). French captions identify the steps. The [35 timed passages](docs/demo/lecture-fr.md) are intended for a later voice recording. The MP4 has no audio stream.
+
+[Run 7b696050](docs/evidence/silent.json) used the same fixture as the first recording, with 1,616 input and 884 output tokens, 230.061 seconds of cumulative model request time and 30 audit events. The example project used real model and tool calls. Long waits were cut, and some frames are held for reading. Code, test output and CI panels show excerpts from the original source, isolated reruns and [DevMind CI](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53010875424). The code stayed unchanged on the host. The local sample's failed release gate is separate from the successful DevMind build.
+
+To record a new take on the test ports above, use Python with the project dependencies for verification and a browser environment with Playwright, Chromium and imageio-ffmpeg for capture and editing. Start from a clean recording directory. Run `python scripts/record_silent.py launch`, `python -m scripts.check_silent`, then `python scripts/record_silent.py inspect` and `python scripts/record_silent.py monitor`. Launch performs a scripted approval of the local compile check. Use a disposable local account only. For a new edit, update [scene timings and captions](docs/demo/silent-scenes.json) to match the new footage and results, copy the CI field of [the evidence](docs/evidence/silent.json) to `.devmind/silent/ci.json` for the same recorded build or supply equivalent verified job data, and run `python scripts/film_silent.py`. The editor checks the export against the API. Local credentials and raw recordings remain outside Git.
+
+The earlier [English walkthrough](docs/demo/DevMind.mp4) has a separate [transcript](docs/demo/script.md). The [film editor](scripts/film.py) uses the original local recordings and [scene timings](docs/demo/scenes.json). Rendering requires Windows PowerShell, Microsoft Zira and updated markers for a new capture. The published MP4 is self-contained.
 
 ## What happened in the application
 
-[The browser run](docs/evidence/workflow.json) used the [postage example](examples/postage/) and the original team T2 weights. The project has four functions in three files. AST rules flagged two documentation problems. Semgrep ran and reported zero findings. All six model calls returned validated responses. The trace recorded 1,602 input and 884 output tokens, 323.813 seconds of cumulative request time including loading and screening, and 31 audit events. The quality role is deterministic. Completion of the workflow does not imply permission to release.
+[The first recorded browser run](docs/evidence/workflow.json) used the [postage example](examples/postage/) and the original team T2 weights. The project has four functions in three files. AST rules flagged two documentation problems. Semgrep ran and reported zero findings. All six model calls returned validated responses. The trace recorded 1,602 input and 884 output tokens, 323.813 seconds of cumulative request time including loading and screening, and 31 audit events. The quality role is deterministic. Completion of the workflow does not imply permission to release.
 
 |Step on revision `0b97e55554d8…`|Pass|Fail|Skip / errors / collection errors|Executed statements|Result|
 |---|---:|---:|---|---:|---|
