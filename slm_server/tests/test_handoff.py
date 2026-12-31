@@ -82,7 +82,8 @@ def test_shared_runtime_routes_and_decoding(monkeypatch, tmp_path):
         active = None
 
         @classmethod
-        def from_pretrained(cls, model, device_map):
+        def from_pretrained(cls, model, device_map, revision):
+            assert revision == REGISTRY["base_revision"]
             loads.append((model, device_map))
             return cls()
 
@@ -124,7 +125,7 @@ def test_shared_runtime_routes_and_decoding(monkeypatch, tmp_path):
         "transformers",
         SimpleNamespace(
             AutoModelForCausalLM=Base,
-            AutoTokenizer=SimpleNamespace(from_pretrained=lambda *a: tokenizer),
+            AutoTokenizer=SimpleNamespace(from_pretrained=lambda model, revision: tokenizer if revision == REGISTRY["base_revision"] else None),
         ),
     )
     monkeypatch.setitem(sys.modules, "peft", SimpleNamespace(PeftModel=Peft))

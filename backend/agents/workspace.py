@@ -224,7 +224,9 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             report,
             "code_analysis",
             "stage1",
-            context_pack="Python repository\n"
+            context_pack="Describe the repository as one JSON object. Required fields are "
+            "languages, frameworks, services and entry_points (arrays of strings), "
+            "architecture_style, business_domain and confidence (strings).\nPython repository\n"
             + "\n".join(
                 f"{name}  " + ", ".join(s["function"] for s in scores if s["file"] == name)
                 for name in files
