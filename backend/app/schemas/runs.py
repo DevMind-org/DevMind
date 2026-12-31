@@ -31,6 +31,16 @@ HANDOFF_INPUTS = {
 }
 
 
+ADAPTER_INPUTS = {
+    **HANDOFF_INPUTS,
+    "test_generation": ("code_analysis", "review"),
+    "debug": ("test_generation",),
+    "quality": ("code_analysis", "test_generation"),
+    "documentation": ("code_analysis", "review", "test_generation", "quality"),
+    "devops": ("code_analysis", "review", "test_generation", "quality"),
+}
+
+
 class AnalysisRunCreate(BaseModel):
     """Request to start an analysis for an owned project."""
 
@@ -55,8 +65,9 @@ class AnalysisRunCreate(BaseModel):
         if self.input_handoffs is not None:
             if self.context_run_id or not self.target_agent:
                 raise ValueError("Handoffs require a target agent and no legacy context run")
+            inputs = ADAPTER_INPUTS if self.engine == "adapter" else HANDOFF_INPUTS
             for agent, selected in self.input_handoffs.items():
-                if selected is not None and agent not in HANDOFF_INPUTS[self.target_agent]:
+                if selected is not None and agent not in inputs[self.target_agent]:
                     raise ValueError(f"{self.target_agent} does not consume {agent} output")
         if self.target_agent:
             if self.prompt_option not in OPTIONS[self.target_agent]:

@@ -155,6 +155,15 @@ print('isolated')
     assert probe["passed"], probe
     broken = verify({"test_bad.py": "def bad(:"})
     assert broken["collection_errors"] == 1 and broken["failed"] == 0
+    generated = verify(
+        {"test_dm_model.py": "def test_good(): assert True\ndef test_bad(): assert False"}
+    )
+    assert generated["model_cases"] == {"passed": 1, "failed": 1}
+    missing = verify({"test_dm_model.py": "from src.service import checkout"})
+    assert missing["collection_errors"] == 1 and missing["model_cases"] == {
+        "passed": 0,
+        "failed": 0,
+    }
     skipped = verify({"test_skip.py": "import pytest\ndef test_skip(): pytest.skip('reason')"})
     assert skipped["skipped"] == 1 and skipped["passed"] == 0
 

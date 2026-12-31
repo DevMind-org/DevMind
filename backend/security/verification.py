@@ -18,6 +18,7 @@ import pytest
 status=pytest.main(['-q','--disable-warnings','--tb=short','--junitxml=.dm.xml','-p','no:cacheprovider'])
 cov.stop()
 summary={'passed':0,'failed':0,'skipped':0,'errors':0,'collection_errors':0}
+model={'passed':0,'failed':0}
 if pathlib.Path('.dm.xml').exists():
  for t in ET.parse('.dm.xml').iter('testcase'):
   key='passed'
@@ -25,6 +26,7 @@ if pathlib.Path('.dm.xml').exists():
   elif t.find('failure') is not None: key='failed'
   elif t.find('error') is not None: key='collection_errors' if int(status)==2 else 'errors'
   summary[key]+=1
+  if key in model and t.get('classname','').split('.')[0]=='test_dm_model': model[key]+=1
 detail={}
 for path in targets:
  try:
@@ -32,7 +34,7 @@ for path in targets:
   detail[path]=[len(lines)-len(missing),len(lines)]
  except Exception:
   detail[path]=None
-print('DM_RESULT='+json.dumps(dict(summary,detail=detail)))
+print('DM_RESULT='+json.dumps(dict(summary,detail=detail,model=model)))
 sys.exit(int(status))
 """
 
@@ -180,6 +182,8 @@ def verify(files):
                     for key in ("passed", "failed", "errors", "collection_errors", "skipped")
                 }
             )
+            if "test_dm_model.py" in files:
+                summary["model_cases"] = {k: int(data["model"][k]) for k in ("passed", "failed")}
             summary["lines"] = detail = data["detail"]
             if set(detail) == set(targets) and all(detail.values()):
                 covered = sum(p[0] for p in detail.values())

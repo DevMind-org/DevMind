@@ -185,6 +185,8 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
                     )
         report["inputs"] = {key: digest(value) for key, value in context.items()}
         report["inputs"].update({key: digest(data["value"]) for key, data in prior.items()})
+        if target == "quality" and "code_analysis" in prior:
+            report["inputs"]["semgrep"] = digest(prior["code_analysis"].get("scan"))
         focal = next(
             (path for path in files if not Path(path).name.startswith("test")), next(iter(files))
         )
@@ -200,6 +202,20 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             }
         )
         return json.dumps({key: json.dumps(value)[:450] for key, value in items.items()})[:2400]
+
+    def selected(state, agent):
+        return state["prior"].get(agent, {}).get("value", {})
+
+    def selected_context(state):
+        """Bound excerpts, keeping untrusted review text separate from the code."""
+        data = {}
+        if "review" in state["prior"]:
+            data["review"] = str(selected(state, "review").get("summary", ""))[:280]
+        if "quality" in state["prior"]:
+            data["quality"] = selected(state, "quality").get("status", "unavailable")
+        if "code_analysis" in state["prior"]:
+            data["analysis"] = str(selected(state, "code_analysis").get("summary", ""))[:200]
+        return data
 
     async def analyze(state):
         files = state["files"]
@@ -275,7 +291,12 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
                         ).get("functions", [])
                         if s["file"] == focal
                     ],
-                    "review_available": bool(report["review"] or state["prior"].get("review")),
+                    "review_available": bool(report["review"] or selected(state, "review")),
+                    **(
+                        {"review": selected_context(state)["review"]}
+                        if "review" in state["prior"]
+                        else {}
+                    ),
                 }
             )[:500],
         )
@@ -310,7 +331,12 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         section["generated"] = generated
         section["after"] = await run({**files, **generated}) if generated else None
         section.update(section["after"] or section["before"])
-        section["model_executed"] = "test_dm_model.py" in generated
+        section["model_submitted"] = "test_dm_model.py" in generated
+        section["model_executed"] = any(section.get("model_cases", {}).values())
+        if not url and section["model_submitted"] and section.get("collection_errors"):
+            section["contract_original"] = await run(
+                {**files, "test_dm_contract.py": generated["test_dm_contract.py"]}
+            )
         section["passed_count"] = section.get("passed")
         section["failed_count"] = section.get("failed")
         return state
@@ -354,13 +380,15 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
         return state
 
     async def quality(state):
-        tests = report["tests"]
-        critical = sum(f["severity"] in ("high", "critical") for f in report["findings"])
+        tests = report["tests"] or selected(state, "test_generation")
+        findings = report["findings"] or selected(state, "code_analysis").get("findings", [])
+        scan = report.get("semgrep") or state["prior"].get("code_analysis", {}).get("scan") or {}
+        critical = sum(str(f.get("severity", "")).lower() in ("high", "critical") for f in findings)
         status = (
             "fail"
             if critical or tests.get("status") == "fail"
             else "pass"
-            if tests.get("status") == "pass" and (report.get("semgrep") or {}).get("available")
+            if tests.get("status") == "pass" and scan.get("available")
             else "unavailable"
         )
         scores, issues = inspect_python(state["files"])
@@ -368,6 +396,8 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
             "status": status,
             "available": status != "unavailable",
             "high_or_critical": critical,
+            "tested_status": tests.get("status", "unavailable"),
+            "semgrep_available": bool(scan.get("available")),
             "max_complexity": max((x["complexity"] for x in scores), default=0),
             "debt_count": len(issues),
             "reason": "Original snapshot only. Isolated repairs do not change this gate.",
@@ -390,7 +420,8 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
                         report["tests"]
                         or state["prior"].get("test_generation", {}).get("value", {})
                     ).get("status"),
-                    "gate": (report["quality_gate"] or {}).get("status"),
+                    "gate": (report["quality_gate"] or selected(state, "quality")).get("status"),
+                    **selected_context(state),
                 }
             ),
         )
@@ -411,8 +442,12 @@ async def run_workspace(run_id, project_id, url, options, event, history, paused
                 "context": "Python 3.11 project. Run pytest on pull_request, read-only permissions.",
             }
         )
+        if evidence := selected_context(state):
+            data["prior_results"] = json.dumps(evidence)
+        gate = (report["quality_gate"] or selected(state, "quality")).get("status", "unavailable")
         report["devops"] = {
             "ci": tests.get("status", "unavailable"),
+            "quality_gate": gate,
             "guidance": "Keep release blocked until the original revision passes tests and quality checks. Review the diff, rerun CI, stage and verify health before promotion.",
             "proposal": await infer(report, "devops", "devops_v1", **data),
         }

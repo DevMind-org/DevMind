@@ -96,6 +96,16 @@ async def _apply_decision_side_effects(
         return
 
     if not approved:
+        from datetime import UTC, datetime
+
+        run.finished_at = datetime.now(UTC)
+        if (run.report or {}).get("engine") == "adapter":
+            run.report = {
+                **run.report,
+                "audit_summary": await run_service._audit_summary(
+                    getattr(request.app.state, "session_factory", SessionLocal), run.id
+                ),
+            }
         run.status = "cancelled"
         run.report = {
             **(run.report or {}),

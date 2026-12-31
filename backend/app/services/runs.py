@@ -77,6 +77,7 @@ async def create_run(
                     owner,
                     project_id=project_id,
                     output_agent=agent,
+                    output_engine=engine,
                     run_id=selected_id,
                     limit=1,
                 )
@@ -149,6 +150,7 @@ async def list_runs(
     project_id: UUID | None = None,
     limit: int = 50,
     output_agent: str | None = None,
+    output_engine: str | None = None,
     run_id: UUID | None = None,
 ) -> list[AnalysisRun]:
     """List recent runs for projects owned by the caller."""
@@ -179,6 +181,8 @@ async def list_runs(
     matches = []
     try:
         async for candidate in rows:
+            if output_engine and (candidate.report or {}).get("engine", "ollama") != output_engine:
+                continue
             if has_output(candidate, output_agent):
                 matches.append(candidate)
                 if len(matches) == limit:
@@ -405,6 +409,18 @@ async def _cancelled(session_factory: SessionFactory, run_id: UUID) -> bool:
         return run is not None and run.status == "cancelled"
 
 
+async def _record_usage(session: AsyncSession, run_id: UUID, report: dict) -> None:
+    """Persist the same attempt totals both at an approval pause and at completion."""
+    for step in await session.scalars(select(AgentStep).where(AgentStep.run_id == run_id)):
+        calls = [c for c in report.get("step_usage", []) if c["agent"] == step.agent]
+        if calls:
+            step.model = calls[0]["model"]
+            step.prompt_version = calls[0]["prompt_version"]
+            for key in ("prompt_tokens", "completion_tokens", "latency_ms"):
+                values = [c.get(key) for c in calls if c.get(key) is not None]
+                setattr(step, key, sum(values) if values else None)
+
+
 async def execute_run(
     run_id: UUID,
     project_id: UUID,
@@ -511,6 +527,9 @@ async def execute_run(
                             raise HandoffUnavailable("Source unavailable")
                         selected[agent] = {
                             "value": parent.report[OUTPUT_SECTIONS[agent]],
+                            "scan": parent.report.get("semgrep")
+                            if agent == "code_analysis"
+                            else None,
                             "revision": parent.report["revision"],
                             "snapshot": parent.report["snapshot"],
                         }
@@ -546,6 +565,9 @@ async def execute_run(
         async with session_factory() as session:
             run = await session.get(AnalysisRun, run_id)
             if run is not None and run.status != "cancelled":
+                if adapter_engine:
+                    await _record_usage(session, run_id, exc.report)
+                    exc.report["audit_summary"] = await _audit_summary(session_factory, run_id)
                 run.status = "approval_required"
                 run.report = {
                     **getattr(
@@ -607,14 +629,7 @@ async def execute_run(
         )
         run.status = final_status
         if adapter_engine:
-            for step in await session.scalars(select(AgentStep).where(AgentStep.run_id == run_id)):
-                calls = [c for c in report.get("step_usage", []) if c["agent"] == step.agent]
-                if calls:
-                    step.model = calls[0]["model"]
-                    step.prompt_version = calls[0]["prompt_version"]
-                    for key in ("prompt_tokens", "completion_tokens", "latency_ms"):
-                        values = [c.get(key) for c in calls if c.get(key) is not None]
-                        setattr(step, key, sum(values) if values else None)
+            await _record_usage(session, run_id, report)
         run.report = report
         run.finished_at = datetime.now(UTC)
         await session.commit()

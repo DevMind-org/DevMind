@@ -4,13 +4,13 @@ import {api, type AnalysisRun, type AgentStep, type Project, type TargetAgent} f
 
 const agents: Record<TargetAgent,string> = {code_analysis:"Analysis",review:"Review",test_generation:"Tests",debug:"Debug",quality:"Quality",documentation:"Documentation",devops:"DevOps"}
 const choices=Object.keys(agents) as TargetAgent[]
-const inputs:Record<TargetAgent,TargetAgent[]>={code_analysis:[],review:["code_analysis"],test_generation:["code_analysis"],debug:["test_generation"],quality:[],documentation:["code_analysis","review"],devops:["test_generation"]}
+const inputs:Record<TargetAgent,TargetAgent[]>={code_analysis:[],review:["code_analysis"],test_generation:["code_analysis","review"],debug:["test_generation"],quality:["code_analysis","test_generation"],documentation:["code_analysis","review","test_generation","quality"],devops:["code_analysis","review","test_generation","quality"]}
 const panel="rounded-xl border border-slate-200 bg-white p-5 shadow-sm"
 const button="rounded-lg bg-sky-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50 hover:bg-sky-800"
 const field="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900"
 type Counts={status:string,passed?:number,failed?:number,coverage?:number,errors?:number,skipped?:number,collection_errors?:number}
 type Usage={step:string,status:string,latency_ms:number,prompt_tokens?:number,completion_tokens?:number,telemetry?:{adapter_sha256?:string,truncated?:boolean}}
-type Result={engine:string,summary:string,status:string,paths:string[],revision:string,source:string,approval_id:string,tests:{before?:Counts,after?:Counts,model_executed?:boolean,normalization?:string},fixes:{rerun?:Counts},step_usage:Usage[],quality_gate:{status:string},deployment?:{status:string},errors:{step:string,message:string}[]}
+type Result={engine:string,summary:string,status:string,paths:string[],revision:string,source:string,approval_id:string,tests:{before?:Counts,after?:Counts,contract_original?:Counts,model_submitted?:boolean,model_executed?:boolean,model_cases?:{passed:number,failed:number},normalization?:string},fixes:{rerun?:Counts,contract_rerun?:Counts},step_usage:Usage[],quality_gate:{status:string},deployment?:{status:string},errors:{step:string,message:string}[]}
 
 function Score({title,value}:{title:string,value?:Counts}){
   return <section className="rounded-lg bg-slate-50 p-4">
@@ -97,7 +97,7 @@ export default function Verification(){
           const r=await api().startWorkspace(project.id,target,preview,sources,route)
           setRuns(prev=>[r,...prev.filter(x=>x.id!==r.id)]);select(project.id,r.id)
         })}>{active?"Running…":target?"Run agent":"Run workflow"}</button>
-        {target&&inputs[target].map(id=><label key={id}>{agents[id]} input<select className={field} value={sources[id]??""} onChange={e=>link({...sources,[id]:e.target.value||undefined})}><option value="">Source only</option>{runs.filter(x=>x.status==="completed"&&(!x.target_agent||x.target_agent===id)).map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {String(r.report?.revision).slice(0,8)}</option>)}</select></label>)}
+        {target&&inputs[target].map(id=><label key={id}>{agents[id]} input<select aria-label={agents[id]+" input"} className={field} value={sources[id]??""} onChange={e=>link({...sources,[id]:e.target.value||undefined})}><option value="">Source only</option><option value="latest">Latest completed output</option>{runs.filter(x=>x.status==="completed"&&(!x.target_agent||x.target_agent===id)).map(r=><option key={r.id} value={r.id}>{r.id.slice(0,8)} · {String(r.report?.revision).slice(0,8)}</option>)}</select></label>)}
       </div>
       <div className="mt-3 flex flex-wrap justify-between gap-3 text-xs text-slate-600"><span>{project?(project.repo_url??"Postage fixture · boundary defect at 50"):"Connect a project to begin."}</span>
       {!target&&<label><input type="checkbox" checked={preview} onChange={e=>enable(e.target.checked)}/> Request approval for isolated deployment preview</label>}</div>
@@ -111,10 +111,17 @@ export default function Verification(){
       </div>
       <div className="flex flex-wrap gap-2">{steps.map(s=><span key={s.id} className={"rounded-md px-2.5 py-1.5 text-xs font-medium "+(s.status==="completed"?"bg-emerald-50 text-emerald-800":s.status==="running"?"bg-sky-100 text-sky-800":"bg-red-50 text-red-700")}>{s.status==="completed"?"✓ ":s.status==="running"?"… ":"× "}{agents[s.agent as TargetAgent]??s.agent}</span>)}</div>
       {report&&<>
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><div><strong>{report.summary}</strong><p className="mt-1 text-xs text-slate-500">{report.source} · <code title={report.revision}>{report.revision?.slice(0,12)}</code> · {report.status}</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><div><strong>{report.summary}</strong><p className="mt-1 text-xs text-slate-500">{report.source} · <code title={report.revision}>{report.revision?.slice(0,12)}</code> · Analysis {report.status} · Run {run.status}</p></div>
         <span className="font-semibold">Original gate · {report.quality_gate?.status??"unavailable"}</span></div>
-      {report.tests?.before&&<div className="grid gap-3 md:grid-cols-3"><Score title="Existing tests" value={report.tests.before}/><Score title="With generated tests" value={report.tests.after}/><Score title="Isolated repair" value={report.fixes?.rerun}/></div>}
-      {report.tests?.before&&<p className="text-xs text-slate-500">{report.tests.model_executed?"Model module submitted to pytest.":"No model module executed."} {report.tests.normalization} {!project.repo_url&&"Contract cases generated separately."} The original files are unchanged.</p>}
+      {(report.tests?.before||report.fixes?.rerun)&&<div className="grid gap-3 md:grid-cols-3">
+        {report.tests?.before&&<><Score title="Existing tests" value={report.tests.before}/><Score title="With generated tests" value={report.tests.after}/></>}
+        {report.fixes?.rerun&&<Score title="Isolated repair" value={report.fixes.rerun}/>}
+        {report.tests?.contract_original&&<Score title="Contract + existing · original" value={report.tests.contract_original}/>}
+        {report.fixes?.contract_rerun&&<Score title="Contract + existing · repaired" value={report.fixes.contract_rerun}/>}
+      </div>}
+      {report.tests?.before&&<p className="text-xs text-slate-500">{report.tests.after?.collection_errors ? "Collection failed. See the test log below." :
+        report.tests.model_cases ? "Model cases · "+report.tests.model_cases.passed+" passed · "+report.tests.model_cases.failed+" failed." :
+        (report.tests.model_submitted??report.tests.model_executed) ? "Model module submitted to pytest. Case counts unavailable." : "No model module submitted."} {report.tests.normalization} {!project.repo_url&&"Contract cases generated separately."} The original files are unchanged.</p>}
       {run.status==="approval_required"&&<div className="flex flex-wrap items-center gap-3 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm"><div className="flex-1"><b>Approve a dry run?</b><p>Compile revision {report.revision?.slice(0,10)} in a disposable container. Nothing is published.</p></div>
         <button disabled={busy} onClick={()=>decide(false)} className="px-3 font-semibold text-red-700">Reject</button><button disabled={busy} onClick={()=>decide(true)} className={button}>Approve preview</button></div>}
       {report.deployment&&<p className="rounded-lg bg-sky-50 p-3 text-sm font-semibold text-sky-900">Deployment preview · {report.deployment.status} · No external changes</p>}
