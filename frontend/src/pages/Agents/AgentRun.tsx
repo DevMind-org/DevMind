@@ -2,9 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 // (mock agent run removed in audit wave 2: real runs only)
 import { PageHeader, StatusBadge } from '../../components/common';
-import DemoBadge from '../../components/DemoBadge';
+import { Link } from 'react-router';
 import { api, type AgentStep, type AnalysisRun, type Approval } from '../../api/client';
-import { aggregateAgentStatus, isRealProjectId, traceToNodes } from '../../api/adapters';
+import { aggregateAgentStatus, isRealProjectId, traceGroup, traceToNodes } from '../../api/adapters';
 import { record, stringOr } from '../../api/types';
 import type { AgentNode } from '../../types';
 
@@ -21,9 +21,9 @@ function EmptyRunView() {
   return (
     <div className="p-6 max-w-[800px] mx-auto">
       <div className="bg-white border border-slate-200 rounded-lg p-8 text-center">
-        <h2 className="text-lg font-semibold text-slate-800 mb-2">Run not found (demo data removed)</h2>
+        <h2 className="text-lg font-semibold text-slate-800 mb-2">Run not found</h2>
         <p className="text-sm text-slate-500 mb-4">
-          This link pointed to a mock run. Launch a real pipeline from the AI Agents page to see live execution.
+          Choose an existing run or start an agent to see its activity.
         </p>
         <button
           onClick={() => navigate(`/projects/${projectId}/agents`)}
@@ -46,6 +46,11 @@ const TERMINAL = new Set(['completed', 'failed', 'cancelled']);
 
 export default function AgentRun() {
   const { projectId, runId } = useParams();
+  return <RunDetails key={projectId + "/" + runId} />;
+}
+
+function RunDetails() {
+  const { projectId, runId } = useParams();
   const navigate = useNavigate();
   const isReal = isRealProjectId(runId);
 
@@ -53,9 +58,10 @@ export default function AgentRun() {
   const [steps, setSteps] = useState<AgentStep[]>([]);
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
-  const [selectedNode, setSelectedNode] = useState<AgentNode | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [disconnected, setDisconnected] = useState(false);
   const socketRef = useRef<WebSocket | null>(null);
 
   const loadAll = useCallback(async () => {
@@ -67,6 +73,7 @@ export default function AgentRun() {
         client.getTrace(runId).catch(() => [] as AgentStep[]),
         client.listApprovals().catch(() => [] as Approval[]),
       ]);
+      if (runData.project_id !== projectId) throw new Error("Run not found in this project.");
       setRun(runData);
       setSteps(trace);
       setApprovals(pending.filter((a) => a.run_id === runId));
@@ -74,19 +81,26 @@ export default function AgentRun() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Cannot reach the API — is the backend running on http://localhost:8000?');
     }
-  }, [runId]);
+  }, [projectId, runId]);
 
+  const isTerminal = !!run && TERMINAL.has(run.status);
+  const streamActive = isReal && !!run && !isTerminal;
   useEffect(() => {
-    if (!isReal) return;
+    if (!isReal || isTerminal) return;
     void loadAll();
     const timer = window.setInterval(() => { void loadAll(); }, 5000);
     return () => window.clearInterval(timer);
-  }, [isReal, loadAll, run?.status]);
+  }, [isReal, loadAll, isTerminal]);
 
+  // Wait for the authorized GET. Pending → running must not reopen a connecting socket.
   useEffect(() => {
-    if (!isReal || !runId) return;
+    if (!streamActive || !runId) return;
     const socket = new WebSocket(api().runEventsUrl(runId));
     socketRef.current = socket;
+    socket.onclose = () => {
+      setDisconnected(true);
+      void loadAll();
+    };
     socket.onmessage = (message) => {
       let parsed: Record<string, unknown> = {};
       try {
@@ -105,29 +119,32 @@ export default function AgentRun() {
       }
     };
     return () => {
-      socket.close();
+      socket.onclose = null;
+      socket.onmessage = null;
+      if (socket.readyState === WebSocket.CONNECTING) socket.onopen = () => socket.close();
+      else socket.close();
       socketRef.current = null;
     };
-  }, [isReal, runId, loadAll]);
+  }, [streamActive, runId, loadAll]);
 
   const nodes = useMemo<AgentNode[]>(() => {
     const base = traceToNodes(steps);
-    const byAgent = new Map(base.map((n) => [n.id.replace('node-', ''), n]));
-    const liveStatuses = new Map<string, string[]>();
+    const byAgent = new Map(base.map((n) => [n.id.replace('node-', ''), { ...n }]));
+    const liveStatuses = new Map<string, Map<string, string>>();
     for (const entry of events) {
-      const agent = entry.step?.split('.')[0];
+      const agent = entry.step && traceGroup(entry.step);
       if (!agent) continue;
       let node = byAgent.get(agent);
       if (!node) {
         node = { id: `node-${agent}`, name: agent, type: 'agent', status: 'ready', children: [] };
         byAgent.set(agent, node);
       }
-      const live = liveStatuses.get(agent) ?? [];
-      if (entry.status) live.push(entry.status);
+      const live = liveStatuses.get(agent) ?? new Map<string, string>();
+      if (entry.step && entry.status) live.set(entry.step, entry.status);
       liveStatuses.set(agent, live);
       // Honest aggregation: a later completed finish must not hide a failed sub-step.
       if (entry.event === 'approval_required') node.status = 'running';
-      else if (live.length > 0) node.status = aggregateAgentStatus(live);
+      else if (live.size > 0) node.status = aggregateAgentStatus([...live.values()]);
     }
     // Persisted trace wins when present (it is the source of truth after reload).
     for (const node of base) {
@@ -137,10 +154,11 @@ export default function AgentRun() {
     return [...byAgent.values()];
   }, [steps, events]);
 
+  const selectedNode = nodes.find(node => node.id === selectedId);
   const stepsByAgent = useMemo(() => {
     const grouped = new Map<string, AgentStep[]>();
     for (const step of steps) {
-      const agent = step.agent.split('.')[0];
+      const agent = traceGroup(step.agent);
       const list = grouped.get(agent) ?? [];
       list.push(step);
       grouped.set(agent, list);
@@ -157,9 +175,9 @@ export default function AgentRun() {
     0,
   );
   const totalLatencyMs = steps.reduce((sum, s) => sum + (s.latency_ms ?? 0), 0);
-  const isTerminal = !!run && TERMINAL.has(run.status);
   const pendingApproval = approvals[0];
 
+  const producer = run?.target_agent ?? record(run?.report?.invocation).agent;
   async function act(fn: () => Promise<unknown>) {
     setBusy(true);
     setError(null);
@@ -177,8 +195,8 @@ export default function AgentRun() {
     <div className="p-6 max-w-[1200px] mx-auto">
       <PageHeader
         title={`Agent Run #${runId?.slice(0, 8)}`}
-        badge={run ? <StatusBadge status={run.status === 'approval_required' ? 'running' : run.status} size="md" /> : undefined}
-        subtitle={run ? `Full pipeline · created ${run.created_at}` : 'Loading run…'}
+        badge={run ? <StatusBadge status={report.status === "partial" ? "partial" : run.status} size="md" /> : undefined}
+        subtitle={run ? `${run.target_agent?.replace(/_/g, ' ') ?? 'Full run'} · ${run.prompt_option ?? 'default'} · ${new Date(run.created_at).toLocaleString()}` : 'Loading run…'}
         actions={
           run && !isTerminal ? (
             <button
@@ -191,6 +209,20 @@ export default function AgentRun() {
           ) : undefined
         }
       />
+
+      {disconnected && !isTerminal && !error && <p role="status" className="text-sm mb-3 text-amber-800">Live connection closed. Refreshing from the API every five seconds.</p>}
+      {run && <div className="flex flex-wrap items-center gap-3 text-sm mb-4">
+        {Object.entries(run.source_run_ids ?? {}).map(([agent, id]) =>
+          <Link className="text-blue-primary hover:underline" key={agent} to={`/projects/${projectId}/agents/${id}`}>
+            Input from {agent.replace(/_/g, ' ')} · #{id.slice(0,8)}
+          </Link>)}
+        {report.source === 'fixture' && <span className="text-amber-800">Demo data · sample project files</span>}
+        {report.status === 'partial' && <span className="text-amber-800">Partial report</span>}
+        {run.status === 'completed' && <>
+          <Link className="text-blue-primary hover:underline" to={`/projects/${projectId}/repository?run=${run.id}`}>Open report</Link>
+          {producer === 'code_analysis' && <Link className="bg-blue-primary px-3 py-2 text-white rounded-lg" to={`/projects/${projectId}/agents?agent=test_generation&source=code_analysis&run=${run.id}`}>Use this analysis for tests</Link>}
+        </>}
+      </div>}
 
       {error && (
         <div role="alert" className="mb-4 px-3 py-2 rounded-md bg-red-50 border border-red-200 text-red-700 text-sm">
@@ -245,7 +277,7 @@ export default function AgentRun() {
             {nodes.map((node, i) => (
               <div key={node.id} className="flex flex-col items-center w-full">
                 <button
-                  onClick={() => setSelectedNode(selectedNode?.id === node.id ? null : node)}
+                  onClick={() => setSelectedId(selectedId === node.id ? null : node.id)}
                   className={`w-full max-w-52 text-center px-3 py-2.5 rounded-lg border text-xs font-semibold transition-all ${nodeColor(node.type, node.status)} ${selectedNode?.id === node.id ? 'ring-2 ring-offset-2 ring-blue-primary shadow-md' : 'hover:shadow-sm'}`}
                 >
                   <div>{node.name}</div>
@@ -304,10 +336,16 @@ export default function AgentRun() {
 
           {isTerminal && (
             <div className="bg-white border border-slate-200 rounded-lg p-5 flex flex-wrap gap-2">
-              <button onClick={() => navigate(`/projects/${projectId}/analysis`)} className="px-3 py-1.5 rounded-md bg-blue-primary text-white text-sm font-semibold">View Analysis</button>
-              <button onClick={() => navigate(`/projects/${projectId}/tests`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Tests</button>
-              <button onClick={() => navigate(`/projects/${projectId}/review`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Review</button>
-              <span className="text-xs text-slate-400 self-center">Trace latency persisted: {(totalLatencyMs / 1000).toFixed(1)}s</span>
+              {(!producer || producer === "code_analysis") && Object.keys(record(run?.report?.analysis)).length > 0 && (
+                <button onClick={() => navigate(`/projects/${projectId}/analysis?run=${runId}`)} className="px-3 py-1.5 rounded-md bg-blue-primary text-white text-sm font-semibold">View Analysis</button>
+              )}
+              {(!producer || producer === "test_generation") && Object.keys(record(run?.report?.tests)).length > 0 && (
+                <button onClick={() => navigate(`/projects/${projectId}/tests/${runId}`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Tests</button>
+              )}
+              {(!producer || producer === "review") && Object.keys(record(run?.report?.review)).length > 0 && (
+                <button onClick={() => navigate(`/projects/${projectId}/review?run=${runId}`)} className="px-3 py-1.5 rounded-md border border-slate-300 text-sm font-semibold text-slate-700">View Review</button>
+              )}
+              <span className="text-xs text-slate-400 self-center">Recorded step time {steps.some(s => s.latency_ms != null) ? (totalLatencyMs / 1000).toFixed(1) + "s" : "unavailable"}</span>
             </div>
           )}
         </div>

@@ -1,5 +1,7 @@
 """Registration and login routes."""
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
@@ -8,6 +10,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.app.config import Settings, get_settings
 from backend.app.db import get_db
+from backend.app.dependencies import get_current_user
 from backend.app.models import User
 from backend.app.schemas.auth import TokenResponse, UserLogin, UserRegister, UserResponse
 from backend.app.services.auth import (
@@ -71,3 +74,9 @@ async def login(
         )
 
     return TokenResponse(access_token=create_access_token(user.id, settings))
+
+
+@router.get("/me", response_model=UserResponse)
+async def read_current_user(current_user: Annotated[User, Depends(get_current_user)]) -> User:
+    """Return the authenticated account's public fields."""
+    return current_user

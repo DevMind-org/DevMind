@@ -1,3 +1,4 @@
+import DemoBadge from '../../components/DemoBadge';
 import { useParams, useNavigate } from 'react-router';
 import { mockModels } from '../../data/mock/models';
 import { PageHeader, StatusBadge } from '../../components/common';
@@ -21,6 +22,10 @@ export default function ModelDetail() {
 
   return (
     <div className="p-6 max-w-[1000px] mx-auto">
+      <div role="note" className="flex flex-wrap items-center gap-2 mb-4 px-2 py-3 border border-amber-200 rounded-lg bg-amber-50 text-xs text-amber-900">
+        <DemoBadge isReal={false} />
+        These example settings and scores are independent of the running model server.
+      </div>
       <PageHeader
         title={model.name}
         badge={<StatusBadge status={model.status} size="md" />}

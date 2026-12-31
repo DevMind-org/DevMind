@@ -1,14 +1,16 @@
 """LangGraph nodes for test generation and sandbox execution."""
 
+import ast
 import json
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any
 
 from backend.agents.runtime import call_llm, call_tool, emit_step_event
 from backend.agents.state import RunState, StepEventCallback, StepError
 from backend.agents.test_generation.prompts import (
     PROMPT_VERSION,
+    SOURCE_PROMPT,
     SYSTEM_PROMPT,
     build_test_generation_prompt,
 )
@@ -35,10 +37,42 @@ async def select_targets(state: RunState) -> dict[str, Any]:
     return {"test_targets": targets}
 
 
-def _is_pytest_file(path: str) -> bool:
-    """Only keep files that pytest will actually collect as tests."""
-    name = Path(path).name
-    return name.endswith(".py") and (name.startswith("test_") or name.endswith("_test.py"))
+def _test_path(path: str, content: str) -> PurePosixPath | None:
+    """Repair misnamed pytest modules only when the model supplied actual tests."""
+    relative = PurePosixPath(path.replace("\\", "/"))
+    if relative.is_absolute() or ".." in relative.parts or ":" in path or "\x00" in path:
+        return None
+    if relative.suffix != ".py":
+        return None
+
+    def test_function(node: ast.AST) -> bool:
+        return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
+
+    try:
+        body = ast.parse(content).body
+    except (SyntaxError, ValueError, RecursionError):
+        return None
+    for node in body:
+        if test_function(node) or (
+            isinstance(node, ast.ClassDef)
+            and node.name.startswith("Test")
+            and any(test_function(method) for method in node.body)
+        ):
+            if relative.name.startswith("test_") or relative.name.endswith("_test.py"):
+                return relative
+            return relative.with_name("test_" + relative.name)
+    return None
+
+
+def _reserve_path(path: PurePosixPath, occupied: set[str]) -> str:
+    """Disambiguate collisions with repository files or other model outputs."""
+    candidate = path
+    suffix = 2
+    while candidate.as_posix().casefold() in occupied:
+        candidate = path.with_name(f"test_generated_{suffix}_{path.name}")
+        suffix += 1
+    occupied.add(candidate.as_posix().casefold())
+    return candidate.as_posix()
 
 
 def _generated_mapping(payload: Any) -> dict[str, Any] | None:
@@ -70,14 +104,26 @@ def _parse_generated_tests(raw_text: str) -> dict[str, str] | None:
     if mapping is None:
         return None
     generated: dict[str, str] = {}
+    occupied: set[str] = set()
     for path, content in mapping.items():
         if not isinstance(path, str) or not isinstance(content, str):
             continue
-        safe_path = path.replace("\\", "/").lstrip("/")
-        if ".." in safe_path.split("/") or not _is_pytest_file(safe_path):
-            continue
-        generated[safe_path] = content
+        safe_path = _test_path(path, content)
+        if safe_path is not None:
+            generated[_reserve_path(safe_path, occupied)] = content
     return generated
+
+
+def _parse_source_retry(text: str) -> dict[str, str] | None:
+    """Accept a complete pytest module from the one short, source-only retry."""
+    source = text.strip()
+    fence = re.fullmatch(r"```(?:python|py)?[ \t]*\n(.*?)\n```", source, re.DOTALL | re.IGNORECASE)
+    if fence:
+        source = fence[1]
+    filename = "test_regression.py"
+    if _test_path(filename, source):
+        return {filename: source}
+    return _parse_generated_tests(text)
 
 
 def _fallback_tests(state: RunState) -> dict[str, str]:
@@ -102,26 +148,43 @@ async def generate_tests(state: RunState) -> dict[str, Any]:
     await _emit(state, "generate_tests", "running")
     targets = state.get("test_targets", [])
     prompt = build_test_generation_prompt(state.get("files", []), targets)
+    analysis = state.get("analysis")
+    if analysis is not None:
+        context = analysis.model_dump() if hasattr(analysis, "model_dump") else analysis
+        prompt += (
+            "\nRepository analysis (context):\n" + json.dumps(context, ensure_ascii=False)[:16000]
+        )
+    # A bounded module prevents open-ended JSON dictionaries on small local models.
+    schema = TestGenerationPayload.model_json_schema()
+    schema["required"] = ["generated_tests"]
+    schema["properties"]["generated_tests"] = {
+        "type": "object",
+        "properties": {"test_regression.py": {"type": "string"}},
+        "required": ["test_regression.py"],
+        "additionalProperties": False,
+    }
+    constraints = {"format": schema, "num_predict": 512}
     try:
         response: LLMResponse = await call_llm(
             prompt,
             system=SYSTEM_PROMPT,
             agent="test_generation",
             run_id=state.get("run_id"),
-            format=TestGenerationPayload.model_json_schema(),
+            **constraints,
         )
         generated = _parse_generated_tests(response.text)
-        if generated is None:
+        if not generated:
+            # Avoid repeating the same escaped-JSON failure on a deterministic model.
             response = await call_llm(
-                prompt + "\n\nReturn corrected JSON with a generated_tests object.",
-                system=SYSTEM_PROMPT,
+                prompt + "\n\nReturn only a short Python pytest module.",
+                system=SOURCE_PROMPT,
                 agent="test_generation",
                 run_id=state.get("run_id"),
-                format=TestGenerationPayload.model_json_schema(),
+                num_predict=256,
             )
-            generated = _parse_generated_tests(response.text)
+            generated = _parse_source_retry(response.text)
         if not generated:
-            generated = _fallback_tests(state)
+            raise ValueError("No usable pytest file in the response")
     except Exception as exc:
         # SLM timeout/failure must not lose the whole step: fall back to a
         # deterministic smoke test so the sandbox still proves importability.
@@ -157,9 +220,14 @@ async def write_tests(state: RunState) -> dict[str, Any]:
     sandbox_files: dict[str, str] = {}
     for file in state.get("files", []):
         sandbox_files[file["path"]] = file["content"]
-    sandbox_files.update(state.get("generated_test_files", {}))
+    occupied = {PurePosixPath(path.replace("\\", "/")).as_posix().casefold() for path in sandbox_files}
+    generated = {
+        _reserve_path(PurePosixPath(path), occupied): content
+        for path, content in state.get("generated_test_files", {}).items()
+    }
+    sandbox_files.update(generated)
     await _emit(state, "write_tests", "completed")
-    return {"sandbox_files": sandbox_files}
+    return {"sandbox_files": sandbox_files, "generated_test_files": generated}
 
 
 async def run_tests(state: RunState) -> dict[str, Any]:

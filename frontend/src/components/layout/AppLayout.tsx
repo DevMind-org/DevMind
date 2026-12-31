@@ -1,24 +1,13 @@
 import { useState, useEffect } from 'react';
-import { Outlet, useNavigate } from 'react-router';
+import { Outlet } from 'react-router';
+import { AccountProvider } from '../../api/currentUser';
 import Sidebar from './Sidebar';
 import Topbar from './Topbar';
 import GlobalSearch from '../common/GlobalSearch';
 
 export default function AppLayout() {
-  const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const [isAuth, setIsAuth] = useState<boolean | null>(null);
-
-  useEffect(() => {
-    const auth = localStorage.getItem('access_token');
-    setIsAuth(!!auth);
-
-    if (!auth) {
-      navigate('/login', { replace: true });
-    }
-  }, [navigate]);
-
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
@@ -34,17 +23,8 @@ export default function AppLayout() {
     };
   }, []);
 
-  // Wait until the auth check has completed
-  if (isAuth === null) {
-    return null;
-  }
-
-  // Don't render protected content while redirecting
-  if (!isAuth) {
-    return null;
-  }
-
   return (
+    <AccountProvider>
     <div className="flex h-screen overflow-hidden bg-slate-50">
       <Sidebar
         collapsed={collapsed}
@@ -63,5 +43,6 @@ export default function AppLayout() {
         <GlobalSearch onClose={() => setSearchOpen(false)} />
       )}
     </div>
+    </AccountProvider>
   );
 }

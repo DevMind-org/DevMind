@@ -3,7 +3,7 @@ target-version = "py311"
 line-length = 100
 
 [tool.pytest.ini_options]
-testpaths = ["backend"]
+testpaths = ["backend", "slm_server/tests", "orchestrator/tests"]
 norecursedirs = ["backend/tests/fixtures/test-projects", "backend/tests/fixtures/sample-project"]
 python_files = ["test_*.py"]
 asyncio_mode = "auto"

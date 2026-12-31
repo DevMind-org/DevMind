@@ -1,0 +1,16 @@
+{
+  "model": "Qwen/Qwen2.5-Coder-0.5B-Instruct",
+  "revision": "ea3f2471cf1b1f0db85067f1ef93848e38e88c25",
+  "seed": 137,
+  "train_size": 16,
+  "epoch_losses": [
+    0.4514374816790223,
+    0.4116570488549769,
+    0.39828380895778537
+  ],
+  "trainable": 540672,
+  "peak_mib": 971.8583984375,
+  "data_sha256": "49500c8540cdd336b167b324b47dcdc11a91659235e6d36d1ed95469d79c0875",
+  "exact_overlap": 0,
+  "sha256": "5f93e65172811478162d22a94fea450bec8ffced6912bb810b874fbf19470466"
+}

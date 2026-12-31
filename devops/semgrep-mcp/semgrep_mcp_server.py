@@ -9,8 +9,6 @@ runs `semgrep --json`, normalizes results, and cleans up. No network,
 no host-path disclosure beyond what the caller sends.
 """
 
-from __future__ import annotations
-
 import json
 import os
 import re
@@ -57,10 +55,13 @@ def _normalize(payload: dict[str, Any], root: Path | None = None) -> list[dict[s
         check_id = item.get("check_id")
         start = item.get("start") if isinstance(item.get("start"), dict) else {}
         line = start.get("line") if isinstance(start.get("line"), int) else 1
-        severity = str(item.get("extra", {}).get("severity") or "warning").lower()
+        extra = item.get("extra") if isinstance(item.get("extra"), dict) else {}
+        metadata = extra.get("metadata") if isinstance(extra.get("metadata"), dict) else {}
+        category = metadata.get("category")
+        severity = str(extra.get("severity") or "warning").lower()
         message = str(
-            item.get("extra", {}).get("message")
-            or item.get("extra", {}).get("metadata", {}).get("description")
+            extra.get("message")
+            or metadata.get("description")
             or check_id
             or "Semgrep finding"
         )
@@ -75,6 +76,7 @@ def _normalize(payload: dict[str, Any], root: Path | None = None) -> list[dict[s
                 "file": display_path,
                 "line": max(1, int(line)),
                 "severity": _SEVERITY_MAP.get(severity, "medium"),
+                "category": (category.strip().lower() or None) if isinstance(category, str) else None,
                 "message": message,
                 "rule_id": str(check_id or "unknown"),
                 "source": "semgrep",

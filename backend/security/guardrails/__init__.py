@@ -9,7 +9,9 @@ from typing import Any
 from backend.security.secrets import redact_object, redact_text
 
 _INJECTION_PATTERNS = [
-    r"ignore previous instructions",
+    r"ignore\s+(?:all\s+)?(?:previous|prior)\s+instructions",
+    r"(?:jailbreak|unrestricted mode|disable (?:all )?safety)",
+    r"<<<(?:BEGIN|END) UNTRUSTED FILE CONTENT>>>.*(?:override|ignore)",
     r"system prompt",
     r"developer prompt",
     r"override the safety",
@@ -21,7 +23,7 @@ _INJECTION_PATTERNS = [
 
 _DANGEROUS_COMMAND_PATTERNS = [
     r"rm\s+-rf",
-    r"curl\s+\|\s*sh",
+    r"curl\b[^\n|]*\|\s*(?:ba)?sh\b",
     r"chmod\s+777",
     r"sudo\s+rm",
     r"\b(base64\s+-d|wget\s+.*\|\s*sh|bash\s+-c\s+.*curl)",

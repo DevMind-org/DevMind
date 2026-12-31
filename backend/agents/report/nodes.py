@@ -179,12 +179,22 @@ def render_markdown(report: dict[str, Any]) -> str:
     One section per agent, in pipeline order, each ending with concrete
     recommendations when proven findings exist. No raw JSON payloads.
     """
+    if report.get("engine")=="adapter":
+        import json
+        def block(value):
+            return "\n".join("    "+line for line in json.dumps(value,indent=2,ensure_ascii=False).splitlines())
+        parts=["# DevMind verification", str(report.get("run_id")),str(report.get("summary",""))]
+        for key,value in report.items():
+            if key not in {"summary","run_id"}:
+                parts.extend(["## "+key.replace("_"," ").title(), block(value)])
+        return "\n\n".join(parts)
     lines = [
         "# Analysis report",
         "",
         f"- Run: `{report.get('run_id')}`",
         f"- Status: **{report.get('status')}**",
         f"- Source: **{report.get('source', 'unknown')}**",
+        f"- Revision or content digest: {report.get('revision','unavailable')}",
         "",
         report.get("summary") or "",
         "",
@@ -382,11 +392,13 @@ def render_markdown(report: dict[str, Any]) -> str:
 
     # --- Usage + errors (appendix) ---
     usage = report.get("step_usage") or []
+    def measured(item,key):
+        return item[key] if item.get(key) is not None else "unavailable"
     usage_lines = [
         f"- {item.get('agent')} / {item.get('step')}: "
         f"{item.get('model') or 'n/a'}, "
-        f"{item.get('prompt_tokens') or 0}+{item.get('completion_tokens') or 0} tokens, "
-        f"{item.get('latency_ms') or 0} ms"
+        f"{measured(item,'prompt_tokens')}+{measured(item,'completion_tokens')} tokens, "
+        f"{measured(item,'latency_ms')} ms"
         for item in usage
         if isinstance(item, dict)
     ]

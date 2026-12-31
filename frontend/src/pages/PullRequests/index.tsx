@@ -1,3 +1,4 @@
+import DemoBadge from '../../components/DemoBadge';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { mockPullRequests } from '../../data/mock/pullRequests';
@@ -16,23 +17,42 @@ export default function PullRequests() {
 
   const selectedPR = prs.find(p => p.id === selected);
 
+  const header = (
+    <PageHeader
+      title="Pull Requests"
+      subtitle="Read-only examples of review checks. GitHub pull requests are not synced here."
+      badge={<DemoBadge isReal={false} />}
+    />
+  );
+
+  if (!prs.length) {
+    return (
+      <div className="p-6 max-w-[1200px] mx-auto">
+        {header}
+        <p role="status" className="text-sm text-slate-500 text-center bg-white border border-slate-200 rounded-lg p-6">
+          No sample pull requests are available for this project.
+        </p>
+      </div>
+    );
+  }
+
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
-      <PageHeader
-        title="Pull Requests"
-        subtitle="AI-created and manually created pull requests with review status"
-        actions={
-          <button className="px-4 py-2 bg-blue-primary text-white text-sm font-medium rounded-md hover:bg-blue-hover transition-colors">
-            + New Pull Request
-          </button>
-        }
-      />
-
+      {header}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-3">
           {prs.map(pr => (
             <div
               key={pr.id}
+              role="button"
+              tabIndex={0}
+              aria-expanded={selected === pr.id}
+              onKeyDown={event => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  setSelected(selected === pr.id ? null : pr.id);
+                }
+              }}
               onClick={() => setSelected(selected === pr.id ? null : pr.id)}
               className={`bg-white border rounded-lg p-5 cursor-pointer transition-all hover:shadow-sm ${
                 selected === pr.id ? 'border-blue-primary shadow-sm' : 'border-slate-200'
@@ -93,24 +113,6 @@ export default function PullRequests() {
                 <div className="flex justify-between"><span className="text-slate-500">Author</span><span>{selectedPR.author}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Changes</span><span className="text-emerald-600">+{selectedPR.additions}</span></div>
                 <div className="flex justify-between"><span className="text-slate-500">Removals</span><span className="text-red-500">-{selectedPR.deletions}</span></div>
-              </div>
-
-              <div className="mt-4 pt-4 border-t border-slate-100 space-y-2">
-                {[
-                  { label: 'View Changes', primary: false },
-                  { label: 'Merge Pull Request', primary: true },
-                ].map(btn => (
-                  <button
-                    key={btn.label}
-                    className={`w-full py-2 text-xs font-medium rounded-md transition-colors ${
-                      btn.primary
-                        ? 'bg-blue-primary text-white hover:bg-blue-hover'
-                        : 'border border-slate-200 text-slate-600 hover:bg-slate-50'
-                    }`}
-                  >
-                    {btn.label}
-                  </button>
-                ))}
               </div>
             </div>
           ) : (

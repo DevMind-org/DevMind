@@ -1,0 +1,41 @@
+{
+  "launch": {
+    "markers": {
+      "input": 4.072,
+      "running": 6.429,
+      "approval": 349.178,
+      "result": 352.02,
+      "restored": 353.804,
+      "end": 353.804
+    },
+    "errors": []
+  },
+  "tour": {
+    "markers": {
+      "registry": 5.099,
+      "connect": 11.415,
+      "workflow": 15.747,
+      "analysis": 20.991,
+      "review": 25.793,
+      "tests": 30.614,
+      "fixes": 35.378,
+      "devops": 40.208,
+      "trace": 44.558,
+      "monitoring": 49.391,
+      "models": 55.298,
+      "adapters": 59.941,
+      "training": 64.573,
+      "inference": 69.266,
+      "end": 73.077
+    },
+    "errors": []
+  },
+  "check": {
+    "markers": {
+      "input": 4.154,
+      "evaluation-check": 9.061,
+      "end": 9.061
+    },
+    "errors": []
+  }
+}

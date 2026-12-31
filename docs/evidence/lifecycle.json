@@ -1,0 +1,62 @@
+{
+  "runs": [
+    {
+      "id": "2926579223d54a8c9657e2720717cf4e",
+      "status": "cancelled",
+      "created_at": "2026-12-31 16:27:33"
+    },
+    {
+      "id": "c52b570ab97b44da80f3ba51a5148728",
+      "status": "completed",
+      "created_at": "2026-12-31 16:28:07"
+    },
+    {
+      "id": "82f765ab2ae64b1b8856041e7d8bdc67",
+      "status": "cancelled",
+      "created_at": "2026-12-31 16:28:16"
+    },
+    {
+      "id": "7ad9fc9bde5346b1ac540bcedd367b7e",
+      "status": "cancelled",
+      "created_at": "2026-12-31 16:44:29"
+    },
+    {
+      "id": "4de0f6ae42184186a6c3b4d06c605b41",
+      "status": "completed",
+      "created_at": "2026-12-31 16:49:54"
+    },
+    {
+      "id": "54be7bf53177440d97e438431b4fad6d",
+      "status": "completed",
+      "created_at": "2026-12-31 16:59:15"
+    },
+    {
+      "id": "5e1f601782f945a8a2bec587c5f05a2e",
+      "status": "completed",
+      "created_at": "2026-12-31 17:07:56"
+    },
+    {
+      "id": "85052527fd9b41358ceedd835d4387dc",
+      "status": "completed",
+      "created_at": "2026-12-31 17:13:53"
+    },
+    {
+      "id": "29b268993b5247799a8e76c4a0e6579a",
+      "status": "completed",
+      "created_at": "2026-12-31 17:14:27"
+    },
+    {
+      "id": "3737accfb4f746bfbf2ae411b55b17fd",
+      "status": "completed",
+      "created_at": "2026-12-31 17:16:07"
+    }
+  ],
+  "browser_cancel": {
+    "markers": {
+      "input": 4.154,
+      "evaluation-check": 9.061,
+      "end": 9.061
+    },
+    "errors": []
+  }
+}

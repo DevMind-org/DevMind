@@ -1,0 +1,598 @@
+{
+  "archives": {
+    "adapters_v1.zip": "3d8bf8a29ea7b5b49806fb74067f5b82ef4c406f0f74f984cc5793f65456a905",
+    "results(1).zip": "4deaae8cd725ce3b18759e4a02c19b0dd869e991ee2d846a0a8eba8542da31fc",
+    "slm_missing_for_devmind.zip": "08f55e9ec3282e49be9001c52feda19cd35b599a202307de9434130dc530102c"
+  },
+  "checkpoints": {
+    "adapters/t1_run/checkpoint-112/trainer_state.json": {
+      "epoch": 2.0,
+      "global_step": 112,
+      "train_batch_size": 1,
+      "max_steps": 112,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0002,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.5968087315559387
+        },
+        {
+          "step": 50,
+          "loss": 0.5677483081817627
+        },
+        {
+          "step": 75,
+          "loss": 0.5622947216033936
+        },
+        {
+          "step": 100,
+          "loss": 0.5627627372741699
+        },
+        {
+          "step": 112,
+          "loss": 0.562629759311676
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "1e6ecfc8b4d7f6c5f05525b95d50b75f633b79b8a909a19c63f10d475b2af95a"
+    },
+    "adapters/t1_run/checkpoint-75/trainer_state.json": {
+      "epoch": 1.3423423423423424,
+      "global_step": 75,
+      "train_batch_size": 1,
+      "max_steps": 112,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0002,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.5968087315559387
+        },
+        {
+          "step": 50,
+          "loss": 0.5677483081817627
+        },
+        {
+          "step": 75,
+          "loss": 0.5622947216033936
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "6f70b7a7c72c4a9163f99dcc8f19a38334c7d155fe04aecfd8a0467ef50e4e70"
+    },
+    "adapters/t2_run/checkpoint-136/trainer_state.json": {
+      "epoch": 2.0,
+      "global_step": 136,
+      "train_batch_size": 1,
+      "max_steps": 136,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0001979855052384247,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.42325127124786377
+        },
+        {
+          "step": 50,
+          "loss": 0.41769325733184814
+        },
+        {
+          "step": 75,
+          "loss": 0.4165935516357422
+        },
+        {
+          "step": 100,
+          "loss": 0.41849878430366516
+        },
+        {
+          "step": 125,
+          "loss": 0.4187891185283661
+        },
+        {
+          "step": 136,
+          "loss": 0.4187786281108856
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "9e86a40599ca9b0ec67548e85c87184d15b0f66e23c0ed3d17dfe4d5b06752af"
+    },
+    "adapters/t2_run/checkpoint-75/trainer_state.json": {
+      "epoch": 1.1036077705827938,
+      "global_step": 75,
+      "train_batch_size": 1,
+      "max_steps": 136,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.0001979855052384247,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.42325127124786377
+        },
+        {
+          "step": 50,
+          "loss": 0.41769325733184814
+        },
+        {
+          "step": 75,
+          "loss": 0.4165935516357422
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "8c11ce2a8a841237d9fc0a5e7f11818361fbb06db0d4b08af1440995012f8eb1"
+    },
+    "adapters/t3_run/checkpoint-75/trainer_state.json": {
+      "epoch": 1.9245585874799358,
+      "global_step": 75,
+      "train_batch_size": 1,
+      "max_steps": 78,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019960868220749448,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.03525742143392563
+        },
+        {
+          "step": 50,
+          "loss": 0.025966571643948555
+        },
+        {
+          "step": 75,
+          "loss": 0.025189030915498734
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "d68c6d518f2515f460e93d72ead6f5a48aa3abf30519e01a3f4b56a46eea5eed"
+    },
+    "adapters/t3_run/checkpoint-78/trainer_state.json": {
+      "epoch": 2.0,
+      "global_step": 78,
+      "train_batch_size": 1,
+      "max_steps": 78,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019960868220749448,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.03525742143392563
+        },
+        {
+          "step": 50,
+          "loss": 0.025966571643948555
+        },
+        {
+          "step": 75,
+          "loss": 0.025189030915498734
+        },
+        {
+          "step": 78,
+          "loss": 0.02521955408155918
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "c8b675c338eed1d31824a98f7c9dba566cde3e61bb687bd30a44444f4c86bc99"
+    },
+    "adapters/t4_run/checkpoint-50/trainer_state.json": {
+      "epoch": 1.2511773940345368,
+      "global_step": 50,
+      "train_batch_size": 1,
+      "max_steps": 80,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019962981749346078,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.2726687788963318
+        },
+        {
+          "step": 50,
+          "loss": 0.264560341835022
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "5eb985061b2de575c66722d82cd23146b99401d87f1d55f0d2060c0b611d6711"
+    },
+    "adapters/t4_run/checkpoint-80/trainer_state.json": {
+      "epoch": 2.0,
+      "global_step": 80,
+      "train_batch_size": 1,
+      "max_steps": 80,
+      "num_train_epochs": 2,
+      "max_logged_lr": 0.00019962981749346078,
+      "eval_loss": [
+        {
+          "step": 25,
+          "loss": 0.2726687788963318
+        },
+        {
+          "step": 50,
+          "loss": 0.264560341835022
+        },
+        {
+          "step": 75,
+          "loss": 0.26468607783317566
+        },
+        {
+          "step": 80,
+          "loss": 0.26468706130981445
+        }
+      ],
+      "adapter": {
+        "base_model_name_or_path": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "peft_type": "LORA",
+        "task_type": "CAUSAL_LM",
+        "r": 16,
+        "lora_alpha": 16,
+        "lora_dropout": 0,
+        "bias": "none",
+        "target_modules": [
+          "k_proj",
+          "q_proj",
+          "down_proj",
+          "o_proj",
+          "v_proj",
+          "gate_proj",
+          "up_proj"
+        ]
+      },
+      "weight_sha256": "870e01b641313660637ba9e5bc50637a851598673013996a08c80ca7fa7b8bde"
+    }
+  },
+  "evaluations": {
+    "eval_t2_v4_base.json": {
+      "sha256": "a2b6e69478be9f615e8a2100546c122b7d35b8826c5e864f34c9795e11909db5",
+      "n": 156,
+      "fenced": {
+        "positive": 156,
+        "known": 156
+      },
+      "truncated": {
+        "positive": 35,
+        "known": 156
+      },
+      "clean_parse": {
+        "positive": 121,
+        "known": 156
+      }
+    },
+    "eval_t2_v4_ft.json": {
+      "sha256": "a9e2863dc59d938f40541f9fd0e1a56ab01995582007a94e1b3f496e828358d7",
+      "n": 156,
+      "fenced": {
+        "positive": 0,
+        "known": 156
+      },
+      "truncated": {
+        "positive": 129,
+        "known": 156
+      },
+      "clean_parse": {
+        "positive": 36,
+        "known": 156
+      }
+    },
+    "kaggle-v3/eval_t2_ft.json": {
+      "sha256": "fb90fda13bf3b0fe6f7a10b8beedfaec2cdfb5f6245caf4268b5353615ae1ba8",
+      "n": 30,
+      "fenced": {
+        "positive": 0,
+        "known": 30
+      },
+      "raw_ok": {
+        "positive": 9,
+        "known": 30
+      },
+      "clean_ok": {
+        "positive": 9,
+        "known": 30
+      },
+      "truncated": {
+        "positive": 24,
+        "known": 30
+      },
+      "loop": {
+        "positive": 21,
+        "known": 30
+      }
+    },
+    "kaggle-v3/eval_t2_ft_rep1.08.json": {
+      "sha256": "fd5103028a58468ff83e4b1439fdbcb573a0b9ddb7d73074efa10bfe10ed4a55",
+      "n": 30,
+      "fenced": {
+        "positive": 0,
+        "known": 30
+      },
+      "raw_ok": {
+        "positive": 9,
+        "known": 30
+      },
+      "clean_ok": {
+        "positive": 9,
+        "known": 30
+      },
+      "truncated": {
+        "positive": 21,
+        "known": 30
+      },
+      "loop": {
+        "positive": 13,
+        "known": 30
+      }
+    },
+    "kaggle-v3/eval_t3_base.json": {
+      "sha256": "9d9f4a8cb31ccc46d80cb11a446db568a48b8d5d29034eda656b826f4e523095",
+      "n": 40,
+      "fenced": {
+        "positive": 39,
+        "known": 40
+      },
+      "raw_ok": {
+        "positive": 0,
+        "known": 40
+      },
+      "clean_ok": {
+        "positive": 0,
+        "known": 40
+      },
+      "cause_ok": {
+        "positive": 0,
+        "known": 40
+      },
+      "truncated": {
+        "positive": 4,
+        "known": 40
+      },
+      "loop": {
+        "positive": 0,
+        "known": 40
+      }
+    },
+    "kaggle-v3/eval_t3_ft.json": {
+      "sha256": "438e92fa9fe1c443c5be59f15f7c93bc946ff02e8a66f0f4c118885f48d6930b",
+      "n": 40,
+      "fenced": {
+        "positive": 0,
+        "known": 40
+      },
+      "raw_ok": {
+        "positive": 39,
+        "known": 40
+      },
+      "clean_ok": {
+        "positive": 39,
+        "known": 40
+      },
+      "cause_ok": {
+        "positive": 39,
+        "known": 40
+      },
+      "truncated": {
+        "positive": 1,
+        "known": 40
+      },
+      "loop": {
+        "positive": 0,
+        "known": 40
+      }
+    },
+    "kaggle-v3/eval_t4_base.json": {
+      "sha256": "b6b760961831fe4bc0392cd6dcbc862abc85460e89c309ddfba110a1352b9c61",
+      "n": 30,
+      "fenced": {
+        "positive": 30,
+        "known": 30
+      },
+      "raw_ok": {
+        "positive": 0,
+        "known": 30
+      },
+      "clean_ok": {
+        "positive": 30,
+        "known": 30
+      },
+      "truncated": {
+        "positive": 0,
+        "known": 30
+      },
+      "loop": {
+        "positive": 0,
+        "known": 30
+      }
+    },
+    "kaggle-v3/eval_t4_ft.json": {
+      "sha256": "f1b0253231475034f8e5d04c2b3ba4596542aa92da4588cffb36ca76a896dad7",
+      "n": 30,
+      "fenced": {
+        "positive": 0,
+        "known": 30
+      },
+      "raw_ok": {
+        "positive": 30,
+        "known": 30
+      },
+      "clean_ok": {
+        "positive": 30,
+        "known": 30
+      },
+      "truncated": {
+        "positive": 0,
+        "known": 30
+      },
+      "loop": {
+        "positive": 0,
+        "known": 30
+      }
+    },
+    "t2_old/eval_t2_base.json": {
+      "sha256": "a9e55fa132d95f5500b56281ee39758cbfdbcb9d26a4d91b04a5bbaa94d2a4a3",
+      "n": 116,
+      "fenced": {
+        "positive": 116,
+        "known": 116
+      },
+      "parsed": {
+        "positive": 61,
+        "known": 116
+      },
+      "passed": {
+        "positive": 0,
+        "known": 36
+      }
+    },
+    "t2_old/eval_t2_ft.json": {
+      "sha256": "f1297b28974cb08c7e46ebf27108a134782f249f10464674005b2bd1722954d9",
+      "n": 116,
+      "fenced": {
+        "positive": 0,
+        "known": 116
+      },
+      "parsed": {
+        "positive": 38,
+        "known": 116
+      },
+      "passed": {
+        "positive": 1,
+        "known": 27
+      }
+    },
+    "t2_old/t2_train_history.json": {
+      "sha256": "a590407db2ae0310251e5fcb18001884c4f80e9dbaba76cd8eecc5308c4cd99d",
+      "n": 40
+    }
+  },
+  "unsloth_cards": [
+    "adapters/stage4/README.md",
+    "adapters/stage2/README.md",
+    "adapters/stage1/README.md",
+    "adapters/stage3/README.md",
+    "adapters/t1/README.md",
+    "adapters/t1_run/README.md",
+    "adapters/t2/README.md",
+    "adapters/t2_run/README.md",
+    "adapters/t3/README.md",
+    "adapters/t3_run/README.md",
+    "adapters/t4/README.md",
+    "adapters/t4_run/README.md",
+    "adapters/t2_v4/README.md"
+  ]
+}

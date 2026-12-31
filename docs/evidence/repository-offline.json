@@ -1,0 +1,196 @@
+{
+  "run_id": "c52b570a-b97b-44da-80f3-ba51a5148728",
+  "revision": "621e4974ca25ce531773def586ba3ed8e736b3fc",
+  "snapshot": "512e63e6283cb161f886ff180cedabec42cf951cca780357023ae22786d9fe07",
+  "dataset_version": "workspace-v1",
+  "engine": "adapter",
+  "status": "partial",
+  "paths": [
+    "noxfile.py",
+    "src/sample/simple.py",
+    "tests/test_simple.py",
+    "src/sample/__init__.py",
+    "tests/__init__.py"
+  ],
+  "source": "https://github.com/pypa/sampleproject",
+  "inputs": {
+    "documentation": "63ca0d5df2dd15209756efb7eae4e61a20979ef82998edb9692d84e8d917f185",
+    "issues": "3b855699482cf4a358082710ab2843feb91329d1df1621b0172b65b9641acae3"
+  },
+  "source_run_ids": {},
+  "summary": "5 files · 3 findings · 1 inference attempts",
+  "audit_summary": {
+    "available": true,
+    "event_count": 11
+  },
+  "step_usage": [
+    {
+      "step": "stage1",
+      "agent": "code_analysis",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "8d2859b4862b83da1dd0fc6acc9561f4e1c9ffc56b3612ca5e0a238c2d694377",
+      "dataset": "621e4974ca25ce531773def586ba3ed8e736b3fc",
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "status": "failed",
+      "attempt": 1,
+      "latency_ms": 2537
+    }
+  ],
+  "errors": [
+    {
+      "step": "code_analysis",
+      "message": "stage1 failed (ConnectError, HTTP unavailable)"
+    }
+  ],
+  "quality_gate": {},
+  "run_state": "completed",
+  "audit": [
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:07"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:11"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.history",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:11"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.history",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:11"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.documentation",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:11"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.documentation",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:12"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.issues",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:12"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.issues",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:14"
+    },
+    {
+      "agent": "code_analysis",
+      "action": "tool_call",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:14"
+    },
+    {
+      "agent": "code_analysis",
+      "action": "tool_call",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:19"
+    },
+    {
+      "agent": "code_analysis",
+      "action": "adapter_call",
+      "status": "failed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:28:22"
+    }
+  ],
+  "semgrep": {
+    "count": 0,
+    "available": true
+  },
+  "findings": [
+    {
+      "source": "python-ast",
+      "rule_id": "DOC01",
+      "file": "noxfile.py",
+      "line": 24,
+      "severity": "low",
+      "category": "maintainability"
+    },
+    {
+      "source": "python-ast",
+      "rule_id": "DOC01",
+      "file": "noxfile.py",
+      "line": 33,
+      "severity": "low",
+      "category": "maintainability"
+    },
+    {
+      "source": "python-ast",
+      "rule_id": "DOC01",
+      "file": "src/sample/simple.py",
+      "line": 1,
+      "severity": "low",
+      "category": "maintainability"
+    }
+  ],
+  "complexity": [
+    {
+      "file": "noxfile.py",
+      "line": 24,
+      "function": "lint",
+      "complexity": 1
+    },
+    {
+      "file": "noxfile.py",
+      "line": 33,
+      "function": "build_and_check_dists",
+      "complexity": 1
+    },
+    {
+      "file": "noxfile.py",
+      "line": 44,
+      "function": "tests",
+      "complexity": 1
+    },
+    {
+      "file": "src/sample/simple.py",
+      "line": 1,
+      "function": "add_one",
+      "complexity": 1
+    },
+    {
+      "file": "tests/test_simple.py",
+      "line": 12,
+      "function": "test_add_one",
+      "complexity": 1
+    },
+    {
+      "file": "src/sample/__init__.py",
+      "line": 1,
+      "function": "main",
+      "complexity": 1
+    }
+  ]
+}

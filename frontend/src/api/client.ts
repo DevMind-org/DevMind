@@ -27,6 +27,7 @@ export function storeToken(token: string): void {
 
 export function clearStoredToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  window.dispatchEvent(new Event("devmind:session-ended"));
 }
 
 /** Convenience client bound to the stored token. */
@@ -80,6 +81,7 @@ export class ApiClient {
     if (init.body !== undefined) headers.set("Content-Type", "application/json");
     if (this.#token) headers.set("Authorization", `Bearer ${this.#token}`);
     const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    if (response.status === 401 && this.#token && this.#token === getStoredToken()) clearStoredToken();
     if (!response.ok) {
       throw new ApiError(response.status, await parseError(response));
     }
@@ -97,6 +99,10 @@ export class ApiClient {
   }
 
   // -- Auth ---------------------------------------------------------------
+  me(): Promise<Schemas["UserResponse"]> {
+    return this.#request("/auth/me");
+  }
+
   register(email: string, password: string): Promise<Schemas["UserResponse"]> {
     return this.#request<Schemas["UserResponse"]>("/auth/register", {
       method: "POST",
@@ -117,11 +123,13 @@ export class ApiClient {
     return this.#request<Project[]>("/projects");
   }
 
-  createProject(name: string, repoUrl: string | null): Promise<Project> {
-    return this.#request<Project>("/projects", {
+  async createProject(name: string, repoUrl: string | null): Promise<Project> {
+    const project = await this.#request<Project>("/projects", {
       method: "POST",
       body: JSON.stringify({ name, repo_url: repoUrl || null }),
     });
+    window.dispatchEvent(new Event("devmind:projects"));
+    return project;
   }
 
   async deleteProject(projectId: string): Promise<void> {
@@ -134,9 +142,14 @@ export class ApiClient {
     if (!response.ok) {
       throw new ApiError(response.status, await parseError(response));
     }
+    window.dispatchEvent(new Event("devmind:projects"));
   }
 
   // -- GitHub (MCP, read-only) --------------------------------------------
+  githubStatus(): Promise<Schemas["GitHubStatus"]> {
+    return this.#request("/github/status");
+  }
+
   listGithubRepos(query = "user:@me"): Promise<GitHubRepo[]> {
     return this.#request<GitHubRepo[]>(`/github/repos?query=${encodeURIComponent(query)}`);
   }
@@ -147,14 +160,32 @@ export class ApiClient {
     return this.#request<AnalysisRun[]>(`/runs${query}`);
   }
 
-  createRun(projectId: string, targetAgent?: TargetAgent): Promise<AnalysisRun> {
+  outputs(projectId: string, agent?: TargetAgent, runId?: string, limit = 50): Promise<AnalysisRun[]> {
+    const query = new URLSearchParams({ project_id: projectId, limit: String(limit) });
+    if (agent) query.set("output_agent", agent);
+    if (runId) query.set("run_id", runId);
+    return this.#request("/runs?" + query);
+  }
+
+  promptOptions(): Promise<Record<TargetAgent, Record<string,string>>> {
+    return this.#request("/runs/prompt-options");
+  }
+
+  createRun(projectId: string, targetAgent: TargetAgent, promptOption: string, handoffs: Partial<Record<TargetAgent, string>>): Promise<AnalysisRun> {
     return this.#request<AnalysisRun>("/runs", {
       method: "POST",
       body: JSON.stringify({
         project_id: projectId,
-        ...(targetAgent ? { target_agent: targetAgent } : {}),
+        target_agent: targetAgent, prompt_option: promptOption, input_handoffs: handoffs,
       }),
     });
+  }
+
+  startWorkspace(projectId: string, agent: TargetAgent | "", preview: boolean, handoffs: Partial<Record<TargetAgent, string>>, route: string): Promise<AnalysisRun> {
+    return this.#request<AnalysisRun>("/runs", {method:"POST", body: JSON.stringify({
+      project_id: projectId, target_agent:agent || null, engine:"adapter", preview:!agent && preview,
+      test_route:route, input_handoffs:agent ? handoffs : null,
+    })});
   }
 
   getRun(runId: string): Promise<AnalysisRun> {

@@ -1,12 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useCurrentUser } from '../../api/currentUser';
 import { useNavigate } from 'react-router';
 // mock notifications removed (audit wave 2): activity derived from real runs below
-import { useProjects, useLatestReportAny } from '../../api/hooks';
+import { useProjects } from '../../api/hooks';
 import { reportPassRate, reportSemgrepMetrics } from '../../api/adapters';
-import { api, type AnalysisRun } from '../../api/client';
-import DemoBadge from '../../components/DemoBadge';
+import type { FinalReport } from '../../api/client';
 import { MetricCard, StatusBadge, Button } from '../../components/common';
-import AnalysisModal from '../../components/common/AnalysisModal';
 
 const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
@@ -15,60 +13,52 @@ const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
 );
 
 export default function Dashboard() {
+  const user = useCurrentUser();
   const navigate = useNavigate();
-  const [analysisModalOpen, setAnalysisModalOpen] = useState(false);
-  const { projects, isReal } = useProjects();
-  const [allRuns, setAllRuns] = useState<AnalysisRun[]>([]);
-  useEffect(() => {
-    let cancelled = false;
-    api().listRuns().then((r) => { if (!cancelled) setAllRuns(r); }).catch(() => { if (!cancelled) setAllRuns([]); });
-    return () => { cancelled = true; };
-  }, []);
+  const { projects, runs: allRuns, loading, error } = useProjects();
+  if (loading) return <p role="status" className="p-6 text-sm text-slate-500">Loading dashboard…</p>;
+  if (error) return <div role="alert" className="p-6 text-sm text-red-700">
+    {error} <Button onClick={() => window.location.reload()}>Retry</Button>
+  </div>;
   const recentRuns = allRuns.slice(0, 6);
   const activeRuns = allRuns.filter((r) => r.status === 'running' || r.status === 'pending');
   const completedRuns = allRuns.filter((r) => r.status === 'completed');
   const pendingApprovals = allRuns.filter((r) => r.status === 'approval_required').length;
   const runCount = allRuns.length;
-  const { report: latestReport } = useLatestReportAny();
-  const semgrepMetrics = reportSemgrepMetrics(latestReport);
-  const passRate = reportPassRate(latestReport);
+  const latestReport = (agent: string, key: string) => completedRuns.find(
+    r => (!r.target_agent || r.target_agent === agent) && r.report?.[key]
+  )?.report as FinalReport | undefined;
+  const semgrepMetrics = reportSemgrepMetrics(latestReport('code_analysis', 'semgrep') ?? null);
+  const passRate = reportPassRate(latestReport('test_generation', 'tests') ?? null);
 
   const hour = new Date().getHours();
   const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
 
   const stats = [
-    { label: 'Projects', value: projects.length, sub: isReal ? 'From the backend' : 'Backend unreachable', icon: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' },
-    { label: 'Analyses', value: runCount, sub: isReal ? 'Real runs in DB' : 'Backend unreachable', icon: 'M22 12h-4l-3 9L9 3l-3 9H2' },
-    { label: 'Semgrep findings', value: semgrepMetrics ? semgrepMetrics.total : 'N/A', sub: semgrepMetrics ? `Latest report · ${semgrepMetrics.filesAffected} file(s)` : 'No Semgrep data yet', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
-    { label: 'Test pass rate', value: passRate != null ? `${passRate}%` : 'N/A', sub: passRate != null ? 'Latest report tests' : 'No tests counted yet', icon: 'M9 11l3 3L22 4' },
+    { label: 'Projects', value: projects.length, sub: 'Your workspace', icon: 'M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z' },
+    { label: 'Runs', value: runCount, sub: 'Up to 50 recent runs', icon: 'M22 12h-4l-3 9L9 3l-3 9H2' },
+    { label: 'Semgrep findings', value: semgrepMetrics ? semgrepMetrics.total : 'N/A', sub: semgrepMetrics ? `Latest analysis · ${semgrepMetrics.filesAffected} file(s)` : 'No Semgrep data yet', icon: 'M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z' },
+    { label: 'Test pass rate', value: passRate != null ? `${passRate}%` : 'N/A', sub: passRate != null ? 'Latest test results' : 'No tests counted yet', icon: 'M9 11l3 3L22 4' },
     { label: 'Approvals waiting', value: pendingApprovals, sub: pendingApprovals ? 'Needs your decision' : 'Nothing pending', icon: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z' },
-    { label: 'Recent runs', value: recentRuns.length, sub: 'Latest activity', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' },
+    { label: 'In progress', value: activeRuns.length, sub: 'Recent runs', icon: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z' },
   ];
 
   const recentActivity = recentRuns.length
     ? recentRuns.map((r) => ({
         icon: r.status === 'completed' ? '✅' : r.status === 'failed' ? '✗' : '⟳',
-        text: `Run ${r.id.slice(0, 8)} — ${r.status}`,
+        text: `${r.target_agent?.replace(/_/g, ' ') ?? 'Full run'} #${r.id.slice(0, 8)} — ${r.report?.status === 'partial' ? 'partial' : r.status}`,
         sub: new Date(r.created_at).toLocaleString(),
         color: 'text-blue-primary',
       }))
-    : [{ icon: '—', text: 'No runs yet', sub: 'Launch a pipeline from AI Agents', color: 'text-slate-400' }];
-
-  const aiTimeline = recentRuns.map((r) => ({
-    time: new Date(r.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-    agent: 'Full Pipeline',
-    project: projects.find((p) => p.id === r.project_id)?.name ?? r.project_id.slice(0, 8),
-    tokens: r.report ? 'in report' : '—',
-    status: r.status === 'completed' ? 'success' : r.status === 'failed' ? 'failed' : 'running',
-  }));
+    : [{ icon: '—', text: 'No runs yet', sub: projects.length ? 'Open a project and choose an agent' : 'Connect a project to get started', color: 'text-slate-400' }];
 
   return (
     <div className="p-6 max-w-[1400px] mx-auto">
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{greeting}, Mohamed 👋</h1>
-          <p className="text-slate-500 text-sm mt-1">Here's what's happening across your software projects.<DemoBadge isReal={isReal} /></p>
+          <h1 className="text-2xl font-bold text-slate-900">{greeting}, {user.name} 👋</h1>
+          <p className="text-slate-500 text-sm mt-1">Here's what's happening across your software projects.</p>
         </div>
         <Button
           variant="primary"
@@ -80,6 +70,14 @@ export default function Dashboard() {
         </Button>
       </div>
 
+      {!projects.length ? (
+        <section className="rounded-xl bg-white border border-slate-200 p-8">
+          <h2 className="text-lg font-semibold">Create your first project</h2>
+          <p className="mt-2 text-sm text-slate-600">Start with a local sample or connect a repository. Then open AI Agents in the project to choose what to run.</p>
+        </section>
+      ) : <>
+      {completedRuns.some(row => row.report?.source === 'fixture') &&
+        <p className="text-sm text-amber-800 mb-3">Demo data · Recent runs include sample project files.</p>}
       {/* Stats */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
         {stats.map(s => (
@@ -145,7 +143,9 @@ export default function Dashboard() {
                 <div key={i} className="flex items-start gap-2.5">
                   <span className="text-base flex-shrink-0">{a.icon}</span>
                   <div className="min-w-0">
-                    <div className="text-xs text-slate-700 leading-relaxed">{a.text}</div>
+                    {recentRuns[i] ? <button className="text-xs text-blue-primary text-left hover:underline"
+                      onClick={() => navigate(`/projects/${recentRuns[i].project_id}/agents/${recentRuns[i].id}`)}>{a.text}</button> :
+                      <div className="text-xs text-slate-700">{a.text}</div>}
                     <div className="text-xs text-slate-400 mt-0.5">{a.sub}</div>
                   </div>
                 </div>
@@ -153,49 +153,21 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {/* AI Activity */}
-          <div className="bg-white border border-slate-200 rounded-lg p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <div className="w-1.5 h-1.5 rounded-full bg-cyan-accent animate-pulse" />
-              <h2 className="text-sm font-semibold text-slate-800">AI Activity</h2>
-            </div>
-            <div className="space-y-2">
-              {aiTimeline.map((a, i) => (
-                <div key={i} className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-400 font-mono flex-shrink-0 w-10">{a.time}</span>
-                  <div className={`w-1.5 h-1.5 rounded-full flex-shrink-0 ${a.status === 'success' ? 'bg-emerald-500' : 'bg-red-500'}`} />
-                  <span className="text-slate-600 truncate">{a.agent}</span>
-                  <span className="text-slate-400 ml-auto flex-shrink-0">{a.tokens}</span>
-                </div>
-              ))}
-            </div>
-            <button
-              onClick={() => navigate('/llmops')}
-              className="mt-3 text-xs text-blue-primary hover:underline"
-            >
-              View all agent runs →
-            </button>
-          </div>
-
           {/* Quick actions */}
           <div className="bg-navy rounded-lg p-4">
             <h2 className="text-sm font-semibold text-white mb-3">Quick Actions</h2>
             <div className="space-y-2">
               <button
-                onClick={() => {
-                  const first = projects[0];
-                  if (first) navigate(`/projects/${first.id}/agents`);
-                  else setAnalysisModalOpen(true);
-                }}
+                onClick={() => navigate(`/projects/${projects[0].id}/agents`)}
                 className="w-full text-left px-3 py-2 rounded-md bg-white/10 hover:bg-white/15 text-sidebar-text text-xs transition-colors"
               >
-                ⚡ {isReal && projects[0] ? `Run analysis on ${projects[0].name}` : 'Run analysis (demo)'}
+                ⚡ Choose an agent for {projects[0].name}
               </button>
               <button
-                onClick={() => navigate(projects[0] ? `/projects/${projects[0].id}/tests` : '/projects/proj-1/tests')}
+                onClick={() => navigate(`/projects/${projects[0].id}/agents?agent=test_generation`)}
                 className="w-full text-left px-3 py-2 rounded-md bg-white/10 hover:bg-white/15 text-sidebar-text text-xs transition-colors"
               >
-                🧪 Generate tests for {projects[0]?.name ?? 'PaymentService'}
+                🧪 Generate tests for {projects[0].name}
               </button>
               <button
                 onClick={() => navigate('/evaluation')}
@@ -208,13 +180,8 @@ export default function Dashboard() {
         </div>
       </div>
 
-      {analysisModalOpen && (
-        <AnalysisModal
-          projectName={projects[0]?.name ?? "E-commerce API"}
-          projectId={projects[0]?.id}
-          onClose={() => setAnalysisModalOpen(false)}
-        />
-      )}
+
+      </>}
     </div>
   );
 }

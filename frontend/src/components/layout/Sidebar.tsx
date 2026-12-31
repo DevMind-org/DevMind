@@ -1,3 +1,4 @@
+import { useCurrentUser } from '../../api/currentUser';
 import { useState } from 'react';
 import { NavLink, useParams, useLocation } from 'react-router';
 import { findProject, useProjects } from '../../api/hooks';
@@ -45,6 +46,7 @@ interface SidebarProps {
 }
 
 export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
+  const user = useCurrentUser();
   const { projectId } = useParams();
   const location = useLocation();
   const { projects, loading: projectsLoading } = useProjects();
@@ -54,6 +56,8 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
   const showProjectNav = !!projectId;
 
   const globalNav: NavItem[] = [
+    { label: 'Verification', path: '/verification', icon: <Icon d={icons.activity} /> },
+    { label: 'Adapter lab', path: '/adapter-lab', icon: <Icon d={icons.flask} /> },
     { label: 'Overview', path: '/dashboard', icon: <Icon d={icons.grid} /> },
     { label: 'Projects', path: '/projects', icon: <Icon d={icons.folder} /> },
   ];
@@ -199,12 +203,12 @@ export default function Sidebar({ collapsed, onToggle }: SidebarProps) {
         </NavLink>
         <div className={`flex items-center gap-2 px-3 py-2 mt-1 ${collapsed ? 'justify-center' : ''}`}>
           <div className="w-6 h-6 rounded-full bg-cyan-accent/30 flex items-center justify-center flex-shrink-0 text-cyan-accent text-xs font-bold">
-            M
+            {user.initials}
           </div>
           {!collapsed && (
             <div className="min-w-0">
-              <div className="text-white text-xs font-medium truncate">Iliass Dev</div>
-              <div className="text-sidebar-muted text-xs truncate">software Engineer</div>
+              <div className="text-white text-xs font-medium truncate">{user.name}</div>
+              <div className="text-sidebar-muted text-xs truncate">{user.email}</div>
             </div>
           )}
         </div>

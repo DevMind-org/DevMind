@@ -71,6 +71,9 @@ async def _post_chat(
     for attempt in range(MAX_RETRIES + 1):
         try:
             response = await client.post(url, json=payload)
+        except httpx.ReadTimeout as error:
+            # Inference was submitted. Replaying it can double the latency and compute.
+            raise OllamaConnectionError("Ollama generation timed out") from error
         except httpx.TimeoutException as error:
             if attempt == MAX_RETRIES:
                 raise OllamaConnectionError("Ollama request timed out") from error

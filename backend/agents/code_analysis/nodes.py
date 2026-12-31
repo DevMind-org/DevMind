@@ -206,12 +206,17 @@ async def ingest_repo(state: RunState) -> dict[str, Any]:
             elif repo is None:
                 fallback_reason = "No GitHub repository URL was provided"
             else:
-                fallback_reason = "GitHub MCP is not configured; no GitHub token is available"
-            files = await call_tool(
-                "load_fixture_files",
-                agent="code_analysis",
-                run_id=state.get("run_id"),
-            )
+                from backend.mcp.workspace import invoke
+                snapshot = await invoke("ingest","snapshot",state.get("run_id"),url=state["repo_url"])
+                source = "github"
+                github_data = {"revision":snapshot["revision"],"transport":"public MCP"}
+                files = [{"path":p,"content":v} for p,v in snapshot["files"].items()]
+            if repo is None:
+                files = await call_tool(
+                    "load_fixture_files",
+                    agent="code_analysis",
+                    run_id=state.get("run_id"),
+                )
 
         if not isinstance(files, list) or not all(
             isinstance(file, dict)
@@ -259,6 +264,7 @@ def _semgrep_findings_to_models(raw: Any) -> list[dict[str, Any]]:
         severity = _SEVERITY_ALIASES.get(raw_severity, raw_severity)
         if severity not in _SEVERITIES:
             severity = "medium"
+        category = item.get("category")
         try:
             finding = Finding.model_validate(
                 {
@@ -268,6 +274,8 @@ def _semgrep_findings_to_models(raw: Any) -> list[dict[str, Any]]:
                     "message": str(item.get("message") or item.get("rule_id") or "Semgrep finding"),
                     "source": "semgrep",
                     "rule_id": str(item.get("rule_id") or "") or None,
+                    "category": (category.strip().lower() or None)
+                    if isinstance(category, str) else None,
                 }
             )
         except Exception:  # noqa: BLE001 - skip truly malformed tool rows only
@@ -394,7 +402,7 @@ def _normalize_analysis_payload(payload: dict[str, Any]) -> dict[str, Any]:
                 "line": max(1, line),
                 "severity": severity if severity in _SEVERITIES else "medium",
                 "message": str(item.get("message") or item.get("description") or ""),
-                "source": str(item.get("source") or "ai"),
+                # A model may echo an ID for matching, but cannot certify a tool finding.
                 "rule_id": str(item["rule_id"]) if item.get("rule_id") else None,
             }
         )
@@ -427,17 +435,11 @@ def _merge_findings(
     semgrep_findings: list[dict[str, Any]],
     ai_result: CodeAnalysisResult,
 ) -> CodeAnalysisResult:
-    """Semgrep proofs win; SLM explains. Never drop a proven finding.
-
-    - Every Semgrep finding is kept (SLM explanation replaces/augments its
-      message when the model echoes the same file+line).
-    - Pure-AI findings the model adds are kept too, tagged source="ai",
-      but only when they don't duplicate a Semgrep fingerprint.
-    """
+    """Preserve detector evidence separately from the model's explanations."""
     from backend.agents.code_analysis.schemas import Finding
 
     merged: dict[tuple[str, int, str], Finding] = {}
-    order: list[tuple[str, int, str]] = []
+    proofs: dict[tuple[str, int], list[tuple[str, int, str]]] = {}
 
     def _key(f: Finding) -> tuple[str, int, str]:
         return (f.file, f.line, (f.rule_id or f.message[:80]).lower())
@@ -450,28 +452,22 @@ def _merge_findings(
         key = _key(finding)
         if key not in merged:
             merged[key] = finding
-            order.append(key)
+            proofs.setdefault((finding.file, finding.line), []).append(key)
 
     for finding in ai_result.findings:
-        # Match SLM echo of a Semgrep proof by file+line (rule may differ).
-        match_key = next(
-            (k for k in order if k[0] == finding.file and k[1] == finding.line),
-            None,
-        )
-        if match_key is not None and merged[match_key].source == "semgrep":
-            if finding.message.strip():
-                merged[match_key] = merged[match_key].model_copy(
-                    update={"message": finding.message}
-                )
+        matches = proofs.get((finding.file, finding.line), [])
+        if finding.rule_id:
+            matches = [key for key in matches if merged[key].rule_id == finding.rule_id]
+        if len(matches) == 1:
+            key = matches[0]
+            message = finding.message.strip()
+            if message and message != merged[key].message.strip():
+                merged[key] = merged[key].model_copy(update={"ai_explanation": message})
             continue
-        key = _key(finding)
-        if key in merged:
-            continue
-        merged[key] = finding.model_copy(update={"source": finding.source or "ai"})
-        order.append(key)
+        observation = finding.model_copy(update={"source": "ai", "rule_id": None, "category": None})
+        merged.setdefault(_key(observation), observation)
 
-    merged_findings = [merged[k] for k in order]
-    return ai_result.model_copy(update={"findings": merged_findings})
+    return ai_result.model_copy(update={"findings": list(merged.values())})
 
 
 async def parse_result(state: RunState) -> dict[str, Any]:
@@ -488,8 +484,7 @@ async def parse_result(state: RunState) -> dict[str, Any]:
             }
         )
     semgrep_findings = state.get("semgrep_findings") or []
-    if semgrep_findings:
-        result = _merge_findings(list(semgrep_findings), result)
+    result = _merge_findings(list(semgrep_findings), result)
     # Deterministic technology detection (evidence-backed, no LLM).
     from backend.agents.code_analysis.schemas import DetectedTechnology
     from backend.agents.tech_detection import detect_technologies

@@ -104,6 +104,20 @@ async def test_generate_retries_one_connection_error() -> None:
     assert result.text == "generated"
 
 
+async def test_no_replay_after_generation_read_timeout() -> None:
+    attempts = 0
+
+    def timeout(_request: httpx.Request) -> httpx.Response:
+        nonlocal attempts
+        attempts += 1
+        raise httpx.ReadTimeout("model still generating")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(timeout)) as client:
+        with pytest.raises(ollama_client.OllamaConnectionError, match="generation timed out"):
+            await ollama_client.generate("hello", settings=make_settings(), http_client=client)
+    assert attempts == 1
+
+
 async def test_generate_returns_clear_error_after_connection_retries() -> None:
     """Connection failures surface a stable client error after one retry."""
     attempts = 0

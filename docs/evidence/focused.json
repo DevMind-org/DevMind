@@ -1,0 +1,703 @@
+{
+  "run_id": "54be7bf5-3177-440d-97e4-38431b4fad6d",
+  "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+  "snapshot": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+  "dataset_version": "workspace-v1",
+  "engine": "adapter",
+  "status": "partial",
+  "paths": [
+    "rates.py",
+    "service.py",
+    "test_existing.py"
+  ],
+  "source": "postage fixture",
+  "inputs": {
+    "documentation": "e1ebc197b5843b432274da53fa98aafbbf68aa47ff95a8f7c252914aeac3cc31",
+    "issues": "c75b323314d860eaddbfb2f1823cff8b02a51b59174b74e5c2a922f8b14b3edb"
+  },
+  "source_run_ids": {},
+  "summary": "3 files · 2 findings · 6 inference attempts",
+  "audit_summary": {
+    "available": true,
+    "event_count": 31
+  },
+  "step_usage": [
+    {
+      "step": "stage1",
+      "agent": "code_analysis",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "72d57aa754e2bf39785692ad854d25ed8c5890fcd8cec2a07d07bba87ec6e8be",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 70,
+      "completion_tokens": 53,
+      "status": "failed",
+      "attempt": 1,
+      "http": 502,
+      "latency_ms": 125425,
+      "telemetry": {
+        "timestamp": "2026-12-31T16:59:27.349390+00:00",
+        "adapter": "stage1",
+        "latency_s": 124.703027,
+        "ttft_s": 1.7746043440001813,
+        "tokens_in": 70,
+        "tokens_out": 53,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.033005714416504,
+        "mock": false,
+        "status": 502,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "b55c056d829be9f0480b57cbc77883702bd7aa06fe789139960f67b3a1553641",
+        "prompt_sha256": "43f06a13c0036e732791da38cd246af85f067b787dabac58748c569320c48e66"
+      }
+    },
+    {
+      "step": "base_review",
+      "agent": "review",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "06e97478da44efc497342165ac0c1d1b9f50aa78fadfcfe32d92f1b26e287746",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 503,
+      "completion_tokens": 320,
+      "status": "completed",
+      "attempt": 2,
+      "http": 200,
+      "latency_ms": 69637,
+      "telemetry": {
+        "timestamp": "2026-12-31T17:01:32.185044+00:00",
+        "adapter": "base_review",
+        "latency_s": 69.310361,
+        "ttft_s": 0.5305214310001247,
+        "tokens_in": 503,
+        "tokens_out": 320,
+        "truncated": true,
+        "guardrail_blocked": false,
+        "vram_gb": 2.0330138206481934,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": null,
+        "prompt_sha256": "9ff87dd678d24439bfb06fca1bdc0ce8af79b2f9f6c4a577011b126794806517"
+      }
+    },
+    {
+      "step": "t2_ft",
+      "agent": "test_generation",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "1d0e99c3cdc4cab6e35e55d3c5f69b6aff711eac5cba4c4cbbc5f3ddf77719e8",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 158,
+      "completion_tokens": 86,
+      "status": "completed",
+      "attempt": 3,
+      "http": 200,
+      "latency_ms": 37602,
+      "telemetry": {
+        "timestamp": "2026-12-31T17:02:45.056057+00:00",
+        "adapter": "t2_ft",
+        "latency_s": 36.908708,
+        "ttft_s": 0.5643530389997977,
+        "tokens_in": 158,
+        "tokens_out": 86,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.1445183753967285,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "8c11ce2a8a841237d9fc0a5e7f11818361fbb06db0d4b08af1440995012f8eb1",
+        "prompt_sha256": "1cf41c118a95c6845c1cab6a1e3743e38b3b548aada1444d1de0b40f19866f2d"
+      }
+    },
+    {
+      "step": "t3",
+      "agent": "debug",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "d9d01d34487dd04cad819eea83745b4a65d3dd0cc291f424604c5ccc45b01b8c",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 197,
+      "completion_tokens": 76,
+      "status": "failed",
+      "attempt": 4,
+      "http": 502,
+      "latency_ms": 35826,
+      "telemetry": {
+        "timestamp": "2026-12-31T17:03:24.719846+00:00",
+        "adapter": "t3",
+        "latency_s": 35.355392,
+        "ttft_s": 0.45929068100031145,
+        "tokens_in": 197,
+        "tokens_out": 76,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.256030559539795,
+        "mock": false,
+        "status": 502,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "d68c6d518f2515f460e93d72ead6f5a48aa3abf30519e01a3f4b56a46eea5eed",
+        "prompt_sha256": "506d5b8c7685d444855bb7fcd5959d3e6712d230e9f40231d86bab15de8f6a97"
+      }
+    },
+    {
+      "step": "base_docs",
+      "agent": "documentation",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "1297ce691cf9e1ce9886509eb83df0f6e721a61966e1034035803f11389344f4",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 350,
+      "completion_tokens": 320,
+      "status": "completed",
+      "attempt": 5,
+      "http": 200,
+      "latency_ms": 72411,
+      "telemetry": {
+        "timestamp": "2026-12-31T17:04:06.068971+00:00",
+        "adapter": "base_docs",
+        "latency_s": 72.052799,
+        "ttft_s": 0.43335647100047936,
+        "tokens_in": 350,
+        "tokens_out": 320,
+        "truncated": true,
+        "guardrail_blocked": false,
+        "vram_gb": 2.2560343742370605,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": null,
+        "prompt_sha256": "e5816ee7e78010223bac8576c9cec9ac1c206c4033113c9b1e24171406180e3a"
+      }
+    },
+    {
+      "step": "devops_v1",
+      "agent": "devops",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "d2d58765a4e2ca4e45275db40f7c1ede70dabc2d456dd8a5b1ce94fd3353ce73",
+      "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "prompt_tokens": 350,
+      "completion_tokens": 44,
+      "status": "completed",
+      "attempt": 6,
+      "http": 200,
+      "latency_ms": 39074,
+      "telemetry": {
+        "timestamp": "2026-12-31T17:05:18.479347+00:00",
+        "adapter": "devops_v1",
+        "latency_s": 38.607366,
+        "ttft_s": 0.7463741839992508,
+        "tokens_in": 350,
+        "tokens_out": 44,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.3675436973571777,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "b550f9eeaac948bc73581508ce1ae96ea0aac60b3246f23ce2ce4b76a8f6c239",
+        "prompt_sha256": "0cb98cfa46575d287d105a0e9b88331953f1b71526aa360b5f6b9db71c25c086"
+      }
+    }
+  ],
+  "errors": [
+    {
+      "step": "code_analysis",
+      "message": "stage1 failed (HTTPStatusError, HTTP 502)"
+    },
+    {
+      "step": "debug",
+      "message": "t3 failed (HTTPStatusError, HTTP 502)"
+    }
+  ],
+  "quality_gate": {
+    "status": "fail",
+    "available": true,
+    "high_or_critical": 0,
+    "max_complexity": 3,
+    "debt_count": 2,
+    "reason": "Original snapshot only. Isolated repairs do not change this gate."
+  },
+  "deployment": {
+    "mode": "dry run",
+    "status": "pass",
+    "elapsed_ms": 1675,
+    "published": false
+  },
+  "run_state": "completed",
+  "audit": [
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:15"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:15"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.history",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:16"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.history",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:16"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.documentation",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:16"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.documentation",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:16"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.issues",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:16"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.issues",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:16"
+    },
+    {
+      "agent": "code_analysis",
+      "action": "tool_call",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:16"
+    },
+    {
+      "agent": "code_analysis",
+      "action": "mcp_list_tools",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:19"
+    },
+    {
+      "agent": "code_analysis",
+      "action": "tool_call",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 16:59:26"
+    },
+    {
+      "agent": "code_analysis",
+      "action": "adapter_call",
+      "status": "failed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:01:31"
+    },
+    {
+      "agent": "review",
+      "action": "adapter_call",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:02:41"
+    },
+    {
+      "agent": "test_generation",
+      "action": "mcp.pytest_run",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:02:41"
+    },
+    {
+      "agent": "test_generation",
+      "action": "mcp.pytest_run",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:02:44"
+    },
+    {
+      "agent": "test_generation",
+      "action": "adapter_call",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:03:21"
+    },
+    {
+      "agent": "test_generation",
+      "action": "mcp.pytest_run",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:03:21"
+    },
+    {
+      "agent": "test_generation",
+      "action": "mcp.pytest_run",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:03:24"
+    },
+    {
+      "agent": "debug",
+      "action": "adapter_call",
+      "status": "failed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:04:00"
+    },
+    {
+      "agent": "debug",
+      "action": "mcp.pytest_run",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:04:00"
+    },
+    {
+      "agent": "debug",
+      "action": "mcp.pytest_run",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:04:02"
+    },
+    {
+      "agent": "debug",
+      "action": "mcp.pytest_run",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:04:02"
+    },
+    {
+      "agent": "debug",
+      "action": "mcp.pytest_run",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:04:05"
+    },
+    {
+      "agent": "documentation",
+      "action": "adapter_call",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:05:17"
+    },
+    {
+      "agent": "devops",
+      "action": "adapter_call",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:05:57"
+    },
+    {
+      "agent": "deployment",
+      "action": "release.preview",
+      "status": "pending_approval",
+      "decision": "approval_required",
+      "created_at": "2026-12-31 17:05:57"
+    },
+    {
+      "agent": "deployment",
+      "action": "release.preview",
+      "status": "decided",
+      "decision": "approved",
+      "created_at": "2026-12-31 17:06:00"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:06:00"
+    },
+    {
+      "agent": "ingest",
+      "action": "mcp.snapshot",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:06:00"
+    },
+    {
+      "agent": "deployment",
+      "action": "mcp.preview",
+      "status": "preflight",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:06:00"
+    },
+    {
+      "agent": "deployment",
+      "action": "mcp.preview",
+      "status": "completed",
+      "decision": "allowed",
+      "created_at": "2026-12-31 17:06:02"
+    }
+  ],
+  "semgrep": {
+    "count": 0,
+    "available": true
+  },
+  "findings": [
+    {
+      "source": "python-ast",
+      "rule_id": "DOC01",
+      "file": "service.py",
+      "line": 7,
+      "severity": "low",
+      "category": "maintainability"
+    },
+    {
+      "source": "python-ast",
+      "rule_id": "DOC01",
+      "file": "service.py",
+      "line": 11,
+      "severity": "low",
+      "category": "maintainability"
+    }
+  ],
+  "complexity": [
+    {
+      "file": "rates.py",
+      "line": 4,
+      "function": "postage",
+      "complexity": 3
+    },
+    {
+      "file": "service.py",
+      "line": 7,
+      "function": "checkout",
+      "complexity": 1
+    },
+    {
+      "file": "service.py",
+      "line": 11,
+      "function": "application",
+      "complexity": 2
+    },
+    {
+      "file": "test_existing.py",
+      "line": 4,
+      "function": "test_paid",
+      "complexity": 1
+    }
+  ],
+  "trace": [
+    {
+      "agent": "ingest",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "model": null,
+      "prompt_version": null
+    },
+    {
+      "agent": "code_analysis",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": 70,
+      "completion_tokens": 53,
+      "latency_ms": 125425,
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1"
+    },
+    {
+      "agent": "review",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": 503,
+      "completion_tokens": 320,
+      "latency_ms": 69637,
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1"
+    },
+    {
+      "agent": "test_generation",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": 158,
+      "completion_tokens": 86,
+      "latency_ms": 37602,
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1"
+    },
+    {
+      "agent": "debug",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": 197,
+      "completion_tokens": 76,
+      "latency_ms": 35826,
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1"
+    },
+    {
+      "agent": "quality",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "model": null,
+      "prompt_version": null
+    },
+    {
+      "agent": "documentation",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": 350,
+      "completion_tokens": 320,
+      "latency_ms": 72411,
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1"
+    },
+    {
+      "agent": "devops",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": 350,
+      "completion_tokens": 44,
+      "latency_ms": 39074,
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1"
+    },
+    {
+      "agent": "deployment",
+      "status": "completed",
+      "source_run_ids": {},
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "model": null,
+      "prompt_version": null
+    }
+  ],
+  "tests": {
+    "before": {
+      "status": "pass",
+      "elapsed_ms": 2487,
+      "exit_code": 0,
+      "timeout": false,
+      "passed": 1,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "collection_errors": 0,
+      "coverage": 17.65,
+      "lines": {
+        "rates.py": [
+          3,
+          4
+        ],
+        "service.py": [
+          0,
+          13
+        ]
+      }
+    },
+    "after": {
+      "status": "fail",
+      "elapsed_ms": 2058,
+      "exit_code": 1,
+      "timeout": false,
+      "passed": 9,
+      "failed": 2,
+      "skipped": 0,
+      "errors": 0,
+      "collection_errors": 0,
+      "coverage": 100.0,
+      "lines": {
+        "rates.py": [
+          4,
+          4
+        ],
+        "service.py": [
+          13,
+          13
+        ]
+      }
+    },
+    "model_executed": true,
+    "generated": {
+      "test_dm_model.py": "\"\"\"Test the parcel service.\"\"\"\n\nfrom rates import postage\n\n\ndef test_postage():\n    \"\"\"Postage is zero for orders over 50.\"\"\"\n    assert postage(60) == 0\n\n\ndef test_negative_total():\n    \"\"\"Negative totals are rejected.\"\"\"\n    with pytest.raises(ValueError):\n        postage(-1)\n\n\ndef test_zero_total():\n    \"\"\"Zero total charges 5.\"\"\"\n    assert postage(0) == 5",
+      "test_dm_contract.py": "from rates import postage\nfrom service import checkout, application\n\ndef test_unit_0():\n    assert postage(10) == 5\n\ndef test_unit_1():\n    assert postage(70) == 0\n\ndef test_integration_0():\n    assert checkout(1) == 6\n\ndef test_integration_1():\n    assert checkout(90) == 90\n\ndef test_api_0():\n    statuses = []\n    result = application({'QUERY_STRING': 'total=22'}, lambda s,h: statuses.append(s))\n    assert statuses[0].startswith('200 ')\n    assert b''.join(result) == b'5'\n\ndef test_api_1():\n    statuses = []\n    result = application({'QUERY_STRING': 'total=-1'}, lambda s,h: statuses.append(s))\n    assert statuses[0].startswith('400 ')\n    assert b''.join(result) == b'invalid'\n\ndef test_regression_0():\n    assert postage(50) == 0\n"
+    }
+  },
+  "fixes": {
+    "triage": null,
+    "fixes": [
+      {
+        "file": "rates.py",
+        "before": "total > 50",
+        "after": "total >= 50",
+        "reason": "The free shipping threshold includes 50."
+      }
+    ],
+    "applied_to_host": false,
+    "rerun": {
+      "status": "fail",
+      "elapsed_ms": 2363,
+      "exit_code": 1,
+      "timeout": false,
+      "passed": 10,
+      "failed": 1,
+      "skipped": 0,
+      "errors": 0,
+      "collection_errors": 0,
+      "coverage": 100.0,
+      "lines": {
+        "rates.py": [
+          4,
+          4
+        ],
+        "service.py": [
+          13,
+          13
+        ]
+      }
+    },
+    "contract_rerun": {
+      "status": "pass",
+      "elapsed_ms": 2269,
+      "exit_code": 0,
+      "timeout": false,
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "errors": 0,
+      "collection_errors": 0,
+      "coverage": 100.0,
+      "lines": {
+        "rates.py": [
+          4,
+          4
+        ],
+        "service.py": [
+          13,
+          13
+        ]
+      }
+    }
+  }
+}

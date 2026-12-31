@@ -1,0 +1,422 @@
+{
+  "roles": {
+    "code_analysis": {
+      "run_id": "da3c188e-d49c-42ab-823c-50d1fcbb05ae",
+      "status": "completed",
+      "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "source_run_ids": {},
+      "inputs": {
+        "documentation": "e1ebc197b5843b432274da53fa98aafbbf68aa47ff95a8f7c252914aeac3cc31",
+        "issues": "c75b323314d860eaddbfb2f1823cff8b02a51b59174b74e5c2a922f8b14b3edb"
+      },
+      "section_sha256": "fd6211e680675c6085d43008761ec51eab402eb528f8cfce79903af4f9f299e1",
+      "calls": [
+        {
+          "step": "stage1",
+          "agent": "code_analysis",
+          "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+          "prompt_version": "workspace-v1",
+          "input_sha256": "d4a506e035bfdb35a7e846a0c735b83818f45bf7cbef8189a141e09430a7aeee",
+          "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+          "prompt_tokens": 104,
+          "completion_tokens": 73,
+          "status": "completed",
+          "attempt": 1,
+          "http": 200,
+          "latency_ms": 26333,
+          "telemetry": {
+            "timestamp": "2026-12-31T17:33:02.846017+00:00",
+            "adapter": "stage1",
+            "latency_s": 25.832175,
+            "ttft_s": 0.44632438799999363,
+            "tokens_in": 104,
+            "tokens_out": 73,
+            "truncated": false,
+            "guardrail_blocked": false,
+            "vram_gb": 2.367539882659912,
+            "mock": false,
+            "status": 200,
+            "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+            "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+            "adapter_sha256": "b55c056d829be9f0480b57cbc77883702bd7aa06fe789139960f67b3a1553641",
+            "prompt_sha256": "aa648acd55b824000ece64759f065cc0f79efe82abd172867efd392d804f20e8"
+          }
+        }
+      ],
+      "errors": [],
+      "audit": {
+        "available": true,
+        "event_count": 12
+      },
+      "export_sha256": "09df8be3a854b57238c247b9d2de8eadaa984df03314aa71e618c6b5e77a15bc",
+      "scan_sha256": "63a207b96b1749663261a5aa367f5a065e5108c4bdb428c5273e516b35a2d1e2"
+    },
+    "review": {
+      "run_id": "68be9b82-9e0e-45ad-bddc-a68197683193",
+      "status": "completed",
+      "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "source_run_ids": {
+        "code_analysis": "da3c188e-d49c-42ab-823c-50d1fcbb05ae"
+      },
+      "inputs": {
+        "documentation": "e1ebc197b5843b432274da53fa98aafbbf68aa47ff95a8f7c252914aeac3cc31",
+        "issues": "c75b323314d860eaddbfb2f1823cff8b02a51b59174b74e5c2a922f8b14b3edb",
+        "code_analysis": "fd6211e680675c6085d43008761ec51eab402eb528f8cfce79903af4f9f299e1"
+      },
+      "section_sha256": "0525734d791662b2895c82b49abf3474087789938b6a341813514966d203af96",
+      "calls": [
+        {
+          "step": "base_review",
+          "agent": "review",
+          "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+          "prompt_version": "workspace-v1",
+          "input_sha256": "05e1696e655a48246c9d8b2b20033048e5baf1d09391ae2e3e5eb403be1fc26e",
+          "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+          "prompt_tokens": 504,
+          "completion_tokens": 320,
+          "status": "completed",
+          "attempt": 1,
+          "http": 200,
+          "latency_ms": 67132,
+          "telemetry": {
+            "timestamp": "2026-12-31T17:33:30.945500+00:00",
+            "adapter": "base_review",
+            "latency_s": 66.84342,
+            "ttft_s": 0.5218892970005982,
+            "tokens_in": 504,
+            "tokens_out": 320,
+            "truncated": true,
+            "guardrail_blocked": false,
+            "vram_gb": 2.3675475120544434,
+            "mock": false,
+            "status": 200,
+            "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+            "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+            "adapter_sha256": null,
+            "prompt_sha256": "adfc4560f8eecbf72944ae8fa2c7a3609ff0d1e7942309a68b7ab9c5aabf22aa"
+          }
+        }
+      ],
+      "errors": [],
+      "audit": {
+        "available": true,
+        "event_count": 9
+      },
+      "export_sha256": "71af73bf7eea27391228b91447519b718ee7068463ea61395594f4304207bc9c"
+    },
+    "test_generation": {
+      "run_id": "c0ecc6ec-54c9-4b12-bcf5-230018c2f392",
+      "status": "completed",
+      "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "source_run_ids": {
+        "code_analysis": "da3c188e-d49c-42ab-823c-50d1fcbb05ae",
+        "review": "68be9b82-9e0e-45ad-bddc-a68197683193"
+      },
+      "inputs": {
+        "code_analysis": "fd6211e680675c6085d43008761ec51eab402eb528f8cfce79903af4f9f299e1",
+        "review": "0525734d791662b2895c82b49abf3474087789938b6a341813514966d203af96"
+      },
+      "section_sha256": "73c38a46d456ee71cbf7965e0167892abbe5a760e28cbffb48beae4bb2b94d85",
+      "calls": [
+        {
+          "step": "t2_ft",
+          "agent": "test_generation",
+          "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+          "prompt_version": "workspace-v1",
+          "input_sha256": "e688f65cc06dd22caaa9272acbb8abb78cf29fb85898d625677b28d0a29ce7bf",
+          "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+          "prompt_tokens": 235,
+          "completion_tokens": 145,
+          "status": "completed",
+          "attempt": 1,
+          "http": 200,
+          "latency_ms": 48556,
+          "telemetry": {
+            "timestamp": "2026-12-31T17:34:42.252494+00:00",
+            "adapter": "t2_ft",
+            "latency_s": 48.066017,
+            "ttft_s": 0.571486656000161,
+            "tokens_in": 235,
+            "tokens_out": 145,
+            "truncated": false,
+            "guardrail_blocked": false,
+            "vram_gb": 2.367542266845703,
+            "mock": false,
+            "status": 200,
+            "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+            "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+            "adapter_sha256": "8c11ce2a8a841237d9fc0a5e7f11818361fbb06db0d4b08af1440995012f8eb1",
+            "prompt_sha256": "740325333723b8cb1f72bd8037bb0f745feb2a7083ba8820c53694d1a7c7e1cd"
+          }
+        }
+      ],
+      "errors": [],
+      "audit": {
+        "available": true,
+        "event_count": 11
+      },
+      "export_sha256": "f5616c7f0518fbdd6f34c21e82e683cee6fa75a3fda4adf2344d90f5594b27b8",
+      "model_submitted": true,
+      "model_executed": false,
+      "before": {
+        "status": "pass",
+        "coverage": 17.65,
+        "passed": 1,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "collection_errors": 0,
+        "timeout": false
+      },
+      "after": {
+        "status": "fail",
+        "coverage": 29.41,
+        "passed": 0,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "collection_errors": 1,
+        "model_cases": {
+          "passed": 0,
+          "failed": 0
+        },
+        "timeout": false
+      },
+      "contract_original": {
+        "status": "fail",
+        "coverage": 100.0,
+        "passed": 7,
+        "failed": 1,
+        "errors": 0,
+        "skipped": 0,
+        "collection_errors": 0,
+        "timeout": false
+      }
+    },
+    "debug": {
+      "run_id": "1f4ecf8e-7069-4f1b-933f-b79069f13d56",
+      "status": "completed",
+      "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "source_run_ids": {
+        "test_generation": "c0ecc6ec-54c9-4b12-bcf5-230018c2f392"
+      },
+      "inputs": {
+        "test_generation": "73c38a46d456ee71cbf7965e0167892abbe5a760e28cbffb48beae4bb2b94d85"
+      },
+      "section_sha256": "7e3641e3e6342621a43605c566cf08b5d9ff18b284348b0597cd5de791712f48",
+      "calls": [
+        {
+          "step": "t3",
+          "agent": "debug",
+          "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+          "prompt_version": "workspace-v1",
+          "input_sha256": "1dfabae468bc68fdee65edfe1e4f36b516622e2901de464e074f53f9346655d4",
+          "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+          "prompt_tokens": 260,
+          "completion_tokens": 58,
+          "status": "completed",
+          "attempt": 1,
+          "http": 200,
+          "latency_ms": 22082,
+          "telemetry": {
+            "timestamp": "2026-12-31T17:35:37.674627+00:00",
+            "adapter": "t3",
+            "latency_s": 21.687777,
+            "ttft_s": 0.525295448000179,
+            "tokens_in": 260,
+            "tokens_out": 58,
+            "truncated": false,
+            "guardrail_blocked": false,
+            "vram_gb": 2.367542266845703,
+            "mock": false,
+            "status": 200,
+            "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+            "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+            "adapter_sha256": "d68c6d518f2515f460e93d72ead6f5a48aa3abf30519e01a3f4b56a46eea5eed",
+            "prompt_sha256": "2c654c69037ba997ffe078a2316a09dc9bb94f63d7319ef81c3adbe8649334a6"
+          }
+        }
+      ],
+      "errors": [],
+      "audit": {
+        "available": true,
+        "event_count": 9
+      },
+      "export_sha256": "ae5073ae5c4b112a56570667a800a5dfd3066deb4c8c18fd5b33d80213a85621",
+      "rerun": {
+        "status": "fail",
+        "coverage": 29.41,
+        "passed": 0,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "collection_errors": 1,
+        "model_cases": {
+          "passed": 0,
+          "failed": 0
+        },
+        "timeout": false
+      },
+      "contract_rerun": {
+        "status": "pass",
+        "coverage": 100.0,
+        "passed": 8,
+        "failed": 0,
+        "errors": 0,
+        "skipped": 0,
+        "collection_errors": 0,
+        "timeout": false
+      }
+    },
+    "quality": {
+      "run_id": "ded6d203-d0aa-48bd-a5b9-5e9867f0b7b0",
+      "status": "completed",
+      "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "source_run_ids": {
+        "code_analysis": "da3c188e-d49c-42ab-823c-50d1fcbb05ae",
+        "test_generation": "c0ecc6ec-54c9-4b12-bcf5-230018c2f392"
+      },
+      "inputs": {
+        "code_analysis": "fd6211e680675c6085d43008761ec51eab402eb528f8cfce79903af4f9f299e1",
+        "test_generation": "73c38a46d456ee71cbf7965e0167892abbe5a760e28cbffb48beae4bb2b94d85",
+        "semgrep": "63a207b96b1749663261a5aa367f5a065e5108c4bdb428c5273e516b35a2d1e2"
+      },
+      "section_sha256": "f9bca1f49c80dee119d2a0fcffdc224cc083bc9364a23f0617277cac3eb1954f",
+      "calls": [],
+      "errors": [],
+      "audit": {
+        "available": true,
+        "event_count": 4
+      },
+      "export_sha256": "fcb94836e6c19dca1d657988727f1facc65b7311bdd3e80dd05fbcf46314b5a8",
+      "gate": {
+        "status": "fail",
+        "available": true,
+        "high_or_critical": 0,
+        "tested_status": "fail",
+        "semgrep_available": true,
+        "max_complexity": 3,
+        "debt_count": 2,
+        "reason": "Original snapshot only. Isolated repairs do not change this gate."
+      }
+    },
+    "documentation": {
+      "run_id": "d670a3be-4deb-4e97-aa66-78cdb03e9dac",
+      "status": "completed",
+      "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "source_run_ids": {
+        "code_analysis": "da3c188e-d49c-42ab-823c-50d1fcbb05ae",
+        "review": "68be9b82-9e0e-45ad-bddc-a68197683193",
+        "test_generation": "c0ecc6ec-54c9-4b12-bcf5-230018c2f392",
+        "quality": "ded6d203-d0aa-48bd-a5b9-5e9867f0b7b0"
+      },
+      "inputs": {
+        "documentation": "e1ebc197b5843b432274da53fa98aafbbf68aa47ff95a8f7c252914aeac3cc31",
+        "issues": "c75b323314d860eaddbfb2f1823cff8b02a51b59174b74e5c2a922f8b14b3edb",
+        "code_analysis": "fd6211e680675c6085d43008761ec51eab402eb528f8cfce79903af4f9f299e1",
+        "review": "0525734d791662b2895c82b49abf3474087789938b6a341813514966d203af96",
+        "test_generation": "73c38a46d456ee71cbf7965e0167892abbe5a760e28cbffb48beae4bb2b94d85",
+        "quality": "f9bca1f49c80dee119d2a0fcffdc224cc083bc9364a23f0617277cac3eb1954f"
+      },
+      "section_sha256": "694453fd7fbdb71bdb832e383cfd665bed75762721d11c8a35d432c6dbe7dc96",
+      "calls": [
+        {
+          "step": "base_docs",
+          "agent": "documentation",
+          "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+          "prompt_version": "workspace-v1",
+          "input_sha256": "dae36759abd4bc6d3338373e3dcbbfbc67d47d74153a411303d877d511617238",
+          "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+          "prompt_tokens": 433,
+          "completion_tokens": 320,
+          "status": "completed",
+          "attempt": 1,
+          "http": 200,
+          "latency_ms": 66875,
+          "telemetry": {
+            "timestamp": "2026-12-31T17:36:09.374314+00:00",
+            "adapter": "base_docs",
+            "latency_s": 66.558831,
+            "ttft_s": 0.45947502499984694,
+            "tokens_in": 433,
+            "tokens_out": 320,
+            "truncated": true,
+            "guardrail_blocked": false,
+            "vram_gb": 2.367546558380127,
+            "mock": false,
+            "status": 200,
+            "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+            "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+            "adapter_sha256": null,
+            "prompt_sha256": "e0dcae8787b35d58c305e49c9e2cd0440002070c91c18f2a5926be09534fbee9"
+          }
+        }
+      ],
+      "errors": [],
+      "audit": {
+        "available": true,
+        "event_count": 9
+      },
+      "export_sha256": "86a835028725846e66397d09fb0e0ff925e0d1be1cb6dcf7e727d5f79a2499db"
+    },
+    "devops": {
+      "run_id": "f8d44ffa-a0ca-4c45-8a50-f9f3e6d57bdc",
+      "status": "completed",
+      "revision": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+      "source_run_ids": {
+        "code_analysis": "da3c188e-d49c-42ab-823c-50d1fcbb05ae",
+        "review": "68be9b82-9e0e-45ad-bddc-a68197683193",
+        "test_generation": "c0ecc6ec-54c9-4b12-bcf5-230018c2f392",
+        "quality": "ded6d203-d0aa-48bd-a5b9-5e9867f0b7b0"
+      },
+      "inputs": {
+        "code_analysis": "fd6211e680675c6085d43008761ec51eab402eb528f8cfce79903af4f9f299e1",
+        "review": "0525734d791662b2895c82b49abf3474087789938b6a341813514966d203af96",
+        "test_generation": "73c38a46d456ee71cbf7965e0167892abbe5a760e28cbffb48beae4bb2b94d85",
+        "quality": "f9bca1f49c80dee119d2a0fcffdc224cc083bc9364a23f0617277cac3eb1954f"
+      },
+      "section_sha256": "94c5b739cf1210690c3ad61a0f22bcf866cd1b0b4bbf424d7439e33b1d6b4097",
+      "calls": [
+        {
+          "step": "devops_v1",
+          "agent": "devops",
+          "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+          "prompt_version": "workspace-v1",
+          "input_sha256": "f8f44578ccf198960a4bd35a9d7e8f55ed9b0b79c220e65e8f21d4cbcb5b1735",
+          "dataset": "0b97e55554d8b1a410b3f1479ca4042b65ca7b56b59051827743ebf3c2045042",
+          "prompt_tokens": 447,
+          "completion_tokens": 19,
+          "status": "completed",
+          "attempt": 1,
+          "http": 200,
+          "latency_ms": 14272,
+          "telemetry": {
+            "timestamp": "2026-12-31T17:37:18.217441+00:00",
+            "adapter": "devops_v1",
+            "latency_s": 13.720197,
+            "ttft_s": 0.697962371000358,
+            "tokens_in": 447,
+            "tokens_out": 19,
+            "truncated": false,
+            "guardrail_blocked": false,
+            "vram_gb": 2.367544651031494,
+            "mock": false,
+            "status": 200,
+            "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+            "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+            "adapter_sha256": "b550f9eeaac948bc73581508ce1ae96ea0aac60b3246f23ce2ce4b76a8f6c239",
+            "prompt_sha256": "93a5109c683df9a133c6cc47a40278c4eda8a361cc875e2a0eb7099492c66f5c"
+          }
+        }
+      ],
+      "errors": [],
+      "audit": {
+        "available": true,
+        "event_count": 5
+      },
+      "export_sha256": "272f90baa4fb338d41080d250c4bcf154a62725715beffd0398eaca6066569cd",
+      "gate": "fail"
+    }
+  },
+  "errors": []
+}

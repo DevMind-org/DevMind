@@ -1,13 +1,13 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { mockProjects } from '../../data/mock/projects';
-import { mockIssues } from '../../data/mock/issues';
+import { useProjects } from '../../api/hooks';
 
 interface GlobalSearchProps {
   onClose: () => void;
 }
 
 export default function GlobalSearch({ onClose }: GlobalSearchProps) {
+  const { projects, runs, loading, error } = useProjects();
   const [query, setQuery] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
@@ -15,8 +15,13 @@ export default function GlobalSearch({ onClose }: GlobalSearchProps) {
   useEffect(() => { inputRef.current?.focus(); }, []);
 
   const allResults = [
-    ...mockProjects.map(p => ({ type: 'Project', label: p.name, sub: p.repo, path: `/projects/${p.id}` })),
-    ...mockIssues.slice(0, 5).map(i => ({ type: 'Issue', label: i.title, sub: i.file, path: `/projects/${i.projectId}/issues` })),
+    ...projects.map(p => ({ type: 'Project', label: p.name, sub: p.repo, path: `/projects/${p.id}` })),
+    ...runs.filter(run => projects.some(p => p.id === run.project_id)).map(run => ({
+      type: 'Run', label: (run.target_agent?.replace(/_/g, ' ') ?? 'Full run') + ' #' + run.id.slice(0,8),
+      sub: projects.find(p => p.id === run.project_id)?.name + ' · ' + run.status,
+      path: `/projects/${run.project_id}/agents/${run.id}`,
+    })),
+    { type: 'Page', label: 'Connect project', sub: 'Add a sample or GitHub repository', path: '/projects/connect' },
     { type: 'Page', label: 'Models', sub: 'AI model management', path: '/models' },
     { type: 'Page', label: 'Evaluation', sub: 'Model comparison experiments', path: '/evaluation' },
     { type: 'Page', label: 'LLMOps', sub: 'Token usage and agent monitoring', path: '/llmops' },
@@ -29,7 +34,7 @@ export default function GlobalSearch({ onClose }: GlobalSearchProps) {
 
   const typeColors: Record<string, string> = {
     Project: 'bg-blue-primary/10 text-blue-primary',
-    Issue: 'bg-red-50 text-red-600',
+    Run: 'bg-emerald-50 text-emerald-700',
     Page: 'bg-slate-100 text-slate-600',
   };
 
@@ -47,14 +52,15 @@ export default function GlobalSearch({ onClose }: GlobalSearchProps) {
             ref={inputRef}
             value={query}
             onChange={e => setQuery(e.target.value)}
-            placeholder="Search projects, files, issues, agents..."
+            placeholder="Search projects, runs and pages…"
             className="flex-1 text-sm text-slate-800 placeholder-slate-400 outline-none bg-transparent"
             onKeyDown={e => e.key === 'Escape' && onClose()}
           />
           <kbd className="text-xs px-1.5 py-0.5 bg-slate-100 border border-slate-200 rounded text-slate-400">ESC</kbd>
         </div>
         <div className="max-h-80 overflow-y-auto py-2">
-          {filtered.length === 0 ? (
+          {error && <p role="alert" className="px-4 py-2 text-red-700 text-sm">{error}</p>}
+          {loading ? <p role="status" className="p-4 text-sm text-slate-500">Loading projects…</p> : filtered.length === 0 ? (
             <div className="px-4 py-6 text-sm text-slate-400 text-center">No results for "{query}"</div>
           ) : (
             filtered.map((r, i) => (

@@ -45,6 +45,13 @@ evaluation/results/raw/
 
 # Local audit trail
 backend/security/audit/audit.log
+logs/inference.jsonl
 
 /data.md
 .ruff_cache
+
+# Per-example evaluation outputs from the model handoff
+/handoff/evals/raw/
+
+/.devmind/
+/models/adapters/devops_v1/

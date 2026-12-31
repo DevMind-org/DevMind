@@ -1,89 +1,46 @@
-import { useState } from 'react';
 import { useParams, useNavigate } from 'react-router';
 import { PageHeader, Button } from '../../components/common';
 import { useLastReport } from '../../api/hooks';
-import { reportReview, reportToIssues } from '../../api/adapters';
-import DemoBadge, { LiveBadge } from '../../components/DemoBadge';
+import { reportReview } from '../../api/adapters';
+import DemoBadge from '../../components/DemoBadge';
 
 export default function CodeReview() {
   const { projectId } = useParams();
   const navigate = useNavigate();
-  const [accepted, setAccepted] = useState<boolean | null>(null);
-  const { report } = useLastReport(projectId);
-  const liveReview = report ? reportReview(report) : null;
-  const findings = report ? reportToIssues(report, projectId ?? '') : [];
-  const highCount = findings.filter((i) => i.severity === 'high' || i.severity === 'critical').length;
-
-  const dimensions = liveReview
-    ? [
-        {
-          label: 'Correctness',
-          status: liveReview.verdict === 'request_changes' ? 'attention' : 'good',
-          detail:
-            liveReview.verdict === 'request_changes'
-              ? 'Reviewer requested changes — see comments below.'
-              : 'No blocking correctness comments in the latest review.',
-        },
-        {
-          label: 'Security',
-          status: highCount > 0 ? 'attention' : 'good',
-          detail: highCount > 0 ? `${highCount} high/critical finding(s) in the latest report.` : 'No high/critical security findings reported.',
-        },
-        {
-          label: 'Maintainability',
-          status: liveReview.notes.length > 0 ? 'attention' : 'good',
-          detail: liveReview.notes.length > 0 ? 'Maintainability notes were produced — see below.' : 'No maintainability notes produced.',
-        },
-        {
-          label: 'Testing',
-          status: 'attention',
-          detail: 'See the Tests page for sandbox results from the latest run.',
-        },
-      ]
-    : [];
-
-  const dimColor = (s: string) =>
-    s === 'good'
-      ? 'text-emerald-600 bg-emerald-50 border-emerald-200'
-      : 'text-amber-700 bg-amber-50 border-amber-200';
-
-  if (!liveReview) {
+  const { report, runId, loading, error } = useLastReport(projectId, "review");
+  const newReview = (
+    <Button variant="primary" onClick={() => navigate(`/projects/${projectId}/agents?agent=review`)}>
+      Choose Code Review
+    </Button>
+  );
+  if (loading) return <p role="status" className="p-6 text-slate-500">Loading review…</p>;
+  if (!report || !report.review || !Object.keys(report.review).length) {
     return (
       <div className="p-6 max-w-[1200px] mx-auto">
-        <PageHeader title="AI Code Review" subtitle="Verdict and comments from the latest backend review" />
-        <div className="mb-3"><DemoBadge isReal={false} /></div>
-        <div className="bg-white border border-slate-200 rounded-lg p-8 text-center">
-          <p className="text-sm text-slate-600 mb-4">
-            No completed review yet for this project. Launch the full pipeline from AI Agents — the verdict and comments will appear here.
-          </p>
-          <Button variant="primary" onClick={() => navigate(`/projects/${projectId}/agents`)}>
-            Go to AI Agents
-          </Button>
-        </div>
+        <PageHeader title="AI Code Review" actions={newReview} />
+        <p role={error ? 'alert' : 'status'} className="bg-white border border-slate-200 rounded-lg p-8 text-center text-sm text-slate-600">
+          {error || 'No matching review. Choose a prompt and an optional analysis report in AI Agents.'}
+        </p>
       </div>
     );
   }
 
+  const liveReview = reportReview(report);
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
       <PageHeader
         title="AI Code Review"
-        subtitle="Verdict and comments from the latest backend review"
-        actions={
-          <Button variant="primary" onClick={() => navigate(`/projects/${projectId}/pulls`)}>
-            View Pull Requests
-          </Button>
-        }
+        subtitle={`Verdict and comments from run #${runId?.slice(0, 8)}`}
+        badge={<DemoBadge isReal={report.source !== 'fixture'} />}
+        actions={newReview}
       />
-
-      <div className="mb-3"><LiveBadge isReal />{!liveReview && <DemoBadge isReal={false} />}</div>
 
       <div className="bg-white border border-slate-200 rounded-lg p-5 mb-6">
         <h3 className="text-sm font-semibold text-slate-800 mb-2">
-          Latest backend review — verdict: <span className="text-blue-primary">{liveReview.verdict}</span>
+          Review verdict · <span className="text-blue-primary">{report.review.verdict ? liveReview.verdict : "Unavailable"}</span>
         </h3>
         {liveReview.comments.length === 0 ? (
-          <p className="text-sm text-slate-500">No review comments in the latest report.</p>
+          <p className="text-sm text-slate-500">No review comments in this report.</p>
         ) : (
           <ul className="space-y-1.5 text-sm">
             {liveReview.comments.map((c, i) => (
@@ -100,49 +57,15 @@ export default function CodeReview() {
             {liveReview.notes.map((n, i) => <li key={i}>{n}</li>)}
           </ul>
         )}
-        <div className="flex gap-2 mt-4">
-          <button
-            type="button"
-            onClick={() => setAccepted(true)}
-            className={`px-3 py-1.5 rounded-md text-sm font-semibold ${accepted === true ? 'bg-emerald-600 text-white' : 'bg-white border border-emerald-300 text-emerald-700'}`}
-          >
-            ✓ Accept review
-          </button>
-          <button
-            type="button"
-            onClick={() => setAccepted(false)}
-            className={`px-3 py-1.5 rounded-md text-sm font-semibold ${accepted === false ? 'bg-red-600 text-white' : 'bg-white border border-red-300 text-red-700'}`}
-          >
-            ✗ Reject review
-          </button>
-          {accepted !== null && (
-            <span className="text-xs text-slate-500 self-center">
-              Local note only — not sent to GitHub. Use Approvals in the run page for real actions.
-            </span>
-          )}
-        </div>
       </div>
-
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
-        {dimensions.map((d) => (
-          <div key={d.label} className={`border rounded-lg p-3 ${dimColor(d.status)}`}>
-            <div className="text-xs font-semibold mb-1">{d.label}</div>
-            <div className="text-xs font-bold uppercase mb-1">{d.status === 'good' ? '✓ Good' : '⚠ Attention'}</div>
-            <p className="text-xs opacity-80">{d.detail}</p>
-          </div>
-        ))}
-      </div>
-
       <div className="bg-white border border-slate-200 rounded-lg p-5">
-        <h3 className="text-sm font-semibold text-slate-700 mb-2">Diff / code context</h3>
+        <h3 className="text-sm font-semibold text-slate-700 mb-2">Review context</h3>
         <p className="text-sm text-slate-500">
-          A real diff view is not wired yet (no backend diff endpoint for this page).
-          Comments above are linked by <span className="font-mono">file:line</span> to the reviewed files —
-          open the Repository page or the run report Markdown export for context.
+          The agent verdict is advisory. Open the matching run to view its steps and any pending approvals.
         </p>
-        <div className="flex gap-2 mt-4">
-          <Button variant="secondary" onClick={() => navigate(`/projects/${projectId}/repository`)}>Open Repository</Button>
-          <Button variant="secondary" onClick={() => navigate(`/projects/${projectId}/agents`)}>Open Agent Run</Button>
+        <div className="flex flex-wrap gap-2 mt-4">
+          <Button onClick={() => navigate(`/projects/${projectId}/repository?run=${runId}`)}>View report</Button>
+          <Button onClick={() => navigate(`/projects/${projectId}/agents/${runId}`)}>Open agent run</Button>
         </div>
       </div>
     </div>

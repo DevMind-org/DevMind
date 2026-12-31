@@ -15,6 +15,8 @@ class Finding(BaseModel):
     # Provenance (additive, backward compatible): semgrep is primary.
     source: str = "ai"
     rule_id: str | None = None
+    category: str | None = None
+    ai_explanation: str | None = None
 
 
 class DetectedTechnology(BaseModel):

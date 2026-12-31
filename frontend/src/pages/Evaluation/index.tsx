@@ -1,118 +1,49 @@
-import { useState } from 'react';
-import { mockEvaluations } from '../../data/mock/models';
-import { PageHeader, StatusBadge } from '../../components/common';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts';
+import { useEffect, useState } from "react"
+import { Link } from "react-router"
 
-const COLORS = ['#0077B6', '#00B4D8', '#90E0EF', '#03045E'];
-
-export default function Evaluation() {
-  const [selected, setSelected] = useState(mockEvaluations[0].id);
-  const eval_ = mockEvaluations.find(e => e.id === selected) || mockEvaluations[0];
-
-  const qualityData = eval_.metrics.map(m => ({
-    model: m.model.length > 14 ? m.model.substring(0, 14) + '…' : m.model,
-    'Code Acc.': m.codeCorrectness,
-    'Test Pass': m.testPassRate,
-    'Bug Det.': m.bugDetection,
-    'Sec Det.': m.securityDetection,
-  }));
-
-  const perfData = eval_.metrics.map(m => ({
-    model: m.model.length > 14 ? m.model.substring(0, 14) + '…' : m.model,
-    'Latency (s)': m.latency,
-    'TTFT (s)': m.ttft,
-    'Tokens/s': m.tokensPerSec,
-    'Memory (GB)': m.memoryGB,
-  }));
-
-  return (
-    <div className="p-6 max-w-[1200px] mx-auto">
-      <PageHeader title="Model Evaluation" subtitle="A/B experiments comparing model configurations and training approaches" />
-
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-        {/* Experiment list */}
-        <div className="lg:col-span-1">
-          <h3 className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-3">Experiments</h3>
-          <div className="space-y-2">
-            {mockEvaluations.map(e => (
-              <button
-                key={e.id}
-                onClick={() => setSelected(e.id)}
-                className={`w-full text-left p-3 rounded-lg border transition-colors ${
-                  selected === e.id ? 'border-blue-primary bg-blue-50' : 'border-slate-200 bg-white hover:border-slate-300'
-                }`}
-              >
-                <div className="text-sm font-semibold text-slate-800 mb-1">{e.name}</div>
-                <div className="flex items-center justify-between">
-                  <span className="text-xs text-slate-500">{e.createdAt.split('T')[0]}</span>
-                  <StatusBadge status={e.status} />
-                </div>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* Charts */}
-        <div className="lg:col-span-3 space-y-5">
-          <div className="bg-white border border-slate-200 rounded-lg p-5">
-            <div className="mb-4">
-              <h2 className="text-base font-bold text-slate-900">{eval_.name}</h2>
-              <p className="text-sm text-slate-500 mt-0.5">{eval_.description}</p>
-            </div>
-
-            {eval_.metrics.length === 0 ? (
-              <div className="text-center py-12 text-slate-400 text-sm">
-                <div className="text-2xl mb-2">⟳</div>
-                Experiment is currently running...
-              </div>
-            ) : (
-              <>
-                <h3 className="text-sm font-semibold text-slate-700 mb-3">Quality Metrics (%)</h3>
-                <ResponsiveContainer width="100%" height={220}>
-                  <BarChart data={qualityData} barGap={2} barCategoryGap={24}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
-                    <XAxis dataKey="model" tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <YAxis domain={[50, 100]} tick={{ fontSize: 11, fill: '#64748b' }} axisLine={false} tickLine={false} />
-                    <Tooltip contentStyle={{ fontSize: 11, border: '1px solid #e2e8f0', borderRadius: 6 }} />
-                    <Legend wrapperStyle={{ fontSize: 11 }} />
-                    {['Code Acc.', 'Test Pass', 'Bug Det.', 'Sec Det.'].map((key, i) => (
-                      <Bar key={key} dataKey={key} fill={COLORS[i]} radius={[2, 2, 0, 0]} barSize={16} />
-                    ))}
-                  </BarChart>
-                </ResponsiveContainer>
-
-                <h3 className="text-sm font-semibold text-slate-700 mb-3 mt-5">Performance Metrics</h3>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-xs">
-                    <thead>
-                      <tr className="text-slate-400 border-b border-slate-100">
-                        <th className="text-left pb-2 font-medium">Model</th>
-                        <th className="text-right pb-2 font-medium">Latency</th>
-                        <th className="text-right pb-2 font-medium">TTFT</th>
-                        <th className="text-right pb-2 font-medium">Tok/s</th>
-                        <th className="text-right pb-2 font-medium">Memory</th>
-                        <th className="text-right pb-2 font-medium">Tokens Used</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {eval_.metrics.map((m, i) => (
-                        <tr key={i} className="border-b border-slate-50 hover:bg-slate-50">
-                          <td className="py-2.5 font-medium text-slate-800">{m.model}</td>
-                          <td className="py-2.5 text-right font-mono text-slate-600">{m.latency}s</td>
-                          <td className="py-2.5 text-right font-mono text-slate-600">{m.ttft}s</td>
-                          <td className="py-2.5 text-right font-mono text-slate-600">{m.tokensPerSec}</td>
-                          <td className="py-2.5 text-right font-mono text-slate-600">{m.memoryGB}GB</td>
-                          <td className="py-2.5 text-right font-mono text-slate-600">{m.tokenConsumption.toLocaleString()}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )}
-          </div>
-        </div>
-      </div>
+type Row = Record<string, number | null>
+const names:Record<string,string>={
+  "fp16-compact":"Qwen Coder 0.5B · FP16", "4-compact":"Qwen Coder 0.5B · NF4", "8-compact":"Qwen Coder 0.5B · INT8",
+  "16-compact":"Qwen Coder 0.5B · Windows", "phi-compact":"Phi-4 Mini", "llama-compact":"Llama 3.2 1B", "general-compact":"Qwen 2.5 7B",
+  "team-base":"Qwen Coder 3B · Base", "team-t2_ft":"Qwen Coder 3B · T2 LoRA",
+  "4-labels":"Base · 4 bit", "calibration-compact":"QLoRA · 4 bit",
+  "16-matched":"Single agent · compact", "16-full":"Full context", "16-standard":"Standard prompt",
+  "16-review":"Developer + reviewer", "16-batch":"Batch of two", "16-no_cache":"Cache off", "16-eager":"Eager attention",
+}
+const sets=[
+  {title:"Model comparison",keys:["fp16-compact","4-compact","8-compact","phi-compact","llama-compact","general-compact"],caption:"Nine Python exercises, two seeds each. The label checks include safe controls. A correct test must detect a mutant."},
+  {title:"Test adapters",keys:["team-base","team-t2_ft"],caption:"Two pytest tasks, two seeds each. Success requires passing the reference and failing a deliberately incorrect implementation."},
+  {title:"Label calibration",keys:["4-labels","calibration-compact"],caption:"The same four classification tasks before and after a small supervised training run."},
+  {title:"Inference settings",keys:["16-matched","16-standard","16-full","16-review","16-batch","16-no_cache","16-eager"],caption:"Four code tasks with two seeds on Windows. Batch throughput counts both outputs. The quality bar scores the first item."},
+]
+const columns:Record<string,string>={n:"Runs",score:"Success %",code:"Code %",pass2:"Pass@2 %",mutant:"Mutants %",f1:"Bug F1",seconds:"Mean s",ttft:"TTFT s",tps:"Tok/s",gpu:"GPU MiB",joules:"GPU J"}
+export default function Evaluation(){
+  const [data,setData]=useState<Record<string,Row>>({})
+  const [index,select]=useState(0)
+  const [error,setError]=useState(false)
+  useEffect(()=>{fetch("/study.json").then(r=>r.json()).then(setData).catch(()=>setError(true))},[])
+  const set=sets[index], keys=set.keys.filter(k=>data[k])
+  const max=Math.max(1,...keys.map(k=>data[k].seconds??0))
+  return <div className="mx-auto max-w-[1330px] space-y-5 p-7 text-slate-800">
+    <div className="flex flex-wrap justify-between gap-4"><div>
+      <p className="mb-1 text-xs font-bold tracking-widest text-sky-700">HELD-OUT STUDY / V1</p>
+      <h1 className="text-2xl font-bold">Experimental results</h1>
+      <p className="mt-2 text-sm text-slate-600">Saved measurements · RTX 3070 Laptop GPU · Seeds 137 and 941</p>
+    </div><Link to="/llmops" className="text-sm font-semibold text-sky-700">Live run telemetry →</Link></div>
+    <div className="flex flex-wrap gap-2">{sets.map((s,i)=><button key={i} onClick={()=>select(i)} aria-pressed={i===index} className={"rounded-lg px-4 py-2 text-sm font-medium "+(i===index?"bg-sky-700 text-white":"border border-slate-200 bg-white text-slate-700")}>{s.title}</button>)}</div>
+    <section className="space-y-6 rounded-xl border border-slate-200 bg-white p-6">
+      <p className="text-sm">{set.caption}</p>
+      {!keys.length&&<p role="status">{error?"Measurement file unavailable.":"No measurements loaded."}</p>}
+      {!!keys.length&&<><div className="grid grid-cols-[1.2fr_1fr_1fr] gap-4 text-xs font-semibold uppercase tracking-wide text-slate-500"><span>Condition</span><span>Checks passed</span><span>Wall time</span></div>
+      {keys.map(k=><div key={k} className="grid grid-cols-[1.2fr_1fr_1fr] items-center gap-4 text-sm font-medium">
+        <span>{names[k]}</span>
+        {["score","seconds"].map((f,i)=><div key={f} className="flex items-center gap-2"><div className="h-4 flex-1 rounded bg-slate-100"><div className={"h-full rounded "+(i?"bg-blue-500":"bg-teal-600")} style={{width:((data[k][f]??0)/(i?max:100)*100)+"%"}}/></div><span className="min-w-14 text-right tabular-nums">{data[k][f]?.toFixed(1)??"—"}{i?" s":"%"}</span></div>)}
+      </div>)}</>}
+    </section>
+    <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white p-4">
+      <table className="w-full whitespace-nowrap text-right text-xs tabular-nums"><thead><tr><th className="text-left">Condition</th>{Object.values(columns).map(c=><th key={c} className="px-2 py-3">{c}</th>)}</tr></thead>
+      <tbody>{keys.map(k=><tr key={k} className="border-t border-slate-100"><td className="py-4 text-left">{names[k]}</td>{Object.keys(columns).map(f=><td key={f} className="px-2">{data[k][f]??"—"}</td>)}</tr>)}</tbody></table>
+      <p className="mt-3 text-xs text-slate-500">A dash means unavailable or inapplicable. Small samples and different serving stacks limit comparisons. See the report for denominators, timing boundaries and cost assumptions.</p>
     </div>
-  );
+  </div>
 }

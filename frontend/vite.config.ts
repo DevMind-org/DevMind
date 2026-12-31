@@ -16,6 +16,7 @@ export default defineConfig({
     },
   },
   server: {
+    proxy: { "/api/lab": process.env.LAB_API_URL || "http://127.0.0.1:8010" },
     host: "0.0.0.0",
     port: 5173,
   },

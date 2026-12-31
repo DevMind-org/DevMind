@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 class StepUsage(BaseModel):
     """Token and latency accounting for one pipeline step."""
 
+    model_config = ConfigDict(extra='allow')
     step: str
     agent: str
     model: str | None = None

@@ -1,0 +1,178 @@
+[
+  {
+    "key": "registry",
+    "chapter": "PROJECT",
+    "title": "One laptop, ten adapters",
+    "note": "Can a local model help a developer find and fix a shipping defect?",
+    "detail": "Qwen Coder 3B · 4-bit backbone · RTX 3070 Laptop",
+    "voice": "DevMind takes a repository from code review through testing to a supervised deployment preview. We wanted to know what an eight gigabyte laptop GPU could handle. These ten verified adapters share one four bit Qwen backbone.",
+    "source": "tour",
+    "start": 4.45,
+    "clip": 3.05
+  },
+  {
+    "key": "training",
+    "chapter": "TRAINING",
+    "title": "Lower loss, same accuracy",
+    "note": "We trained a new adapter on 16 original examples. Four of eight held-out labels were correct.",
+    "detail": "3 epochs · 540,672 trainable parameters · 0 exact overlaps",
+    "voice": "We inspected the team's Unsloth training records and verified the released weights. Then we trained a smaller adapter on sixteen original questions. Loss fell over three epochs, yet accuracy stayed at half. The tuned model called every example defective.",
+    "source": "tour",
+    "start": 63.92,
+    "clip": 3.05
+  },
+  {
+    "key": "adapters",
+    "chapter": "TESTING",
+    "title": "Would the tests catch a bug?",
+    "note": "A useful suite passes on the reference and fails on an intentionally changed version.",
+    "detail": "Base 0 / 4 · Team T2 LoRA 2 / 4",
+    "voice": "The team's test adapter fared better. We generated tests for two functions with two random seeds. Two tuned outputs caught an intentional defect and passed on the reference. The base model managed none. We verified that the adapter layers actually ran.",
+    "source": "tour",
+    "start": 59.29,
+    "clip": 3.05
+  },
+  {
+    "key": "connect",
+    "chapter": "INPUT",
+    "title": "A reproducible defect",
+    "note": "The example should waive shipping when an order reaches 50. Its implementation uses a strict inequality.",
+    "detail": "GitHub snapshot or the bundled Python fixture",
+    "voice": "The React dashboard accepts a public GitHub repository or this included example. We separately checked GitHub ingestion on a real Python project. For a repeatable repair, we'll use a shipping service that charges customers at the exact free shipping threshold.",
+    "source": "tour",
+    "start": 10.76,
+    "clip": 2.45
+  },
+  {
+    "key": "input",
+    "chapter": "WORKFLOW",
+    "title": "Follow the run",
+    "note": "FastAPI stores the revision and passes the selected inputs through seven LangGraph roles.",
+    "detail": "Live adapters · Inference waits cut",
+    "voice": "Here we choose the full workflow and the fine tuned test model. Each step records its inputs. You can also run one agent, reuse a previous result on the same revision, or cancel. We've shortened the waits for local inference.",
+    "source": "launch",
+    "start": 3.12,
+    "clip": 7.5
+  },
+  {
+    "key": "analysis",
+    "chapter": "ANALYSIS",
+    "title": "Trace each finding",
+    "note": "Semgrep and the Python syntax tree produce evidence that survives an inference failure.",
+    "detail": "The syntax tree flags missing documentation. Semgrep runs separately. Check the model's entry points against the three files. It invented names. SonarQube also missed the business rule defect.",
+    "voice": "First, DevMind reads the selected code and repository context through restricted tools. It measures branching and flags missing documentation. We retain those findings independently of any generated summary. A separate SonarQube scan missed this business rule defect.",
+    "source": "tour",
+    "start": 20.34,
+    "clip": 3.05
+  },
+  {
+    "key": "review",
+    "chapter": "REVIEW",
+    "title": "Check the reviewer",
+    "note": "Model suggestions stay separate from static findings. The developer can compare each claim with the source.",
+    "detail": "Base model · Local inference",
+    "voice": "The reviewer receives the code and earlier analysis. Its suggestions can be useful, but one run claimed a documented function lacked a docstring. We keep the original evidence and flag truncated answers so the reviewer can check them.",
+    "source": "tour",
+    "start": 25.14,
+    "clip": 3.05
+  },
+  {
+    "key": "tests",
+    "chapter": "SANDBOX",
+    "title": "Run the tests offline",
+    "note": "Production statements covered rose from 3 of 17 to 17 of 17. Coverage alone cannot tell us if behavior is correct.",
+    "detail": "The existing test covers only a small order. DevMind adds contract cases and supplies a missing pytest import for the model suite. Docker runs all eleven tests offline. Only the boundary assertion fails.",
+    "voice": "An existing test covers only a small order. We generate independent unit, integration, web API and regression cases from the contract, alongside the model tests. Docker runs them without network access or host credentials. Now the boundary assertion fails.",
+    "source": "tour",
+    "start": 29.96,
+    "clip": 3.05
+  },
+  {
+    "key": "fixes",
+    "chapter": "DEBUG",
+    "title": "Protect the contract",
+    "note": "The expected fee at 50 is zero. An isolated copy changes the cutoff from greater than to greater than or equal.",
+    "detail": "The original repository stays unchanged.",
+    "voice": "One model suggestion was to change the expected fee to five. That would hide the defect. Instead, the fixture repair adjusts the comparison in a disposable copy. We rerun the tests and keep the original release gate blocked.",
+    "source": "tour",
+    "start": 34.73,
+    "clip": 3.05
+  },
+  {
+    "key": "devops",
+    "chapter": "DELIVERY",
+    "title": "A failing gate matters",
+    "note": "The DevOps adapter proposes causes. Continuous integration runs the repository tests and a targeted review.",
+    "detail": "Hosted Actions · Read-only permissions",
+    "voice": "The DevOps adapter labels possible failure causes. On GitHub, the trusted workflow reviews changed Python files, runs tests, and writes documentation and deployment guidance. We verified passing, failing and unavailable outcomes. The model cannot publish a change.",
+    "source": "tour",
+    "start": 39.56,
+    "clip": 3.05
+  },
+  {
+    "key": "approval",
+    "chapter": "SECURITY",
+    "title": "Approve only a preview",
+    "note": "Approval binds the run, revision, file snapshot and proposal. A changed or replayed decision is refused.",
+    "detail": "No push or external deployment",
+    "voice": "Approval here authorizes exactly one offline compile check. A passing preview leaves the original test gate unchanged. We also tested rejection, cross account access, malicious instructions, dummy credential redaction and timeout recovery. The audit retains decisions without storing secrets.",
+    "source": "launch",
+    "start": 347.48,
+    "clip": 3.95
+  },
+  {
+    "key": "workflow",
+    "chapter": "RESULT",
+    "title": "Eleven tests pass",
+    "note": "One existing test. Seven generated contract cases. Three model tests with a recorded import correction.",
+    "detail": "The repaired copy passes all eleven tests. The original still fails. We exported the report as Markdown and checked that the same stored data survived a server restart.",
+    "voice": "These panels show which tests passed at each step. The repair is isolated. We can export this report as Markdown and reopen the same run. We checked that the saved data survived a server restart.",
+    "source": "tour",
+    "start": 15.1,
+    "clip": 3.05
+  },
+  {
+    "key": "trace",
+    "chapter": "AUDIT",
+    "title": "Account for each call",
+    "note": "The trace distinguishes base inference, verified adapter hashes, failed calls and generated token counts.",
+    "detail": "The trace identifies each route, weight hash, token count and elapsed time. Review and documentation hit their token limits. We compared the stored steps with the API and downloaded report.",
+    "voice": "This trace identifies each route, its weights, token counts and elapsed time. We compared the stored steps with the API and the downloaded report. Earlier failures remain in the run history and never count as successful model calls.",
+    "source": "tour",
+    "start": 43.91,
+    "clip": 3.05
+  },
+  {
+    "key": "monitoring",
+    "chapter": "LLMOPS",
+    "title": "Monitor the workload",
+    "note": "Aggregate views use saved runs. Experimental comparisons have their own dataset and denominators.",
+    "detail": "The monitoring page summarizes calls across the account. The experimental results use a separate fixed benchmark. Running another workflow cannot change the published comparison.",
+    "voice": "The monitoring page summarizes actual calls across the account. We can inspect which agents consumed the most tokens or time. Experimental results use a separate fixed benchmark, so a dashboard run cannot silently change the research conclusions.",
+    "source": "tour",
+    "start": 48.74,
+    "clip": 3.05
+  },
+  {
+    "key": "inference",
+    "chapter": "ABLATIONS",
+    "title": "Do extra steps help?",
+    "note": "Compact prompts saved 17 input tokens. A second reviewer reduced the pass rate from 75% to 50%.",
+    "detail": "8 paired draws per setting · Qwen Coder 0.5B",
+    "voice": "We measured prompting, context, caching, attention and batching on matched problems. Removing irrelevant text saved tokens. Adding a second reviewer increased latency and hurt quality. Batching raised total throughput, but each batch took longer.",
+    "source": "tour",
+    "start": 68.62,
+    "clip": 3.05
+  },
+  {
+    "key": "models",
+    "chapter": "CONCLUSION",
+    "title": "Small models need checks",
+    "note": "4-bit NF4 used 816 MiB at peak. Its score fell from 61.1% in FP16 to 44.4%.",
+    "detail": "190 records · 92 distinct graded outputs · All results regraded",
+    "voice": "Across six software engineering tasks, the small models did useful work. Four bit inference saved memory but lost accuracy. The larger general model ran faster on a different backend. Our conclusion is to use small models for bounded tasks with executable checks and human oversight.",
+    "source": "tour",
+    "start": 54.65,
+    "clip": 3.05
+  }
+]

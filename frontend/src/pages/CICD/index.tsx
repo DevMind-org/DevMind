@@ -1,10 +1,11 @@
+import DemoBadge from '../../components/DemoBadge';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import { mockPipelines } from '../../data/mock/pipelines';
 import { PageHeader, PipelineIcon, StatusBadge } from '../../components/common';
 
 export default function CICD() {
-    const { projectId } = useParams();
+  const { projectId } = useParams();
 
   const pipelines = mockPipelines.filter(
     p => p.projectId === projectId
@@ -16,38 +17,30 @@ export default function CICD() {
     latest?.id
   );
 
+  const header = (
+    <PageHeader
+      title="CI/CD"
+      subtitle="Example pipeline history. This preview does not connect to GitHub Actions or trigger deployments."
+      badge={<DemoBadge isReal={false} />}
+    />
+  );
+
   if (!latest) {
     return (
       <div className="p-6 max-w-[1200px] mx-auto">
-        <PageHeader
-          title="CI/CD"
-          subtitle="Pipeline execution history and deployment status"
-        />
-
-        <div className="mt-6 bg-white border border-slate-200 rounded-lg p-6 text-center">
-          <p className="text-sm text-slate-500">
-            No pipelines found for this project.
-          </p>
-        </div>
+        {header}
+        <p role="status" className="text-sm text-slate-500 bg-white border border-slate-200 rounded-lg p-6 text-center">
+          No sample pipelines are available for this project.
+        </p>
       </div>
     );
   }
 
-  const selectedPipeline =
-    pipelines.find(p => p.id === selected) ?? latest;
+  const selectedPipeline = pipelines.find(p => p.id === selected) ?? latest;
 
   return (
     <div className="p-6 max-w-[1200px] mx-auto">
-      <PageHeader
-        title="CI/CD"
-        subtitle="Pipeline execution history and deployment status"
-        actions={
-          <button className="px-4 py-2 bg-blue-primary text-white text-sm font-medium rounded-md hover:bg-blue-hover">
-            Trigger Pipeline
-          </button>
-        }
-      />
-
+      {header}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         {/* Latest pipeline detail */}
         <div className="lg:col-span-2 bg-white border border-slate-200 rounded-lg p-5">
@@ -126,7 +119,7 @@ export default function CICD() {
                 key={p.id}
                 onClick={() => setSelected(p.id)}
                 className={`w-full flex items-center gap-3 p-3 rounded-lg border text-left transition-colors ${
-                  selected === p.id ? 'border-blue-primary bg-blue-50' : 'border-slate-200 hover:border-slate-300'
+                  selectedPipeline.id === p.id ? 'border-blue-primary bg-blue-50' : 'border-slate-200 hover:border-slate-300'
                 }`}
               >
                 <div className={`w-2 h-2 rounded-full flex-shrink-0 ${p.status === 'success' ? 'bg-emerald-500' : p.status === 'failed' ? 'bg-red-500' : 'bg-amber-500'}`} />
