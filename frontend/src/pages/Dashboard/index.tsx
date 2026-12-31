@@ -1,3 +1,4 @@
+import { useCurrentUser } from '../../api/currentUser';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router';
 // mock notifications removed (audit wave 2): activity derived from real runs below
@@ -14,6 +15,7 @@ const Icon = ({ d, size = 16 }: { d: string; size?: number }) => (
 );
 
 export default function Dashboard() {
+  const user = useCurrentUser();
   const navigate = useNavigate();
   const { projects, isReal } = useProjects();
   const [allRuns, setAllRuns] = useState<AnalysisRun[]>([]);
@@ -65,7 +67,7 @@ export default function Dashboard() {
       {/* Header */}
       <div className="flex items-start justify-between mb-6">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">{greeting}, Mohamed 👋</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{greeting}, {user.name} 👋</h1>
           <p className="text-slate-500 text-sm mt-1">Here's what's happening across your software projects.<DemoBadge isReal={isReal} /></p>
         </div>
         <Button

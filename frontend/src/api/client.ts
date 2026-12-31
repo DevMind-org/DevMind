@@ -27,6 +27,7 @@ export function storeToken(token: string): void {
 
 export function clearStoredToken(): void {
   localStorage.removeItem(TOKEN_KEY);
+  window.dispatchEvent(new Event("devmind:session-ended"));
 }
 
 /** Convenience client bound to the stored token. */
@@ -80,6 +81,7 @@ export class ApiClient {
     if (init.body !== undefined) headers.set("Content-Type", "application/json");
     if (this.#token) headers.set("Authorization", `Bearer ${this.#token}`);
     const response = await fetch(`${API_BASE_URL}${path}`, { ...init, headers });
+    if (response.status === 401 && this.#token && this.#token === getStoredToken()) clearStoredToken();
     if (!response.ok) {
       throw new ApiError(response.status, await parseError(response));
     }
@@ -97,6 +99,10 @@ export class ApiClient {
   }
 
   // -- Auth ---------------------------------------------------------------
+  me(): Promise<Schemas["UserResponse"]> {
+    return this.#request("/auth/me");
+  }
+
   register(email: string, password: string): Promise<Schemas["UserResponse"]> {
     return this.#request<Schemas["UserResponse"]>("/auth/register", {
       method: "POST",

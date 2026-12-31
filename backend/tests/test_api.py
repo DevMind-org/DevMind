@@ -86,3 +86,18 @@ async def test_auth_register_login_and_validation(client: AsyncClient) -> None:
         json={"email": "developer@example.com", "password": "wrong-password"},
     )
     assert invalid_login.status_code == 401
+
+
+async def test_current_user_is_scoped_to_jwt(client: AsyncClient) -> None:
+    assert (await client.get("/auth/me")).status_code == 401
+    invalid = await client.get("/auth/me", headers={"Authorization": "Bearer invalid"})
+    assert invalid.status_code == 401
+    accounts = {}
+    for email in ("one@example.com", "two@example.com"):
+        token = await register_and_login(client, email)
+        response = await client.get("/auth/me", headers={"Authorization": f"Bearer {token}"})
+        assert response.status_code == 200
+        assert set(response.json()) == {"id", "email"}
+        assert response.json()["email"] == email
+        accounts[email] = response.json()["id"]
+    assert len(set(accounts.values())) == 2
