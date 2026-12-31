@@ -1,0 +1,615 @@
+{
+  "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+  "revision": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+  "paths": [
+    "rates.py",
+    "service.py",
+    "test_existing.py",
+    "test_requirements.py"
+  ],
+  "source": "local folder",
+  "solo": {
+    "run_id": "7076bfff-98cc-427e-9784-927d631b4fee",
+    "result": {
+      "key": "t1",
+      "route": "t1",
+      "status": "completed",
+      "output": [
+        {
+          "name": "test_postage",
+          "category": "happy",
+          "expected_behavior": "assert postage(0) == 0"
+        },
+        {
+          "name": "test_postage_negative",
+          "category": "error",
+          "expected_behavior": "raises an exception"
+        },
+        {
+          "name": "test_postage_high",
+          "category": "happy",
+          "expected_behavior": "assert postage(100) == 0"
+        }
+      ],
+      "parameters": {
+        "file": "rates.py",
+        "framework": "pytest"
+      },
+      "file": "rates.py",
+      "warnings": []
+    },
+    "step_usage": [
+      {
+        "step": "t1",
+        "agent": "test_generation",
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "prompt_version": "workspace-v1",
+        "input_sha256": "436612de88b535b99a875497b61e10581bd3ca6d65627b416e322d7a9f551b2b",
+        "dataset": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+        "prompt_tokens": 128,
+        "completion_tokens": 86,
+        "status": "completed",
+        "attempt": 1,
+        "http": 200,
+        "latency_ms": 67714,
+        "telemetry": {
+          "timestamp": "2026-12-31T19:08:25.421507+00:00",
+          "adapter": "t1",
+          "latency_s": 67.450943,
+          "ttft_s": 0.4127787819998048,
+          "tokens_in": 128,
+          "tokens_out": 86,
+          "truncated": false,
+          "guardrail_blocked": false,
+          "vram_gb": 2.4790515899658203,
+          "mock": false,
+          "status": 200,
+          "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+          "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+          "adapter_sha256": "6f70b7a7c72c4a9163f99dcc8f19a38334c7d155fe04aecfd8a0467ef50e4e70",
+          "prompt_sha256": "e74cba2719135043c1de88f78f7f33bbf8af44937f67b37ab9e8c885f936868f"
+        }
+      }
+    ]
+  },
+  "command": [
+    "python",
+    "-m",
+    "pytest",
+    "-v",
+    "--tb=short",
+    "--color=no",
+    "-p",
+    "no:cacheprovider"
+  ],
+  "tests": {
+    "existing": {
+      "stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.11.11, pytest-8.3.5, pluggy-1.7.0 -- /usr/local/bin/python\nrootdir: /work\nplugins: anyio-4.17.0\ncollecting ... collected 2 items\n\ntest_existing.py::test_paid PASSED                                       [ 50%]\ntest_requirements.py::test_free_shipping_at_threshold FAILED             [100%]\n\n=================================== FAILURES ===================================\n_______________________ test_free_shipping_at_threshold ________________________\ntest_requirements.py:9: in test_free_shipping_at_threshold\n    assert postage(50) == 0\nE   assert 5 == 0\nE    +  where 5 = postage(50)\n=========================== short test summary info ============================\nFAILED test_requirements.py::test_free_shipping_at_threshold - assert 5 == 0\n========================= 1 failed, 1 passed in 0.07s ==========================\n",
+      "exit_code": 1,
+      "source_sha256": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+      "passed": 1,
+      "failed": 1,
+      "skipped": 0,
+      "collection_errors": 0,
+      "errors": 0,
+      "coverage": 17.65
+    },
+    "combined": {
+      "stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.11.11, pytest-8.3.5, pluggy-1.7.0 -- /usr/local/bin/python\nrootdir: /work\nplugins: anyio-4.17.0\ncollecting ... collected 2 items / 1 error\n\n==================================== ERRORS ====================================\n______________________ ERROR collecting test_dm_model.py _______________________\nImportError while importing test module '/work/test_dm_model.py'.\nHint: make sure your test modules/packages have valid Python names.\nTraceback:\n/usr/local/lib/python3.11/importlib/__init__.py:126: in import_module\n    return _bootstrap._gcd_import(name[level:], package, level)\ntest_dm_model.py:13: in <module>\n    from src.parcel_service import postage\nE   ModuleNotFoundError: No module named 'src'\n=========================== short test summary info ============================\nERROR test_dm_model.py\n!!!!!!!!!!!!!!!!!!!! Interrupted: 1 error during collection !!!!!!!!!!!!!!!!!!!!\n=============================== 1 error in 0.24s ===============================\n",
+      "exit_code": 2,
+      "source_sha256": "7e2d54a963fed0c4c0242ecde629275b2b5dcb45ccdbd219d0a69f33ce39064c",
+      "passed": 0,
+      "failed": 0,
+      "skipped": 0,
+      "collection_errors": 1,
+      "errors": 0,
+      "coverage": 5.88
+    },
+    "repaired": {
+      "stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.11.11, pytest-8.3.5, pluggy-1.7.0 -- /usr/local/bin/python\nrootdir: /work\nplugins: anyio-4.17.0\ncollecting ... collected 2 items\n\ntest_existing.py::test_paid PASSED                                       [ 50%]\ntest_requirements.py::test_free_shipping_at_threshold PASSED             [100%]\n\n============================== 2 passed in 0.02s ===============================\n",
+      "exit_code": 0,
+      "source_sha256": "626a5c7c15d181a087721c55c5b2c1eb8a9d74f76d6532c8ff169a340a4cc11c",
+      "passed": 2,
+      "failed": 0,
+      "skipped": 0,
+      "collection_errors": 0,
+      "errors": 0,
+      "coverage": 17.65
+    },
+    "adapted_tests": {
+      "stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.11.11, pytest-8.3.5, pluggy-1.7.0 -- /usr/local/bin/python\nrootdir: /work\nplugins: anyio-4.17.0\ncollecting ... collected 8 items\n\ntest_dm_model.py::test_postage[10-5] PASSED                              [ 12%]\ntest_dm_model.py::test_postage[49-5] PASSED                              [ 25%]\ntest_dm_model.py::test_postage[50-0] FAILED                              [ 37%]\ntest_dm_model.py::test_postage[51-0] PASSED                              [ 50%]\ntest_dm_model.py::test_postage[100-0] PASSED                             [ 62%]\ntest_dm_model.py::test_postage[-1-ValueError] PASSED                     [ 75%]\ntest_existing.py::test_paid PASSED                                       [ 87%]\ntest_requirements.py::test_free_shipping_at_threshold FAILED             [100%]\n\n=================================== FAILURES ===================================\n______________________________ test_postage[50-0] ______________________________\ntest_dm_model.py:53: in test_postage\n    assert postage(total) == expected\nE   assert 5 == 0\nE    +  where 5 = postage(50)\n_______________________ test_free_shipping_at_threshold ________________________\ntest_requirements.py:9: in test_free_shipping_at_threshold\n    assert postage(50) == 0\nE   assert 5 == 0\nE    +  where 5 = postage(50)\n=========================== short test summary info ============================\nFAILED test_dm_model.py::test_postage[50-0] - assert 5 == 0\nFAILED test_requirements.py::test_free_shipping_at_threshold - assert 5 == 0\n========================= 2 failed, 6 passed in 0.10s ==========================\n",
+      "exit_code": 1,
+      "source_sha256": "97e4eadc70ab50faf2d16d5c3b5f37bb82168369654b608536842d26a87ed52c",
+      "passed": 6,
+      "failed": 2,
+      "skipped": 0,
+      "collection_errors": 0,
+      "errors": 0,
+      "coverage": 23.53
+    },
+    "adapted_repair": {
+      "stdout": "============================= test session starts ==============================\nplatform linux -- Python 3.11.11, pytest-8.3.5, pluggy-1.7.0 -- /usr/local/bin/python\nrootdir: /work\nplugins: anyio-4.17.0\ncollecting ... collected 8 items\n\ntest_dm_model.py::test_postage[10-5] PASSED                              [ 12%]\ntest_dm_model.py::test_postage[49-5] PASSED                              [ 25%]\ntest_dm_model.py::test_postage[50-0] PASSED                              [ 37%]\ntest_dm_model.py::test_postage[51-0] PASSED                              [ 50%]\ntest_dm_model.py::test_postage[100-0] PASSED                             [ 62%]\ntest_dm_model.py::test_postage[-1-ValueError] PASSED                     [ 75%]\ntest_existing.py::test_paid PASSED                                       [ 87%]\ntest_requirements.py::test_free_shipping_at_threshold PASSED             [100%]\n\n============================== 8 passed in 0.07s ===============================\n",
+      "exit_code": 0,
+      "source_sha256": "da00073094785327dd905eb8ff4c0c3f67928b9376231961e2c29829f6b093a2",
+      "passed": 8,
+      "failed": 0,
+      "skipped": 0,
+      "collection_errors": 0,
+      "errors": 0,
+      "coverage": 23.53
+    }
+  },
+  "trace": [
+    {
+      "id": "302f1cf1-00b7-431b-a3d2-bf15bc5a6c50",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "ingest",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": null,
+      "prompt_version": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "started_at": "2026-12-31T19:10:00.091014",
+      "finished_at": "2026-12-31T19:10:00.321745",
+      "created_at": "2026-12-31T19:10:00"
+    },
+    {
+      "id": "f6d47a3e-78a9-468b-aa19-e5db641a62d4",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "code_analysis",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "prompt_tokens": 102,
+      "completion_tokens": 58,
+      "latency_ms": 20232,
+      "started_at": "2026-12-31T19:10:00.346296",
+      "finished_at": "2026-12-31T19:10:26.325784",
+      "created_at": "2026-12-31T19:10:00"
+    },
+    {
+      "id": "85040124-483d-44fd-a77d-f81afeb64b38",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "review",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "prompt_tokens": 540,
+      "completion_tokens": 320,
+      "latency_ms": 59914,
+      "started_at": "2026-12-31T19:10:26.350917",
+      "finished_at": "2026-12-31T19:11:26.318926",
+      "created_at": "2026-12-31T19:10:26"
+    },
+    {
+      "id": "68766c6c-55cb-4ab3-b48a-166f2b094cb4",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "test_generation",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "prompt_tokens": 159,
+      "completion_tokens": 146,
+      "latency_ms": 44428,
+      "started_at": "2026-12-31T19:11:26.342688",
+      "finished_at": "2026-12-31T19:12:15.307166",
+      "created_at": "2026-12-31T19:11:26"
+    },
+    {
+      "id": "1a1ef716-fa12-43d3-ba6a-bcaa287a1fb9",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "debug",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "prompt_tokens": 264,
+      "completion_tokens": 60,
+      "latency_ms": 22475,
+      "started_at": "2026-12-31T19:12:15.332598",
+      "finished_at": "2026-12-31T19:12:37.859093",
+      "created_at": "2026-12-31T19:12:15"
+    },
+    {
+      "id": "ba0a91cc-7932-4ac9-95ed-60ee9e76333c",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "quality",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": null,
+      "prompt_version": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "started_at": "2026-12-31T19:12:37.877393",
+      "finished_at": "2026-12-31T19:12:37.893809",
+      "created_at": "2026-12-31T19:12:37"
+    },
+    {
+      "id": "dfa1ab29-1308-4dc6-ba63-5fc9a9b8efa7",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "documentation",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "prompt_tokens": 421,
+      "completion_tokens": 320,
+      "latency_ms": 70651,
+      "started_at": "2026-12-31T19:12:37.911357",
+      "finished_at": "2026-12-31T19:13:48.593290",
+      "created_at": "2026-12-31T19:12:37"
+    },
+    {
+      "id": "94fa6db8-7915-466c-8a5d-bc079b441868",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "devops",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "prompt_tokens": 343,
+      "completion_tokens": 22,
+      "latency_ms": 12397,
+      "started_at": "2026-12-31T19:13:48.610237",
+      "finished_at": "2026-12-31T19:14:01.049627",
+      "created_at": "2026-12-31T19:13:48"
+    },
+    {
+      "id": "80bea619-3dba-4fed-9e32-d216e771e387",
+      "run_id": "e1f1faf0-9e5d-44d5-befc-4faa2abde8c8",
+      "agent": "deployment",
+      "source_run_ids": {},
+      "status": "completed",
+      "model": null,
+      "prompt_version": null,
+      "prompt_tokens": null,
+      "completion_tokens": null,
+      "latency_ms": null,
+      "started_at": "2026-12-31T19:14:10.323296",
+      "finished_at": "2026-12-31T19:14:11.350670",
+      "created_at": "2026-12-31T19:14:10"
+    }
+  ],
+  "step_usage": [
+    {
+      "step": "stage1",
+      "agent": "code_analysis",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "ee60d0916890a20e14b70884e9223b9feed6a67a637d142f4e9d0d63eaa03e3e",
+      "dataset": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+      "prompt_tokens": 102,
+      "completion_tokens": 58,
+      "status": "completed",
+      "attempt": 1,
+      "http": 200,
+      "latency_ms": 20232,
+      "telemetry": {
+        "timestamp": "2026-12-31T19:10:06.720566+00:00",
+        "adapter": "stage1",
+        "latency_s": 19.631639,
+        "ttft_s": 0.6169860090012662,
+        "tokens_in": 102,
+        "tokens_out": 58,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.590562343597412,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "b55c056d829be9f0480b57cbc77883702bd7aa06fe789139960f67b3a1553641",
+        "prompt_sha256": "511e0d5ee689646007b3a7d2f8e8a96487d61634a643b85136329701f48aa129"
+      }
+    },
+    {
+      "step": "base_review",
+      "agent": "review",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "dee5c88772d29fee2aab5b302a99624d9e399cbb10bfabf540fd091db68a7910",
+      "dataset": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+      "prompt_tokens": 540,
+      "completion_tokens": 320,
+      "status": "completed",
+      "attempt": 2,
+      "http": 200,
+      "latency_ms": 59914,
+      "telemetry": {
+        "timestamp": "2026-12-31T19:10:26.741262+00:00",
+        "adapter": "base_review",
+        "latency_s": 59.706456,
+        "ttft_s": 0.6068949609998526,
+        "tokens_in": 540,
+        "tokens_out": 320,
+        "truncated": true,
+        "guardrail_blocked": false,
+        "vram_gb": 2.5905709266662598,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": null,
+        "prompt_sha256": "eeee3b7c77e2fd8e74ede963db15f10e643e0821de3449d6e6823548b7c2deec"
+      }
+    },
+    {
+      "step": "t2_ft",
+      "agent": "test_generation",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "f0da34bff0bbaf6ae04c6ea8034547ddc13b9af032578e753ec0e72905c1a59d",
+      "dataset": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+      "prompt_tokens": 159,
+      "completion_tokens": 146,
+      "status": "completed",
+      "attempt": 3,
+      "http": 200,
+      "latency_ms": 44428,
+      "telemetry": {
+        "timestamp": "2026-12-31T19:11:29.061392+00:00",
+        "adapter": "t2_ft",
+        "latency_s": 44.098465,
+        "ttft_s": 0.4467482830004883,
+        "tokens_in": 159,
+        "tokens_out": 146,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.5905637741088867,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "8c11ce2a8a841237d9fc0a5e7f11818361fbb06db0d4b08af1440995012f8eb1",
+        "prompt_sha256": "d2009d651a223305e4a88c7f10e55782699b8ab18d4ece2cb64ee815f5962d74"
+      }
+    },
+    {
+      "step": "t3",
+      "agent": "debug",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "78b4b83592c0f501850c47974ef2fa11a2018bc0f9c63185e3bc1031ee90518e",
+      "dataset": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+      "prompt_tokens": 264,
+      "completion_tokens": 60,
+      "status": "completed",
+      "attempt": 4,
+      "http": 200,
+      "latency_ms": 22475,
+      "telemetry": {
+        "timestamp": "2026-12-31T19:12:15.853804+00:00",
+        "adapter": "t3",
+        "latency_s": 21.991329,
+        "ttft_s": 0.5107591769992723,
+        "tokens_in": 264,
+        "tokens_out": 60,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.5905652046203613,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "d68c6d518f2515f460e93d72ead6f5a48aa3abf30519e01a3f4b56a46eea5eed",
+        "prompt_sha256": "cf5e0d7d6003766620f83aa3c01fdd1aabf01e45f507a89ee7181d6b7be65ef3"
+      }
+    },
+    {
+      "step": "base_docs",
+      "agent": "documentation",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "2cb0209cf89e8d6defe4db23480b6415857f038bbe181d795cd4062bc60d1737",
+      "dataset": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+      "prompt_tokens": 421,
+      "completion_tokens": 320,
+      "status": "completed",
+      "attempt": 5,
+      "http": 200,
+      "latency_ms": 70651,
+      "telemetry": {
+        "timestamp": "2026-12-31T19:12:38.450277+00:00",
+        "adapter": "base_docs",
+        "latency_s": 70.389491,
+        "ttft_s": 0.5170159110002714,
+        "tokens_in": 421,
+        "tokens_out": 320,
+        "truncated": true,
+        "guardrail_blocked": false,
+        "vram_gb": 2.590569019317627,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": null,
+        "prompt_sha256": "a95321205a3388ce873c34a442be64774b9f37c4708df485edacb6897d8f9090"
+      }
+    },
+    {
+      "step": "devops_v1",
+      "agent": "devops",
+      "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+      "prompt_version": "workspace-v1",
+      "input_sha256": "4042567a885462d6293848abc89678fcdb48207214ee467dd82467652ce779b0",
+      "dataset": "89dee9aa8a175e20566154e3ec70e14fdebd29d08906be68bddebba7ea5151f1",
+      "prompt_tokens": 343,
+      "completion_tokens": 22,
+      "status": "completed",
+      "attempt": 6,
+      "http": 200,
+      "latency_ms": 12397,
+      "telemetry": {
+        "timestamp": "2026-12-31T19:13:49.066644+00:00",
+        "adapter": "devops_v1",
+        "latency_s": 11.946353,
+        "ttft_s": 0.5898688839988608,
+        "tokens_in": 343,
+        "tokens_out": 22,
+        "truncated": false,
+        "guardrail_blocked": false,
+        "vram_gb": 2.5905656814575195,
+        "mock": false,
+        "status": 200,
+        "model": "unsloth/Qwen2.5-Coder-3B-Instruct-bnb-4bit",
+        "revision": "84f4805873850233fe5b2b156d3e3435425b4098",
+        "adapter_sha256": "b550f9eeaac948bc73581508ce1ae96ea0aac60b3246f23ce2ce4b76a8f6c239",
+        "prompt_sha256": "3b0c4fc878ec120039f4923b5c489268f1b1afebc3d78955e161b79550a449dd"
+      }
+    }
+  ],
+  "gate": {
+    "status": "fail",
+    "available": true,
+    "high_or_critical": 0,
+    "tested_status": "fail",
+    "semgrep_available": true,
+    "max_complexity": 3,
+    "debt_count": 2,
+    "reason": "Original snapshot only. Isolated repairs do not change this gate."
+  },
+  "deployment": {
+    "mode": "dry run",
+    "status": "pass",
+    "elapsed_ms": 821,
+    "published": false
+  },
+  "audit_summary": {
+    "available": true,
+    "event_count": 22
+  },
+  "export_sha256": "1d4b0424cc50c1e6ed9b7dff1ee67c4a807a693d4158af00ae66c1bb860a5064",
+  "ci": {
+    "repo_full_name": "mohamediliasskaddar/DevMind",
+    "run_id": 53021000443,
+    "revision": "2cde44e4ecfff4daa8d81a18f147e7b538da3dd5",
+    "jobs": [
+      {
+        "name": "Backend (Ruff + pytest)",
+        "conclusion": "success",
+        "id": 164173958818
+      },
+      {
+        "name": "Frontend (typecheck + build)",
+        "conclusion": "success",
+        "id": 164173958949
+      }
+    ],
+    "tests": "229 passed, 7 deselected, 2 warnings in 37.10s"
+  },
+  "errors": [],
+  "repair": "After export, the model test import and ValueError handling were manually corrected on a separate copy. No assertions or input cases changed. The same eight tests were run before and after replacing total > 50 with total >= 50 in the isolated source copy. Original project files unchanged.",
+  "browser": {
+    "launch": {
+      "events": {
+        "login": 0.965,
+        "filled": 9.576,
+        "dashboard": 12.57,
+        "project": 16.976,
+        "picker": 20.543,
+        "selected": 21.454,
+        "files": 22.863,
+        "catalog": 28.041,
+        "devops": 33.573,
+        "parameters": 38.386,
+        "solo": 43.059,
+        "proposal": 111.996,
+        "scenarios": 113.518,
+        "history": 122.296,
+        "reopened": 126.712,
+        "setup": 131.047,
+        "tuned": 134.806,
+        "running": 139.781,
+        "Analysis": 165.532,
+        "Review": 225.041,
+        "Tests": 275.436,
+        "Debug": 296.531,
+        "Quality": 296.602,
+        "Documentation": 367.21,
+        "decision": 380.089,
+        "approval": 381.549,
+        "approve": 386.674,
+        "preview": 390.811,
+        "end": 394.521
+      },
+      "errors": []
+    },
+    "inspect": {
+      "events": {
+        "summary": 5.515,
+        "analysis": 12.698,
+        "analysis_more": 17.183,
+        "review": 26.929,
+        "tests": 37.332,
+        "tests_more": 41.756,
+        "testlog": 45.768,
+        "fixes": 55.63,
+        "quality_gate": 65.877,
+        "documentation": 76.278,
+        "devops": 86.512,
+        "devops_more": 90.608,
+        "audit_summary": 99.744,
+        "trace": 106.736,
+        "export": 113.053,
+        "saved": 115.008,
+        "end": 117.502
+      },
+      "errors": []
+    },
+    "monitor": {
+      "events": {
+        "monitor": 5.317,
+        "metrics": 10.061,
+        "models": 18.916,
+        "tuning": 24.374,
+        "training": 29.818,
+        "quant": 35.275,
+        "finish": 41.222,
+        "end": 44.619
+      },
+      "errors": []
+    },
+    "windows": {
+      "dialog": "Select Folder to Upload",
+      "selected": "Livraison Express",
+      "confirmed_files": 4,
+      "note": "Visible Chrome session on the same project folder. Native dialog frames are cropped and inset over the recorded browser. Private navigation items are masked."
+    }
+  },
+  "manual_test_edits": [
+    [
+      "from src.parcel_service import postage",
+      "from rates import postage"
+    ],
+    [
+      "if isinstance(expected, Exception):",
+      "if expected is ValueError:"
+    ],
+    [
+      "pytest.raises(type(expected))",
+      "pytest.raises(ValueError)"
+    ]
+  ],
+  "capture_notes": "Playwright browser recordings with shortened waiting times, held frames, Windows dialog captures and panels from the local source, Docker reruns and published CI results.",
+  "application_revision": "2cde44e4ecfff4daa8d81a18f147e7b538da3dd5",
+  "earlier_run": {
+    "run_id": "05e34cfb-7d2b-4c4e-8955-7c6dc6359ea6",
+    "scope": "Longer contract test module on a different snapshot",
+    "review_http": 403,
+    "review_guardrail_blocked": true,
+    "used_in_video": false
+  },
+  "media": {
+    "sha256": "5aa9038b96cd814c4cafc1a3eda16eb88575e0e05c3640ed7ea1dcb12dfb375e",
+    "seconds": 300,
+    "frames": 7500,
+    "fps": 25,
+    "audio_streams": 0
+  }
+}

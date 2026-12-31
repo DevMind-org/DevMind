@@ -2,7 +2,7 @@
 
 **Built with Qwen** · LSI 2026 · Experimental report and submission · 31 December 2026
 
-[Watch the silent walkthrough · 4 min 57 s](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind-silent.mp4) · [Local MP4](docs/demo/DevMind-silent.mp4) · [French voice-over script (PDF)](docs/demo/lecture-fr.pdf) · [Text with timestamps](docs/demo/lecture-fr.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
+[Watch the silent walkthrough · 5 min](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind-5min.mp4) · [Local MP4](docs/demo/DevMind-5min.mp4) · [French voice-over script (PDF)](docs/demo/lecture-fr-5min.pdf) · [Text with timestamps](docs/demo/lecture-fr-5min.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
 
 ## Can a small model help on one laptop?
 
@@ -83,7 +83,7 @@ File tasks use the first 4,000 source characters. T1, T2, T2 v4 and T4 offer pyt
 
 [Live task evidence](docs/evidence/adapter-tasks.json) records ten accepted single-adapter runs on one three-file snapshot plus the two initial format failures on stages 2 and 4. Explicit output fields in the prompts resolved both failures on retest. The stored responses matched after restarting the API. Schema acceptance measures structure only. Stage 1 inferred Django despite a FastAPI import and stage 2 proposed removing an unobserved dependency. Follow-up runs produced source warnings for both. T2 also proposed an import from an absent `src` package. Generated code in this path was never applied or executed.
 
-To reproduce on the local services at ports 8009 and 5179, run `python -m scripts.live_tasks` and then `python -m scripts.live_tasks verify` after restarting the API. The driver creates a disposable local account and keeps credentials and responses in the ignored `.devmind/live-tasks/` directory. Use `python scripts/browser_tasks.py` with Playwright Chromium to exercise directory selection, exclusions, the ten controls, one live diagnosis, reload and mobile width. The existing five-minute recording shows the optional multi-agent workflow on the built-in sample. It predates this task picker.
+To reproduce on the local services at ports 8009 and 5179, run `python -m scripts.live_tasks` and then `python -m scripts.live_tasks verify` after restarting the API. The driver creates a disposable local account and keeps credentials and responses in the ignored `.devmind/live-tasks/` directory. Use `python scripts/browser_tasks.py` with Playwright Chromium to exercise directory selection, exclusions, the ten controls, one live diagnosis, reload and mobile width. The [current demonstration](docs/demo/DevMind-5min.mp4) shows both the independent task picker and the optional workflow.
 
 ## System design
 
@@ -289,7 +289,15 @@ python scripts/live_check.py github
 
 ### Presentation recording
 
-The [silent walkthrough](docs/demo/DevMind-silent.mp4) follows a fresh account signing in, creating the local *Livraison Express* project, selecting the fine-tuned T2 adapter and running all seven agents. It shows the original failure, repeated pytest runs, the proposed change, the isolated preview, the model trace, evaluation and the [downloaded report](docs/evidence/silent-export.md). French captions identify the steps. The [35 timed passages](docs/demo/lecture-fr.md) are intended for a later voice recording. The MP4 has no audio stream.
+The [five-minute film](docs/demo/DevMind-5min.mp4) follows an authenticated local import from Windows, selection among ten tasks, an independent T1 proposal, a history lookup and an optional seven-agent run. The [French reading script](docs/demo/lecture-fr-5min.pdf) follows [37 timed passages](docs/demo/lecture-fr-5min.md). Browser waits are shortened. The native Chrome dialogs were captured separately for the same four files. The Windows navigation pane was masked. The recording has no audio track.
+
+[Run e1f1faf0](docs/evidence/demo-5min.json) used the application at `2cde44e`. T1 incorrectly suggested free postage at zero. The full workflow found two missing function descriptions. One imported test failed at 50. T2 proposed six additional cases, but its import of `src.parcel_service` stopped pytest collection. The [original report](docs/evidence/demo-5min-export.md) preserves this failure and the blocked quality gate. The review and documentation each reached the token limit. A human approved an isolated compile preview. Nothing was deployed.
+
+For the separate Docker check, we corrected the module import and exception handling in the generated tests on a copy, retaining the cases and assertions. Six tests passed and two failed at the threshold. Changing only `total > 50` to `total >= 50` on that copy yielded eight passing tests. The original snapshot stayed unchanged. An earlier recording attempt with a longer test module had a review request blocked by the input guard. Its outputs are excluded from the film.
+
+### Earlier sample walkthrough
+
+The earlier [silent walkthrough](docs/demo/DevMind-silent.mp4) follows a fresh account signing in, creating the local *Livraison Express* project, selecting the fine-tuned T2 adapter and running all seven agents. It shows the original failure, repeated pytest runs, the proposed change, the isolated preview, the model trace, evaluation and the [downloaded report](docs/evidence/silent-export.md). French captions identify the steps. The [35 timed passages](docs/demo/lecture-fr.md) are intended for a later voice recording. The MP4 has no audio stream.
 
 [Run 7b696050](docs/evidence/silent.json) used the same fixture as the first recording, with 1,616 input and 884 output tokens, 230.061 seconds of cumulative model request time and 30 audit events. The example project used real model and tool calls. Long waits were cut, and some frames are held for reading. Code, test output and CI panels show excerpts from the original source, isolated reruns and [DevMind CI](https://github.com/mohamediliasskaddar/DevMind/actions/runs/53010875424). The code stayed unchanged on the host. The local sample's failed release gate is separate from the successful DevMind build.
 
