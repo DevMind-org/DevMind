@@ -124,7 +124,13 @@ export function reportToIssues(report: FinalReport, projectId: string): Issue[] 
   }));
 }
 
+/** Ingest runs for every agent. It is not a new code analysis. */
+export function traceGroup(step: string) {
+  return step === "code_analysis.ingest_repo" ? "Project input" : step.split(".")[0];
+}
+
 const AGENT_ORDER = [
+  "Project input",
   "code_analysis",
   "review",
   "test_generation",
@@ -163,7 +169,7 @@ export function traceToNodes(
   const byAgent = new Map<string, AgentNode>();
   const statusesByAgent = new Map<string, string[]>();
   for (const step of steps) {
-    const agent = step.agent.split(".")[0];
+    const agent = traceGroup(step.agent);
     const existing = byAgent.get(agent);
     const node: AgentNode = existing ?? {
       id: `node-${agent}`,

@@ -10,6 +10,7 @@ from backend.agents.runtime import call_llm, call_tool, emit_step_event
 from backend.agents.state import RunState, StepEventCallback, StepError
 from backend.agents.test_generation.prompts import (
     PROMPT_VERSION,
+    SOURCE_PROMPT,
     SYSTEM_PROMPT,
     build_test_generation_prompt,
 )
@@ -43,8 +44,6 @@ def _test_path(path: str, content: str) -> PurePosixPath | None:
         return None
     if relative.suffix != ".py":
         return None
-    if relative.name.startswith("test_") or relative.name.endswith("_test.py"):
-        return relative
 
     def test_function(node: ast.AST) -> bool:
         return isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_")
@@ -59,6 +58,8 @@ def _test_path(path: str, content: str) -> PurePosixPath | None:
             and node.name.startswith("Test")
             and any(test_function(method) for method in node.body)
         ):
+            if relative.name.startswith("test_") or relative.name.endswith("_test.py"):
+                return relative
             return relative.with_name("test_" + relative.name)
     return None
 
@@ -113,6 +114,18 @@ def _parse_generated_tests(raw_text: str) -> dict[str, str] | None:
     return generated
 
 
+def _parse_source_retry(text: str) -> dict[str, str] | None:
+    """Accept a complete pytest module from the one short, source-only retry."""
+    source = text.strip()
+    fence = re.fullmatch(r"```(?:python|py)?[ \t]*\n(.*?)\n```", source, re.DOTALL | re.IGNORECASE)
+    if fence:
+        source = fence[1]
+    filename = "test_regression.py"
+    if _test_path(filename, source):
+        return {filename: source}
+    return _parse_generated_tests(text)
+
+
 def _fallback_tests(state: RunState) -> dict[str, str]:
     """Provide a runnable smoke test when the model produces no usable tests."""
     targets = state.get("test_targets", [])
@@ -141,26 +154,37 @@ async def generate_tests(state: RunState) -> dict[str, Any]:
         prompt += (
             "\nRepository analysis (context):\n" + json.dumps(context, ensure_ascii=False)[:16000]
         )
+    # A bounded module prevents open-ended JSON dictionaries on small local models.
+    schema = TestGenerationPayload.model_json_schema()
+    schema["required"] = ["generated_tests"]
+    schema["properties"]["generated_tests"] = {
+        "type": "object",
+        "properties": {"test_regression.py": {"type": "string"}},
+        "required": ["test_regression.py"],
+        "additionalProperties": False,
+    }
+    constraints = {"format": schema, "num_predict": 512}
     try:
         response: LLMResponse = await call_llm(
             prompt,
             system=SYSTEM_PROMPT,
             agent="test_generation",
             run_id=state.get("run_id"),
-            format=TestGenerationPayload.model_json_schema(),
+            **constraints,
         )
         generated = _parse_generated_tests(response.text)
-        if generated is None:
+        if not generated:
+            # Avoid repeating the same escaped-JSON failure on a deterministic model.
             response = await call_llm(
-                prompt + "\n\nReturn corrected JSON with a generated_tests object.",
-                system=SYSTEM_PROMPT,
+                prompt + "\n\nReturn only a short Python pytest module.",
+                system=SOURCE_PROMPT,
                 agent="test_generation",
                 run_id=state.get("run_id"),
-                format=TestGenerationPayload.model_json_schema(),
+                num_predict=256,
             )
-            generated = _parse_generated_tests(response.text)
+            generated = _parse_source_retry(response.text)
         if not generated:
-            generated = _fallback_tests(state)
+            raise ValueError("No usable pytest file in the response")
     except Exception as exc:
         # SLM timeout/failure must not lose the whole step: fall back to a
         # deterministic smoke test so the sandbox still proves importability.

@@ -33,6 +33,17 @@ MOCK_SLM=1 .venv/bin/python -m backend.demo
 
 Open [the dashboard](http://localhost:5173), register, connect a project and choose **AI Agents**. Run **Code Analysis**, then select **Test Generation**. Pick the completed analysis by ID, choose **Use latest available**, or leave the previous output unused. Only the agent you launch will run. The platform records the selected source IDs in the report. The lab and dashboard maintain separate project histories.
 
+In **Test Generation**, check the report as well as the run status. A completed run can contain failing tests. The agent checks Python syntax before running pytest in Docker and allows one correction for unusable output. If the model still fails, the report marks the fallback import check as partial. That check only verifies that the module imports.
+
+If Ollama reports a CUDA kernel error, you can run the dashboard with CPU inference in two separate Linux terminals. The Ollama instance must have the dashboard models installed. Adapter Lab keeps its own GPU setting.
+
+```bash
+# Terminal 1
+CUDA_VISIBLE_DEVICES=-1 OLLAMA_HOST=127.0.0.1:11435 ollama serve
+# Terminal 2, in place of the usual backend command
+OLLAMA_BASE_URL=http://127.0.0.1:11435 OLLAMA_TIMEOUT_SECONDS=240 .venv/bin/python -m uvicorn backend.app.main:app --port 8000
+```
+
 Use `bash scripts/setup.sh --check --mock` to check prerequisites without installing or launching anything. Omit `--mock` for automatic NVIDIA detection. If you want the CPU demo on a GPU-equipped laptop, keep `--mock` to skip all GPU requirements.
 
 ### Adapter Lab with CUDA

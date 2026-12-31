@@ -3,11 +3,21 @@
 from backend.agents.runtime import wrap_untrusted_content
 from backend.agents.state import FileRef
 
-PROMPT_VERSION = "test-generation-v1"
+PROMPT_VERSION = "test-generation-v2"
 
+_INSTRUCTIONS = (
+    "Write one short pytest module named test_regression.py with up to two focused tests. "
+    "Import functions from the project. Use simple, inert inputs. "
+    "Base expectations on the supplied code and any explicit requirements. "
+    "For expected exceptions, import pytest and use pytest.raises with the specific exception. "
+    "Do not invent return values or undocumented behavior. "
+    "Do not repeat the source or run external commands. "
+    "Keep the entire test module under 20 lines. "
+)
+SOURCE_PROMPT = _INSTRUCTIONS + "Output only executable Python source. Omit Markdown and JSON."
 SYSTEM_PROMPT = (
-    "Generate small Python pytest tests and return only JSON. The JSON object has "
-    "a generated_tests object mapping safe relative file names to test source."
+    _INSTRUCTIONS + "Return only a JSON object with a "
+    "generated_tests object mapping the file name to its Python source string."
 )
 
 

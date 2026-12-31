@@ -4,7 +4,7 @@ import { useParams, useNavigate } from 'react-router';
 import { PageHeader, StatusBadge } from '../../components/common';
 import { Link } from 'react-router';
 import { api, type AgentStep, type AnalysisRun, type Approval } from '../../api/client';
-import { aggregateAgentStatus, isRealProjectId, traceToNodes } from '../../api/adapters';
+import { aggregateAgentStatus, isRealProjectId, traceGroup, traceToNodes } from '../../api/adapters';
 import { record, stringOr } from '../../api/types';
 import type { AgentNode } from '../../types';
 
@@ -58,7 +58,7 @@ function RunDetails() {
   const [steps, setSteps] = useState<AgentStep[]>([]);
   const [events, setEvents] = useState<LiveEvent[]>([]);
   const [approvals, setApprovals] = useState<Approval[]>([]);
-  const [selectedNode, setSelectedNode] = useState<AgentNode | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [disconnected, setDisconnected] = useState(false);
@@ -83,17 +83,18 @@ function RunDetails() {
     }
   }, [projectId, runId]);
 
+  const isTerminal = !!run && TERMINAL.has(run.status);
+  const streamActive = isReal && !!run && !isTerminal;
   useEffect(() => {
-    if (!isReal) return;
+    if (!isReal || isTerminal) return;
     void loadAll();
-    if (run && TERMINAL.has(run.status)) return;
     const timer = window.setInterval(() => { void loadAll(); }, 5000);
     return () => window.clearInterval(timer);
-  }, [isReal, loadAll, run?.status]);
+  }, [isReal, loadAll, isTerminal]);
 
+  // Wait for the authorized GET. Pending → running must not reopen a connecting socket.
   useEffect(() => {
-    if (!isReal || !runId) return;
-    if (run && TERMINAL.has(run.status)) return;
+    if (!streamActive || !runId) return;
     const socket = new WebSocket(api().runEventsUrl(runId));
     socketRef.current = socket;
     socket.onclose = () => {
@@ -119,29 +120,31 @@ function RunDetails() {
     };
     return () => {
       socket.onclose = null;
-      socket.close();
+      socket.onmessage = null;
+      if (socket.readyState === WebSocket.CONNECTING) socket.onopen = () => socket.close();
+      else socket.close();
       socketRef.current = null;
     };
-  }, [isReal, runId, loadAll, run?.status]);
+  }, [streamActive, runId, loadAll]);
 
   const nodes = useMemo<AgentNode[]>(() => {
     const base = traceToNodes(steps);
-    const byAgent = new Map(base.map((n) => [n.id.replace('node-', ''), n]));
-    const liveStatuses = new Map<string, string[]>();
+    const byAgent = new Map(base.map((n) => [n.id.replace('node-', ''), { ...n }]));
+    const liveStatuses = new Map<string, Map<string, string>>();
     for (const entry of events) {
-      const agent = entry.step?.split('.')[0];
+      const agent = entry.step && traceGroup(entry.step);
       if (!agent) continue;
       let node = byAgent.get(agent);
       if (!node) {
         node = { id: `node-${agent}`, name: agent, type: 'agent', status: 'ready', children: [] };
         byAgent.set(agent, node);
       }
-      const live = liveStatuses.get(agent) ?? [];
-      if (entry.status) live.push(entry.status);
+      const live = liveStatuses.get(agent) ?? new Map<string, string>();
+      if (entry.step && entry.status) live.set(entry.step, entry.status);
       liveStatuses.set(agent, live);
       // Honest aggregation: a later completed finish must not hide a failed sub-step.
       if (entry.event === 'approval_required') node.status = 'running';
-      else if (live.length > 0) node.status = aggregateAgentStatus(live);
+      else if (live.size > 0) node.status = aggregateAgentStatus([...live.values()]);
     }
     // Persisted trace wins when present (it is the source of truth after reload).
     for (const node of base) {
@@ -151,10 +154,11 @@ function RunDetails() {
     return [...byAgent.values()];
   }, [steps, events]);
 
+  const selectedNode = nodes.find(node => node.id === selectedId);
   const stepsByAgent = useMemo(() => {
     const grouped = new Map<string, AgentStep[]>();
     for (const step of steps) {
-      const agent = step.agent.split('.')[0];
+      const agent = traceGroup(step.agent);
       const list = grouped.get(agent) ?? [];
       list.push(step);
       grouped.set(agent, list);
@@ -171,7 +175,6 @@ function RunDetails() {
     0,
   );
   const totalLatencyMs = steps.reduce((sum, s) => sum + (s.latency_ms ?? 0), 0);
-  const isTerminal = !!run && TERMINAL.has(run.status);
   const pendingApproval = approvals[0];
 
   const producer = run?.target_agent ?? record(run?.report?.invocation).agent;
@@ -274,7 +277,7 @@ function RunDetails() {
             {nodes.map((node, i) => (
               <div key={node.id} className="flex flex-col items-center w-full">
                 <button
-                  onClick={() => setSelectedNode(selectedNode?.id === node.id ? null : node)}
+                  onClick={() => setSelectedId(selectedId === node.id ? null : node.id)}
                   className={`w-full max-w-52 text-center px-3 py-2.5 rounded-lg border text-xs font-semibold transition-all ${nodeColor(node.type, node.status)} ${selectedNode?.id === node.id ? 'ring-2 ring-offset-2 ring-blue-primary shadow-md' : 'hover:shadow-sm'}`}
                 >
                   <div>{node.name}</div>

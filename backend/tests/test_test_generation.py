@@ -30,8 +30,11 @@ async def test_test_generation_graph_runs_generated_tests_in_sandbox(
 
     async def fake_llm(prompt: str, **_kwargs: Any) -> LLMResponse:
         assert "BEGIN UNTRUSTED FILE CONTENT" in prompt
+        assert _kwargs["num_predict"] == 512
+        schema = _kwargs["format"]["properties"]["generated_tests"]
+        assert schema["required"] == ["test_regression.py"]
         return model_response(
-            '{"generated_tests":{"test_calculator.py":"def test_one():\\\\n    assert 1 == 1\\\\n"}}'
+            '{"generated_tests":{"test_calculator.py":"def test_one():\\n    assert 1 == 1\\n"}}'
         )
 
     async def fake_tool(
@@ -103,6 +106,8 @@ def test_generated_test_paths_reject_unsafe_paths_and_source_echoes() -> None:
     files = {
         "calculator.py": "def add(a, b): return a + b",
         "broken.py": "def test_broken(:",
+        "test_regression.py": "def test_broken(): assert 'unfinished",
+        "test_empty.py": "# no tests here",
         "docs.txt": test,
         "../test_parent.py": test,
         "C:\\test_drive.py": test,
@@ -110,6 +115,41 @@ def test_generated_test_paths_reject_unsafe_paths_and_source_echoes() -> None:
         "ok_test.py": test,
     }
     assert _parse_generated_tests(json.dumps({"files": files})) == {"ok_test.py": test}
+
+
+async def test_invalid_python_is_retried_before_sandbox(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.agents.test_generation import nodes
+
+    valid = "def test_one(): assert 1 == 1"
+    attempts = iter(["def test_one(): assert 'unfinished", valid])
+
+    async def fake_llm(_prompt: str, **_kwargs: Any) -> LLMResponse:
+        return model_response(json.dumps({"generated_tests": {"test_regression.py": next(attempts)}}))
+
+    monkeypatch.setattr(nodes, "call_llm", fake_llm)
+    result = await nodes.generate_tests({"test_targets": ["sample.py"]})
+    assert result["generated_test_files"] == {"test_regression.py": valid}
+    assert "errors" not in result
+
+
+async def test_truncated_mapping_retries_with_short_source_only(monkeypatch: pytest.MonkeyPatch) -> None:
+    from backend.agents.test_generation import nodes
+
+    calls = []
+    test = "def test_one(): assert 1 == 1"
+
+    async def fake_llm(_prompt: str, **kwargs: Any) -> LLMResponse:
+        calls.append(kwargs)
+        if len(calls) == 1:
+            return model_response('{"generated_tests":{"test_regression.py":"def')
+        return model_response(f"```python\n{test}\n```")
+
+    monkeypatch.setattr(nodes, "call_llm", fake_llm)
+    result = await nodes.generate_tests({"test_targets": ["sample.py"]})
+    assert result["generated_test_files"] == {"test_regression.py": test}
+    assert len(calls) == 2
+    assert calls[1]["num_predict"] == 256 and "format" not in calls[1]
+    assert nodes._parse_source_retry("def test_broken(:") is None
 
 
 async def test_test_generation_rejects_source_files_and_uses_fallback(
@@ -199,6 +239,7 @@ async def test_test_generation_malformed_output_safe_and_retry(
     )
 
     assert attempts == 2
+    assert "deterministic fallback" in result["errors"][0]["message"]
     assert result["test_results"]["test_generation"]["generated_test_files"] == [
         "test_sample.py"
     ]
