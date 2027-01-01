@@ -1,20 +1,26 @@
-# DevMind · Efficient SLMs for Intelligent Software Engineering, Testing and DevOps
+<div align="center">
 
-> **Origin:** developed in the personal repository [mohamediliasskaddar/DevMind](https://github.com/mohamediliasskaddar/DevMind), mirrored here as the organization submission copy. The personal repository is kept as-is.
-![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
-![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=0B1F33)
-![FastAPI](https://img.shields.io/badge/FastAPI-Backend-009688?logo=fastapi&logoColor=white)
-![LangGraph](https://img.shields.io/badge/LangGraph-Agent%20Orchestration-1C3C3C)
-![Ollama](https://img.shields.io/badge/Ollama-Local%20SLMs-000000)
-![PostgreSQL](https://img.shields.io/badge/PostgreSQL-Database-4169E1?logo=postgresql&logoColor=white)
-![Redis](https://img.shields.io/badge/Redis-Events-DC382D?logo=redis&logoColor=white)
-![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
-![DevOps](https://img.shields.io/badge/DevOps-CI%2FCD%20%26%20Sandbox-0A0A0A)
+<img src="devmind-logo.png" alt="DevMind logo" width="220" />
 
-**Built with Qwen** · LSI 2026 · Experimental report and submission · 31 December 2026
+# DevMind — Efficient SLMs for Intelligent Software Engineering, Testing, and DevOps
 
-[Watch the silent walkthrough · 5 min](https://raw.githubusercontent.com/mohamediliasskaddar/DevMind/submission/verified/docs/demo/DevMind-5min.mp4) · [Local MP4](docs/demo/DevMind-5min.mp4) · [French voice-over script (PDF)](docs/demo/lecture-fr-5min.pdf) · [Text with timestamps](docs/demo/lecture-fr-5min.md) · [Assignment checklist](docs/acceptance.md) · [All measured tables](evaluation/results/tables.md) · [Run evidence](docs/evidence/)
+**Team:** Badr Berqia · Mohamed Iliass Kaddar · Imane Chikh · Mehdi Laghrissi · Bahaddou Douaa
+
+*Course alignment:* this project implements the assignment in
+[`docs/project-spec.md`](docs/project-spec.md) — local SLMs (Qwen / Phi),
+specialized LangGraph agents across the full engineering lifecycle
+(repository → code analysis → AI review → test generation → sandbox execution →
+fix suggestions → quality assessment → CI/CD → deployment assistance →
+monitoring/audit), MCP tool access, and security safeguards (least privilege,
+sandboxing, secret filtering, human approval, audit logging). Experimental
+benchmarking, fine-tuning/quantization studies and recorded results live in
+DevMind-Research; demo assets and evidence exports live in DevMind-Docs.
+
+> **Origin:** developed in [mohamediliasskaddar/DevMind](https://github.com/mohamediliasskaddar/DevMind) and mirrored here as the organization submission copy.
+
+</div>
+
+---
 
 ## Can a small model help on one laptop?
 
