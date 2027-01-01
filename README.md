@@ -1,4 +1,6 @@
 # DevMind · Efficient SLMs for Intelligent Software Engineering, Testing and DevOps
+
+> **Origin:** developed in the personal repository [mohamediliasskaddar/DevMind](https://github.com/mohamediliasskaddar/DevMind), mirrored here as the organization submission copy. The personal repository is kept as-is.
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-Strict-3178C6?logo=typescript&logoColor=white)
 ![React](https://img.shields.io/badge/React-Frontend-61DAFB?logo=react&logoColor=0B1F33)
