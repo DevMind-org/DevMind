@@ -28,7 +28,7 @@ The five students on the DevMind team are
 
 - Badr Berqia
 - Mohamed Iliass Kaddar
-- Imane (imanelujen)
+- Imane CHIKH
 - Mehdi Laghrissi
 - Bahaddou Douaa
 
